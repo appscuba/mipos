@@ -79,30 +79,38 @@ class CurrenciesViewModel(
   private val prefsFlow: Flow<UserPreferences?> =
     preferences?.preferencesFlow ?: flowOf(null)
 
-  // Argumentos de tipo explícitos: sin ellos el compilador elegía la
-  // sobrecarga vararg de combine y no infería los parámetros.
-  val uiState: StateFlow<CurrenciesUiState> = combine<
-    Triple<Long, String, List<ExchangeRateEntity>>?,
-    Boolean,
-    String?,
-    Boolean,
-    Boolean,
-    UserPreferences?,
-    CurrenciesUiState
-    >(
-    domainFlow,
+  // Banderas de la pantalla en un solo flujo: el combine de 6 flujos
+  // no resolvía su sobrecarga tipada en este módulo (el compilador
+  // elegía la variante vararg y no infería los parámetros), así que
+  // se combina en dos pasos con sobrecargas de 3 y 4 flujos, que son
+  // las que usan los demás ViewModels de la app.
+  private data class RatesFlags(
+    val isSaving: Boolean,
+    val feedbackMessage: String?,
+    val isSyncing: Boolean,
+    val licenseActive: Boolean,
+  )
+
+  private val flagsFlow: Flow<RatesFlags> = combine(
     isSaving,
     feedbackMessage,
     isSyncing,
     licenseActive,
+  ) { saving, msg, syncing, licensed ->
+    RatesFlags(saving, msg, syncing, licensed)
+  }
+
+  val uiState: StateFlow<CurrenciesUiState> = combine(
+    domainFlow,
+    flagsFlow,
     prefsFlow,
-  ) { triple, saving, msg, syncing, licensed, prefs ->
+  ) { triple, flags, prefs ->
     if (triple == null) {
       CurrenciesUiState(
-        isSaving = saving,
-        feedbackMessage = msg,
-        isSyncing = syncing,
-        licenseActive = licensed,
+        isSaving = flags.isSaving,
+        feedbackMessage = flags.feedbackMessage,
+        isSyncing = flags.isSyncing,
+        licenseActive = flags.licenseActive,
         autoUpdateEnabled = prefs?.ratesAutoUpdateEnabled ?: false,
         lastSyncAt = prefs?.lastRatesSyncAt ?: 0L,
         lastSyncSource = prefs?.lastRatesSyncSource,
@@ -114,10 +122,10 @@ class CurrenciesViewModel(
         businessId = triple.first,
         primaryCurrency = triple.second,
         rates = triple.third,
-        isSaving = saving,
-        feedbackMessage = msg,
-        isSyncing = syncing,
-        licenseActive = licensed,
+        isSaving = flags.isSaving,
+        feedbackMessage = flags.feedbackMessage,
+        isSyncing = flags.isSyncing,
+        licenseActive = flags.licenseActive,
         autoUpdateEnabled = prefs?.ratesAutoUpdateEnabled ?: false,
         lastSyncAt = prefs?.lastRatesSyncAt ?: 0L,
         lastSyncSource = prefs?.lastRatesSyncSource,
