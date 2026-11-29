@@ -46,7 +46,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.ScreenListBottomWithFab
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -110,7 +111,7 @@ fun FinanceScreen(
     }
   }
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -135,7 +136,7 @@ fun FinanceScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("finance_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ScreenListBottomWithFab),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Financial KPIs
@@ -173,7 +174,7 @@ fun FinanceScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                   Text(
                     "Ganancia neta",
                     style = MaterialTheme.typography.labelMedium,
@@ -191,7 +192,7 @@ fun FinanceScreen(
                     modifier = Modifier.testTag("finance_net_profit"),
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                   Text(
                     "Por cobrar / Por pagar",
                     style = MaterialTheme.typography.labelSmall,

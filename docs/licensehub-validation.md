@@ -47,17 +47,44 @@ Estado: implementado en la rama `fix/icon-lowres-onboarding` (PR abierto contra
   el `applicationId` de `main` y sube la versión a `2 / 1.1.0` para instalar
   encima de los APK ya entregados.
 
-## Pendiente de conectar / verificar (sin inventar datos)
+## Verificación 2026-11-29 (rama combinada)
 
-1. **La aplicación `mipos` debe existir en LicenseHub** con los endpoints
-   `/api/v1/licenses/activate`, `/validate` y `/status` activos en
-   `https://appscuba.vercel.app`. Si el despliegue es otro, cambiar
-   `LICENSEHUB_URL`.
-2. **La clave de firma del servidor debe coincidir** con la pública incluida
-   en la app (`kid: lh-2026-01`). Si LicenseHub rota claves, hay que añadir
+Probado desde fuera de la app contra `https://appscuba.vercel.app`:
+
+1. **La aplicación `mipos` SÍ existe en LicenseHub** y el endpoint
+   `/api/v1/licenses/validate` está activo: con una clave inexistente
+   responde HTTP 404 con JSON firmado
+   (`valid: false`, `code: LICENSE_NOT_FOUND`, `application: "mipos"`).
+2. **La clave de firma coincide (`kid: lh-2026-01`)**: la firma de esa
+   respuesta real verifica con la clave pública incluida en la app
+   (comprobado con OpenSSL fuera de la app y fijado en el test
+   `Ed25519VerifierTest`). Si LicenseHub rota claves, hay que añadir
    la nueva clave con su `kid` en `Ed25519Verifier.PUBLIC_KEYS`.
-3. **Validación real de extremo a extremo aún no probada**: no se ha validado
-   una clave real contra el servidor desde la app. La primera compilación en
-   GitHub Actions de esta rama solo compila el código y corre los tests.
-4. Si LicenseHub exigiera en el futuro una API key o credencial para llamar a
+3. **Validación real con clave vigente: funciona desde fuera de la
+   app.** Comprobación externa con la clave de Pedrito: HTTP 200 en
+   1,2 s, `valid: true`, estado activa, plan Mensual, vence
+   2026-12-29, firma `kid: lh-2026-01` y `offline_grant` presente.
+   (La clave no se registra aquí.)
+4. **Causa del error «Sin conexión y sin una licencia vigente» en el
+   teléfono**: el APK instalado (rama PR #6) **no tenía el permiso
+   INTERNET en el manifiesto** — `main` y PR #6 no lo declaran; solo
+   el PR #3 lo añadió para las tasas. Sin ese permiso Android niega
+   el socket (`EACCES / Permission denied`) aunque el teléfono tenga
+   4G, y la app lo informaba como «sin conexión». La rama combinada
+   ya trae el permiso (viene del PR #3) y el comentario del
+   manifiesto lo documenta.
+5. **Endurecimiento del cliente en esta rama** (`LicenseApiClient`,
+   `LicenseManager`): timeouts 20 s / 45 s (el despliegue de Vercel
+   tarda ~11 s en arrancar en frío; con 15 s un 4G lento lo
+   superaba), `errorStream` nulo y respuestas no JSON ya no se
+   confunden con «sin conexión» (eran un NPE / excepción de parseo),
+   y el mensaje distingue: sin permiso INTERNET → pide actualizar la
+   app; servidor lento → «tardó demasiado»; error HTTP → código;
+   respuesta no válida → «no se pudo leer». Si hay una licencia
+   usable guardada, esos fallos del servidor no bloquean (sigue
+   activa sin conexión).
+6. **Pendiente**: validar una clave real *desde la app instalada*
+   (el APK combinado) en el teléfono de Pedrito; la comprobación
+   externa del punto 3 no sustituye esa prueba en el equipo.
+7. Si LicenseHub exigiera en el futuro una API key o credencial para llamar a
    sus endpoints, habría que añadirla: hoy la app no envía ninguna.

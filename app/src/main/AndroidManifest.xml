@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Solo para la actualización de tasas desde elTOQUE (función con
-         licencia). El resto de la app sigue siendo 100 % offline: sin
-         este permiso la app funciona igual, solo sin tasas automáticas. -->
+    <!-- Red solo para la validación de la licencia contra LicenseHub y
+         para la actualización de tasas desde elTOQUE (función con
+         licencia). El resto de la app sigue siendo 100 % offline. Sin
+         este permiso, la validación de licencia falla siempre con
+         «sin conexión» aunque el teléfono tenga datos (el APK de la
+         rama PR #6 no lo tenía). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 

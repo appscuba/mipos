@@ -63,7 +63,7 @@ class RatesSyncScheduler(private val context: Context) {
           .setRequiredNetworkType(NetworkType.CONNECTED)
           .build(),
       )
-      .setBackoffPolicy(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+      .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
       .build()
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(
       UNIQUE_WORK_NAME,

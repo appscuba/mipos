@@ -31,16 +31,17 @@ import java.time.Instant
  */
 class LicenseManager(
     context: Context,
-    private val preferences: AppPreferencesDataStore
+    private val preferences: AppPreferencesDataStore,
+    // Inyectable solo para tests: en la app siempre es el cliente real.
+    private val client: LicenseApiClient = LicenseApiClient(
+        baseUrl = BuildConfig.LICENSEHUB_URL,
+        applicationSlug = APPLICATION_SLUG
+    )
 ) {
 
     private val appContext = context.applicationContext
     private val installationIds = InstallationIdProvider(preferences)
     private val grants = OfflineGrantStore(appContext)
-    private val client = LicenseApiClient(
-        baseUrl = BuildConfig.LICENSEHUB_URL,
-        applicationSlug = APPLICATION_SLUG
-    )
 
     enum class State { ACTIVE, INACTIVE, BLOCKED, OFFLINE_ACTIVE, ERROR }
 
@@ -67,7 +68,7 @@ class LicenseManager(
         val id = installationId()
         return client.activate(key, id, appVersion()).fold(
             onSuccess = { response -> handleResponse(response, key) },
-            onFailure = { offlineFallback(key, "Sin conexión con el servidor de licencias.") }
+            onFailure = { failureResult(it, key) }
         )
     }
 
@@ -78,8 +79,80 @@ class LicenseManager(
         val id = installationId()
         return client.validate(key, id, appVersion()).fold(
             onSuccess = { response -> handleResponse(response, key) },
-            onFailure = { offlineFallback(key, "Sin conexión. Se usa la cuenta regresiva local.") }
+            onFailure = { failureResult(it, key) }
         )
+    }
+
+    /**
+     * Traduce un fallo de red o del servidor a un resultado con la
+     * causa REAL, en lugar del genérico «sin conexión»:
+     * - Sin permiso INTERNET en esta versión de la app (el APK de la
+     *   rama PR #6 no lo tenía: validaba «sin conexión» con 4G) →
+     *   error que pide actualizar la app. No es falta de conexión.
+     * - Servidor lento (timeout), error HTTP o respuesta no válida →
+     *   si hay una licencia usable guardada, sigue activa sin
+     *   conexión (OFFLINE_ACTIVE); si no, el mensaje dice la causa.
+     * - Sin red de verdad → el fallback offline de siempre.
+     */
+    private suspend fun failureResult(error: Throwable, key: String): CheckResult {
+        if (isMissingInternetPermission(error)) {
+            return CheckResult(
+                State.ERROR,
+                "Esta versión de Stock+ no tiene permiso para usar internet. " +
+                    "Actualiza la app a la última versión y vuelve a intentarlo.",
+                errorCode = LicenseErrorCodes.SERVER_ERROR
+            )
+        }
+        return when (error) {
+            is LicenseApiException.Timeout ->
+                offlineOrBlocked(
+                    key,
+                    "LicenseHub tardó demasiado en responder. " +
+                        "Revisa tu conexión e inténtalo de nuevo."
+                )
+            is LicenseApiException.HttpStatus ->
+                offlineOrBlocked(
+                    key,
+                    "LicenseHub devolvió un error (HTTP ${error.code}). " +
+                        "Inténtalo más tarde."
+                )
+            is LicenseApiException.InvalidResponse ->
+                offlineOrBlocked(
+                    key,
+                    "La respuesta de LicenseHub no se pudo leer. " +
+                        "Inténtalo de nuevo."
+                )
+            else -> offlineFallback(key, "Sin conexión. Se usa la cuenta regresiva local.")
+        }
+    }
+
+    /**
+     * Si hay una licencia usable guardada, el fallo del servidor no
+     * bloquea: sigue activa sin conexión. Si no la hay, el mensaje
+     * dice la causa del servidor, no «sin conexión».
+     */
+    private suspend fun offlineOrBlocked(key: String, serverMessage: String): CheckResult {
+        val prefs = preferences.preferencesFlow.first()
+        val keyMatches = prefs.licenseKey == key || grants.savedLicenseKey() == key
+        return if (keyMatches && LicenseRules.isUsable(prefs, System.currentTimeMillis())) {
+            CheckResult(State.OFFLINE_ACTIVE, serverMessage)
+        } else {
+            CheckResult(State.BLOCKED, serverMessage)
+        }
+    }
+
+    /** Sin INTERNET en el manifiesto, Android niega el socket con EACCES. */
+    private fun isMissingInternetPermission(error: Throwable): Boolean {
+        var current: Throwable? = error
+        while (current != null) {
+            if (current is java.net.SocketException &&
+                current.message?.contains("Permission denied", ignoreCase = true) == true
+            ) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
     }
 
     /**

@@ -155,6 +155,8 @@ class AppPreferencesDataStore(context: Context) {
         prefs[Keys.RATES_LAST_SYNC_ERROR] = error
       }
     }
+  }
+
   /**
    * Devuelve el ID único de esta instalación, generándolo la primera
    * vez (formato STP-XXXX-XXXX-XXXX). Es el identificador que la app
