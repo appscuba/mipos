@@ -2,8 +2,8 @@ package com.example
 
 import android.app.Application
 import android.content.Context
-import com.example.core.license.DefaultLicenseGate
 import com.example.core.license.LicenseGate
+import com.example.core.license.LicenseHubGate
 import com.example.core.rates.ElToqueRatesClient
 import com.example.data.local.db.AppDatabase
 import com.example.data.preferences.AppPreferencesDataStore
@@ -21,9 +21,11 @@ import com.example.data.repository.SecurityRepository
 class AppContainer(context: Context) {
   val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
   val preferences: AppPreferencesDataStore by lazy { AppPreferencesDataStore(context) }
-  // Puerta de licencia: hoy sin licencia activa. Cuando LicenseHub se
-  // fusione, sustituir DefaultLicenseGate por su implementación aquí.
-  val licenseGate: LicenseGate by lazy { DefaultLicenseGate() }
+  // Puerta de licencia conectada a LicenseHub (PR #6): las tasas
+  // elTOQUE solo se actualizan con una licencia validada contra
+  // LicenseHub y aún vigente; sin ella quedan bloqueadas (PR #3).
+  // La validación la hace LicenseManager al arrancar la app.
+  val licenseGate: LicenseGate by lazy { LicenseHubGate(preferences) }
   val elToqueRatesClient: ElToqueRatesClient by lazy { ElToqueRatesClient() }
   val rateSyncRepository: RateSyncRepository by lazy {
     RateSyncRepository(

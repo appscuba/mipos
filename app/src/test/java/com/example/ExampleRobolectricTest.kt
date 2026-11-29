@@ -524,11 +524,20 @@ class ExampleRobolectricTest {
     }
     composeTestRule.onNodeWithTag("pos_quick_add_1").performClick()
 
-    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+    // El carrito debe tener la línea antes de pulsar Cobrar: si el clic
+    // llega con el carrito aún vacío, el botón está deshabilitado y el
+    // gesto no hace nada (sin error), así que el diálogo nunca abre.
+    composeTestRule.waitUntil(timeoutMillis = 20_000) {
+      composeTestRule.onAllNodesWithText("1 línea(s) • Ana López").fetchSemanticsNodes().isNotEmpty()
+    }
+
+    // El diálogo de cobro puede tardar en componer en el runner de CI
+    // (la suite completa es lenta en Robolectric): espera generosa.
+    composeTestRule.waitUntil(timeoutMillis = 20_000) {
       composeTestRule.onAllNodesWithTag("pos_open_cart_button").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("pos_open_cart_button").performClick()
-    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+    composeTestRule.waitUntil(timeoutMillis = 20_000) {
       composeTestRule.onAllNodesWithTag("pos_pay_mode_CREDIT").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("pos_pay_mode_CREDIT").performScrollTo().performClick()

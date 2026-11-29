@@ -75,7 +75,6 @@ class Phase8BackupAndRestoreTest {
       InitialBusinessSetupRequest(
         businessName = "Negocio Original",
         businessType = "Bodega",
-        logoUri = null,
         phone = "555-8888",
         email = "",
         address = "Av Central",
@@ -152,7 +151,6 @@ class Phase8BackupAndRestoreTest {
       businessId = businessId,
       businessName = "Negocio Modificado",
       businessType = "Otro",
-      logoUri = null,
       phone = "",
       email = "",
       address = "",

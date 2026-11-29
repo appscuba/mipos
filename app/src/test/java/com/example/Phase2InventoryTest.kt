@@ -50,7 +50,6 @@ class Phase2InventoryTest {
       InitialBusinessSetupRequest(
         businessName = "Almacén Prueba",
         businessType = "Tienda / Bodega",
-        logoUri = null,
         phone = "",
         email = "",
         address = "",
@@ -125,7 +124,6 @@ class Phase2InventoryTest {
       businessId = businessId,
       businessName = "Almacén Prueba",
       businessType = "Tienda / Bodega",
-      logoUri = null,
       phone = "",
       email = "",
       address = "",

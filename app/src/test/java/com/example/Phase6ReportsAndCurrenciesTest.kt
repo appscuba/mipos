@@ -65,7 +65,6 @@ class Phase6ReportsAndCurrenciesTest {
       InitialBusinessSetupRequest(
         businessName = "Comercial Horizonte",
         businessType = "Tienda",
-        logoUri = null,
         phone = "",
         email = "",
         address = "",

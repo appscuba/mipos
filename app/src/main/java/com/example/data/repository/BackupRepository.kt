@@ -77,6 +77,8 @@ data class FullBackupPayload(
   val inventoryAdjustments: List<InventoryAdjustmentDto>,
   val auditLogs: List<AuditLogDto>,
   val preferences: WorkspacePreferencesDto? = null,
+  // Campo heredado: se conserva solo para poder leer respaldos antiguos;
+  // ya nunca se escribe ni se usa al restaurar.
   val businessLogosBase64: Map<Long, String> = emptyMap(),
 )
 
@@ -206,25 +208,10 @@ class BackupRepository(
       safetyPath = file.absolutePath
     }
 
-    // Restore embedded business logos cleanly into internal app storage
-    val restoredLogoUris = mutableMapOf<Long, String>()
-    if (payload.businessLogosBase64.isNotEmpty()) {
-      val logosDir = File(context.filesDir, "restored_logos").apply { mkdirs() }
-      val decoder = java.util.Base64.getDecoder()
-      for ((bizId, base64Data) in payload.businessLogosBase64) {
-        runCatching {
-          val bytes = decoder.decode(base64Data)
-          val outFile = File(logosDir, "business_${bizId}_logo.bin")
-          outFile.writeBytes(bytes)
-          restoredLogoUris[bizId] = android.net.Uri.fromFile(outFile).toString()
-        }
-      }
-    }
-
-    val businessesToInsert = payload.businesses.map { dto ->
-      val localRestoredUri = restoredLogoUris[dto.id]
-      if (localRestoredUri != null) dto.copy(logoUri = localRestoredUri).toEntity() else dto.toEntity()
-    }
+    // Los logos de negocio ya no se restauran: la persistencia del logo
+    // de la compañía se eliminó. Un respaldo antiguo que aún traiga
+    // businessLogosBase64 se ignora y ningún logo vuelve a aparecer.
+    val businessesToInsert = payload.businesses.map { it.toEntity() }
 
     db.withTransaction {
       backupDao.clearAuditLogs()
@@ -342,7 +329,6 @@ class BackupRepository(
         lastBackupTimestamp = p.lastBackupTimestamp,
       )
     }
-    val logoMap = encodeBusinessLogos(context, businesses)
     return FullBackupPayload(
       businesses = businesses,
       roles = backupDao.getAllRoles().map { it.toDto() },
@@ -370,33 +356,17 @@ class BackupRepository(
       inventoryAdjustments = backupDao.getAllInventoryAdjustments().map { it.toDto() },
       auditLogs = backupDao.getAllAuditLogs().map { it.toDto() },
       preferences = currentPrefs,
-      businessLogosBase64 = logoMap,
     )
-  }
-
-  private fun encodeBusinessLogos(context: Context?, businesses: List<BusinessDto>): Map<Long, String> {
-    if (context == null) return emptyMap()
-    val result = mutableMapOf<Long, String>()
-    val encoder = java.util.Base64.getEncoder()
-    for (biz in businesses) {
-      val uriStr = biz.logoUri ?: continue
-      runCatching {
-        val uri = android.net.Uri.parse(uriStr)
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        if (bytes != null && bytes.isNotEmpty() && bytes.size <= 1_500_000) {
-          result[biz.id] = encoder.encodeToString(bytes)
-        }
-      }
-    }
-    return result
   }
 }
 
 private fun BigDecimal.str(): String = toPlainString()
 private fun String.bd(): BigDecimal = MoneyMath.parseDecimalOrNull(this) ?: BigDecimal.ZERO
 
-private fun BusinessEntity.toDto() = BusinessDto(id, name, businessType, logoUri, phone, email, address, taxId, primaryCurrency, isActive, createdAt, updatedAt)
-private fun BusinessDto.toEntity() = BusinessEntity(id, name, businessType, logoUri, phone, email, address, taxId, primaryCurrency, isActive, createdAt, updatedAt)
+// El logo de la compañía ya no se persiste: siempre null al exportar
+// y al restaurar, para que ningún logo guardado vuelva a aparecer.
+private fun BusinessEntity.toDto() = BusinessDto(id, name, businessType, null, phone, email, address, taxId, primaryCurrency, isActive, createdAt, updatedAt)
+private fun BusinessDto.toEntity() = BusinessEntity(id, name, businessType, null, phone, email, address, taxId, primaryCurrency, isActive, createdAt, updatedAt)
 
 private fun RoleEntity.toDto() = RoleDto(id, code, name, description, isSystemDefault)
 private fun RoleDto.toEntity() = RoleEntity(id, code, name, description, isSystemDefault)

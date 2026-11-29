@@ -24,7 +24,6 @@ import java.math.BigDecimal
 data class SetupUiState(
   val businessName: String = "",
   val businessType: String = "Tienda / Bodega",
-  val logoUri: String? = null,
   val primaryCurrency: String = "CUP",
   val enableSecondaryCurrency: Boolean = true,
   val secondaryCurrencyCode: String = "USD",
@@ -53,7 +52,6 @@ class SetupViewModel(
 
   fun updateBusinessName(value: String) = _uiState.update { it.copy(businessName = value, errorMessage = null) }
   fun updateBusinessType(value: String) = _uiState.update { it.copy(businessType = value) }
-  fun updateLogoUri(uri: String?) = _uiState.update { it.copy(logoUri = uri) }
   fun updatePrimaryCurrency(value: String) = _uiState.update { it.copy(primaryCurrency = value.uppercase(), errorMessage = null) }
   fun updateEnableSecondaryCurrency(enabled: Boolean) = _uiState.update { it.copy(enableSecondaryCurrency = enabled) }
   fun updateSecondaryCurrencyCode(value: String) = _uiState.update { it.copy(secondaryCurrencyCode = value.uppercase(), errorMessage = null) }
@@ -168,7 +166,6 @@ class SetupViewModel(
           InitialBusinessSetupRequest(
             businessName = name,
             businessType = state.businessType,
-            logoUri = state.logoUri,
             phone = state.phone,
             email = state.email,
             address = state.address,

@@ -14,10 +14,18 @@ android {
     applicationId = "com.aistudio.gestorcomercial.rtxqpm"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    // 2 / 1.1.0 para instalar encima de los APK ya entregados (PR #2 y PR #5).
+    versionCode = 2
+    versionName = "1.1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // LicenseHub: plataforma de licencias. Se puede sobrescribir con la
+    // propiedad LICENSEHUB_URL (gradle.properties o -P) sin tocar el
+    // código; por defecto apunta al despliegue en producción.
+    val licenseHubUrl =
+      (project.findProperty("LICENSEHUB_URL") as String?) ?: "https://appscuba.vercel.app"
+    buildConfigField("String", "LICENSEHUB_URL", "\"$licenseHubUrl\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -139,6 +147,9 @@ dependencies {
   // implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  // Verificación de firmas Ed25519 de LicenseHub en Android >= 24,
+  // sin Google Play Services.
+  implementation("org.bouncycastle:bcprov-jdk18on:1.78.1")
   implementation(libs.kotlinx.serialization.json)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
