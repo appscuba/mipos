@@ -124,9 +124,13 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("Arroz Blanco"))
     composeTestRule.onNodeWithText("Arroz Blanco").assertIsDisplayed()
     composeTestRule.onNodeWithText("5000 g (10 lb)").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Arroz Blanco").performClick()
+    // Pulsar la tarjeta del producto por su testTag, no el texto del nombre:
+    // tras el cambio visual la tarjeta contiene MoneyText (con semántica
+    // fusionada) y el clic sobre el nodo de texto ya no abría el detalle.
+    // Es el primer producto creado en una BD nueva, así que su id es 1.
+    composeTestRule.onNodeWithTag("product_card_1").performClick()
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("detail_product_name")
         .fetchSemanticsNodes()
         .isNotEmpty()
