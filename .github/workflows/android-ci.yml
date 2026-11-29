@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/stockplus-licensing-freemium
+      - fix/freemium-icono-eltoque-dinero
   workflow_dispatch:
 
 permissions:
