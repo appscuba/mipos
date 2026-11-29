@@ -8,6 +8,7 @@ on:
       - fix/freemium-licencia-licensehub
       - fix/freemium-licencia-activacion
       - fix/freemium-v133-visual-licencia
+      - fix/freemium-v134-conexion-carrito
   workflow_dispatch:
 
 permissions:
