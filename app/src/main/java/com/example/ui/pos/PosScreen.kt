@@ -103,7 +103,15 @@ fun PosScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
-    snackbarHost = { SnackbarHost(snackbarHostState) },
+    // El snackbar flota por encima de la barra inferior del carrito:
+    // si queda a ras de pantalla, tapa el botón Cobrar y el toque cae
+    // en el snackbar en vez de abrir el diálogo de cobro.
+    snackbarHost = {
+      SnackbarHost(
+        snackbarHostState,
+        modifier = Modifier.padding(bottom = 96.dp),
+      )
+    },
   ) { innerPadding ->
     BoxWithConstraints(
       modifier = Modifier

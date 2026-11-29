@@ -532,6 +532,19 @@ class ExampleRobolectricTest {
     }
     composeTestRule.onNodeWithTag("pos_quick_add_1").performClick()
 
+    // El carrito debe tener la línea antes de pulsar Cobrar: si el clic
+    // llega con el carrito aún vacío, el botón está deshabilitado y el
+    // gesto no hace nada (sin error), así que el diálogo nunca abre.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithText("1 línea(s) • Ana López").fetchSemanticsNodes().isNotEmpty()
+    }
+
+    // El snackbar de «Cliente creado» tapa el botón Cobrar: esperar a
+    // que se vaya antes de pulsar, o el toque cae en el snackbar.
+    composeTestRule.waitUntil(timeoutMillis = 6_000) {
+      composeTestRule.onAllNodesWithText("Cliente 'Ana López' creado").fetchSemanticsNodes().isEmpty()
+    }
+
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("pos_open_cart_button").fetchSemanticsNodes().isNotEmpty()
     }
