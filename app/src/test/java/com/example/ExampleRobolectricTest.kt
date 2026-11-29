@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.db.AppDatabase
 import org.junit.Assert.assertEquals
@@ -140,8 +141,11 @@ class ExampleRobolectricTest {
       }
     } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
       // Diagnóstico temporal: qué pantalla y qué nodos hay realmente tras el clic.
-      println("DIAGNOSTIC merged root:\n" + composeTestRule.onAllNodes(isRoot()).printToString())
-      println("DIAGNOSTIC unmerged root:\n" + composeTestRule.onAllNodes(isRoot(), useUnmergedTree = true).printToString())
+      // printToString es una extensión de androidx.compose.ui.test (Output.kt):
+      // hay que importarla, y con maxDepth se imprime el árbol completo, no
+      // solo el nodo raíz (el valor por defecto es 0).
+      println("DIAGNOSTIC merged root:\n" + composeTestRule.onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE))
+      println("DIAGNOSTIC unmerged root:\n" + composeTestRule.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = Int.MAX_VALUE))
       throw e
     }
     composeTestRule.onNodeWithTag("detail_product_name").assertTextEquals("Arroz Blanco")
