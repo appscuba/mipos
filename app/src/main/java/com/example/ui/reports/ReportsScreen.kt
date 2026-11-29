@@ -261,6 +261,7 @@ private fun ReportLine(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductProfitCard(
   row: ProductProfitabilityRow,

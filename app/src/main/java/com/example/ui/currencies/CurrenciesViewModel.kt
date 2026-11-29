@@ -7,12 +7,14 @@ import com.example.core.license.DefaultLicenseGate
 import com.example.core.license.LicenseGate
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.preferences.AppPreferencesDataStore
+import com.example.data.preferences.UserPreferences
 import com.example.data.rates.RateSyncRepository
 import com.example.data.rates.RateSyncResult
 import com.example.data.rates.RateSyncSource
 import com.example.data.rates.RatesSyncScheduler
 import com.example.data.repository.BusinessRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +76,8 @@ class CurrenciesViewModel(
     }
   }
 
-  private val prefsFlow = preferences?.preferencesFlow ?: flowOf(null)
+  private val prefsFlow: Flow<UserPreferences?> =
+    preferences?.preferencesFlow ?: flowOf(null)
 
   val uiState: StateFlow<CurrenciesUiState> = combine(
     domainFlow,
@@ -83,7 +86,8 @@ class CurrenciesViewModel(
     isSyncing,
     licenseActive,
     prefsFlow,
-  ) { triple, saving, msg, syncing, licensed, prefs ->
+  ) { triple: Triple<Long, String, List<ExchangeRateEntity>>?, saving: Boolean, msg: String?,
+      syncing: Boolean, licensed: Boolean, prefs: UserPreferences? ->
     if (triple == null) {
       CurrenciesUiState(
         isSaving = saving,
