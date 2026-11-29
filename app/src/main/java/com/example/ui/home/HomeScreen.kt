@@ -17,26 +17,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Scale
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,11 +39,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.core.money.MoneyMath
 import com.example.data.repository.BusinessWorkspaceSnapshot
 import com.example.ui.theme.MonoMetricLarge
@@ -60,7 +51,6 @@ import com.example.ui.theme.MonoMetricMedium
 fun HomeScreen(
   workspace: BusinessWorkspaceSnapshot,
   onOpenSettings: () -> Unit,
-  onOpenMenu: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val business = workspace.business
@@ -111,21 +101,12 @@ fun HomeScreen(
                   .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
               ) {
-                if (business?.logoUri != null) {
-                  AsyncImage(
-                    model = business.logoUri,
-                    contentDescription = "Logotipo del negocio",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                  )
-                } else {
-                  Icon(
-                    imageVector = Icons.Filled.Storefront,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(28.dp),
-                  )
-                }
+                Icon(
+                  imageVector = Icons.Filled.Storefront,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onPrimary,
+                  modifier = Modifier.size(28.dp),
+                )
               }
 
               Column(modifier = Modifier.weight(1f)) {
@@ -158,13 +139,6 @@ fun HomeScreen(
                 label = { Text("1 lb = $gramsPerPound g") },
                 leadingIcon = {
                   Icon(Icons.Filled.Scale, contentDescription = null, modifier = Modifier.size(16.dp))
-                },
-              )
-              AssistChip(
-                onClick = {},
-                label = { Text("Offline SQLite") },
-                leadingIcon = {
-                  Icon(Icons.Filled.OfflinePin, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
               )
             }
@@ -254,59 +228,7 @@ fun HomeScreen(
         }
       }
 
-      // Phase 3 Status Card
-      Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-      ) {
-        Column(
-          modifier = Modifier.padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-              imageVector = Icons.Filled.CheckCircle,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.tertiary,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text("Suite Comercial Completa Activa", style = MaterialTheme.typography.titleMedium)
-          }
-          Text(
-            text = "Todos los módulos operativos 100% offline: inventario por peso y unidades, compras con prorrateo y costo promedio ponderado, POS multi-moneda, caja diaria, clientes, finanzas, reportes, usuarios con PIN y respaldos cifrados.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Button(
-              onClick = onOpenSettings,
-              shape = RoundedCornerShape(12.dp),
-              modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
-                .testTag("home_open_settings_button"),
-            ) {
-              Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("Ajustes", fontWeight = FontWeight.SemiBold)
-            }
-            OutlinedButton(
-              onClick = onOpenMenu,
-              shape = RoundedCornerShape(12.dp),
-              modifier = Modifier
-                .weight(1f)
-                .height(48.dp),
-            ) {
-              Text("Ver Módulos")
-            }
-          }
-        }
-      }
-
-      Spacer(Modifier.height(8.dp))
+      Spacer(Modifier.height(24.dp))
     }
   }
 }

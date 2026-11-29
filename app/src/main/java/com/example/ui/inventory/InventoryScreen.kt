@@ -38,7 +38,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.FilterRowEndPadding
+import com.example.ui.components.ScreenListBottomWithFab
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -85,7 +87,7 @@ fun InventoryScreen(
     }
   }
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -110,7 +112,7 @@ fun InventoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("inventory_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ScreenListBottomWithFab),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Inventory Valuation & Alerts Strip
@@ -183,7 +185,7 @@ fun InventoryScreen(
         }
 
         item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = FilterRowEndPadding)) {
             items(StockStatusFilter.entries) { filter ->
               FilterChip(
                 selected = state.stockFilter == filter,
@@ -212,7 +214,7 @@ fun InventoryScreen(
 
         if (state.categories.isNotEmpty()) {
           item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = FilterRowEndPadding)) {
               item {
                 FilterChip(
                   selected = state.selectedCategoryId == null,

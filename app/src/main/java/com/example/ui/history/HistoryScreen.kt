@@ -40,7 +40,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.FilterRowEndPadding
+import com.example.ui.components.MoneyText
+import com.example.ui.components.ScreenListBottomPlain
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -57,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,7 +97,7 @@ fun HistoryScreen(
     }
   }
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -108,7 +112,7 @@ fun HistoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("history_list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ScreenListBottomPlain),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary Card
@@ -126,30 +130,31 @@ fun HistoryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                   Text(
                     text = "Ventas Netas",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalSalesNetBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("history_total_sales"),
+                    testTag = "history_total_sales",
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                   Text(
                     text = "Ganancia Bruta",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalGrossProfitBase, state.primaryCurrency),
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.tertiary,
+                    textAlign = TextAlign.End,
                   )
                 }
               }
@@ -186,7 +191,7 @@ fun HistoryScreen(
 
         // Filters
         item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = FilterRowEndPadding)) {
             items(SaleHistoryFilter.entries) { filter ->
               FilterChip(
                 selected = state.statusFilter == filter,

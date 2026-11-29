@@ -58,7 +58,6 @@ class Phase5FinanceAndCashTest {
       InitialBusinessSetupRequest(
         businessName = "Bodega Finanzas",
         businessType = "Tienda",
-        logoUri = null,
         phone = "555-1234",
         email = "",
         address = "Centro",

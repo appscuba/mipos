@@ -41,7 +41,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.FilterRowEndPadding
+import com.example.ui.components.ScreenListBottomWithFab
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -89,7 +91,7 @@ fun PurchasesScreen(
     }
   }
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -114,7 +116,7 @@ fun PurchasesScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("purchases_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ScreenListBottomWithFab),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary Card
@@ -193,7 +195,7 @@ fun PurchasesScreen(
 
         // Status filters
         item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = FilterRowEndPadding)) {
             items(PurchaseStatusFilter.entries) { filter ->
               FilterChip(
                 selected = state.statusFilter == filter,

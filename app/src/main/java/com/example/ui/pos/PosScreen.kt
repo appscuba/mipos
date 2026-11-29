@@ -44,7 +44,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.ScreenListBottomPlain
+import com.example.ui.components.ScreenListBottomWithFab
+import com.example.ui.components.FilterRowEndPadding
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -100,9 +103,17 @@ fun PosScreen(
     state.customers.firstOrNull { it.id == state.selectedCustomerId }
   }
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
-    snackbarHost = { SnackbarHost(snackbarHostState) },
+    // El snackbar flota por encima de la barra inferior del carrito:
+    // si queda a ras de pantalla, tapa el botón Cobrar y el toque cae
+    // en el snackbar en vez de abrir el diálogo de cobro.
+    snackbarHost = {
+      SnackbarHost(
+        snackbarHostState,
+        modifier = Modifier.padding(bottom = ScreenListBottomWithFab),
+      )
+    },
   ) { innerPadding ->
     BoxWithConstraints(
       modifier = Modifier
@@ -323,7 +334,7 @@ private fun PosCatalogPane(
 ) {
   LazyColumn(
     modifier = modifier.testTag("pos_catalog_list"),
-    contentPadding = PaddingValues(14.dp),
+    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = ScreenListBottomPlain),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
@@ -409,7 +420,7 @@ private fun PosCatalogPane(
 
     if (state.categories.isNotEmpty()) {
       item {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = FilterRowEndPadding)) {
           item {
             FilterChip(
               selected = state.selectedCategoryId == null,

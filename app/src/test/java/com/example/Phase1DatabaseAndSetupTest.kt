@@ -50,7 +50,6 @@ class Phase1DatabaseAndSetupTest {
       InitialBusinessSetupRequest(
         businessName = "Mercado Central",
         businessType = "Tienda / Bodega",
-        logoUri = null,
         phone = "5551234",
         email = "ventas@mercadocentral.cu",
         address = "Calle Real #10",
@@ -92,7 +91,6 @@ class Phase1DatabaseAndSetupTest {
       InitialBusinessSetupRequest(
         businessName = "Café Habana",
         businessType = "Cafetería / Restaurante",
-        logoUri = null,
         phone = "",
         email = "",
         address = "",
@@ -108,7 +106,6 @@ class Phase1DatabaseAndSetupTest {
       businessId = businessId,
       businessName = "Café Habana Express",
       businessType = "Cafetería / Restaurante",
-      logoUri = null,
       phone = "5559999",
       email = "",
       address = "Obispo 25",

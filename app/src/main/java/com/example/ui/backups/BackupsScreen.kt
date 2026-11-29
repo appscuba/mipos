@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.ScreenListBottomPlain
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -93,7 +94,7 @@ fun BackupsScreen(
     }
   }
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -108,7 +109,7 @@ fun BackupsScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("backups_list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ScreenListBottomPlain),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item {
@@ -160,8 +161,8 @@ fun BackupsScreen(
               OutlinedTextField(
                 value = exportPassphrase,
                 onValueChange = { exportPassphrase = it },
-                label = { Text("Contraseña de cifrado (opcional)") },
-                placeholder = { Text("Déjala vacía para cifrado portátil automático") },
+                label = { Text("Contraseña de cifrado *") },
+                placeholder = { Text("Obligatoria (mín. 8 caracteres): protege tu respaldo") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().testTag("backup_export_passphrase_input"),
@@ -171,9 +172,10 @@ fun BackupsScreen(
                   val fileStamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                   createDocumentLauncher.launch("stock_plus_$fileStamp.gcbk")
                 },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && exportPassphrase.isNotBlank(),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_saf_button"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_export_saf_button"),
               ) {
                 Icon(Icons.Filled.SaveAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -181,9 +183,10 @@ fun BackupsScreen(
               }
               OutlinedButton(
                 onClick = { viewModel.exportInternalLocalCopy(context, exportPassphrase.ifBlank { null }) },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && exportPassphrase.isNotBlank(),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_local_button"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_export_local_button"),
               ) {
                 Text("Crear Copia Rápida en el Dispositivo")
               }
@@ -214,7 +217,8 @@ fun BackupsScreen(
                 onClick = { openDocumentLauncher.launch(arrayOf("*/*")) },
                 enabled = !state.isBusy,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_import_saf_button"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_import_saf_button"),
               ) {
                 Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))

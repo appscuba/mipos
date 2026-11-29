@@ -27,6 +27,9 @@ val SubtleBorderLight = Color(0xFFD2DCEB)
 val AmberContainerDark = Color(0xFF3A280E)
 val EmeraldSuccess = Color(0xFF22C55E)
 val EmeraldContainerDark = Color(0xFF123526)
+// Verde oscuro para el segmento seleccionado del selector de tema:
+// texto blanco sobre este verde tiene buen contraste en tema oscuro y claro.
+val DeepGreenSelected = Color(0xFF15803D)
 val CoralDanger = Color(0xFFEF4444)
 val CoralContainerDark = Color(0xFF3B1820)
 val SkyInfo = Color(0xFF38BDF8)

@@ -27,7 +27,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.ScreenListBottomPlain
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +56,7 @@ fun ReportsScreen(
   val context = LocalContext.current
   val report = state.report
 
-  Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+  StockScreenScaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
     Box(
       modifier = Modifier
         .fillMaxSize()
@@ -67,7 +68,7 @@ fun ReportsScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("reports_list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ScreenListBottomPlain),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item {
@@ -140,12 +141,18 @@ fun ReportsScreen(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text("Ganancia neta (${report.netMarginPercent}%)", style = MaterialTheme.typography.titleMedium)
+                  Text(
+                    "Ganancia neta (${report.netMarginPercent}%)",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                  )
                   Text(
                     text = MoneyMath.format(report.netProfitBase, cur),
                     style = MonoMetricLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (report.netProfitBase >= BigDecimal.ZERO) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.testTag("report_net_profit"),
                   )
                 }
@@ -236,17 +243,25 @@ private fun ReportLine(
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+    )
     Text(
       text = value,
       style = MonoMetricMedium,
       fontWeight = FontWeight.SemiBold,
       color = highlightColor ?: MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+      softWrap = false,
       modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
     )
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductProfitCard(
   row: ProductProfitabilityRow,
@@ -274,7 +289,11 @@ private fun ProductProfitCard(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
         Text("Ing: ${MoneyMath.format(row.revenueBase, currency)}", style = MaterialTheme.typography.bodySmall)
         Text("Costo: ${MoneyMath.format(row.costBase, currency)}", style = MaterialTheme.typography.bodySmall)
         Text(

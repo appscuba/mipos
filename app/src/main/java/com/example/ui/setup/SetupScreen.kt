@@ -2,23 +2,22 @@ package com.example.ui.setup
 
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -30,10 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Storefront
@@ -73,9 +69,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.ThemeMode
+import com.example.ui.theme.ThemeSegmentedControl
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -99,11 +95,6 @@ fun SetupScreen(
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   var restorePassphrase by remember { mutableStateOf("") }
-  val photoPickerLauncher = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.PickVisualMedia(),
-  ) { uri: Uri? ->
-    viewModel.updateLogoUri(uri?.toString())
-  }
   val restoreFileLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.OpenDocument(),
   ) { uri: Uri? ->
@@ -161,25 +152,28 @@ fun SetupScreen(
               Text(
                 text = "Configura tu Negocio",
                 style = MaterialTheme.typography.headlineMedium,
-                color = Color(0xFFE5EAF5),
+                color = Color.White,
               )
               Text(
                 text = "100% offline • Peso, unidades, costos y finanzas",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFFFFA510),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xFFFFC25E),
               )
             }
           }
         }
 
         // Quick restore from existing backup
+        // Altura mínima (no fija) + padding vertical: el texto largo cabe en
+        // dos líneas completas sin recortarse en pantallas estrechas.
         OutlinedButton(
           onClick = { restoreFileLauncher.launch(arrayOf("*/*")) },
           enabled = !state.isSaving && !state.isRestoringBackup,
           shape = RoundedCornerShape(14.dp),
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .testTag("setup_restore_backup_button"),
         ) {
           Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -188,18 +182,20 @@ fun SetupScreen(
         }
 
         // Theme quick choice
+        // Columna (no fila) para que en pantallas estrechas el texto no se
+        // apriete contra los botones: título arriba y selector abajo.
         Card(
           shape = MaterialTheme.shapes.medium,
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+          modifier = Modifier.fillMaxWidth(),
         ) {
-          Row(
+          Column(
             modifier = Modifier
               .fillMaxWidth()
               .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
               Text("Apariencia", style = MaterialTheme.typography.titleMedium)
               Text(
                 "Elige tema oscuro o claro (editable luego)",
@@ -207,22 +203,12 @@ fun SetupScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              FilterChip(
-                selected = state.themeMode == ThemeMode.DARK,
-                onClick = { viewModel.selectThemeMode(ThemeMode.DARK) },
-                label = { Text("Oscuro") },
-                leadingIcon = { Icon(Icons.Filled.DarkMode, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("setup_theme_dark"),
-              )
-              FilterChip(
-                selected = state.themeMode == ThemeMode.LIGHT,
-                onClick = { viewModel.selectThemeMode(ThemeMode.LIGHT) },
-                label = { Text("Claro") },
-                leadingIcon = { Icon(Icons.Filled.LightMode, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("setup_theme_light"),
-              )
-            }
+            ThemeSegmentedControl(
+              options = listOf(ThemeMode.DARK, ThemeMode.LIGHT),
+              selected = state.themeMode,
+              onSelect = viewModel::selectThemeMode,
+              testTagPrefix = "setup_theme_",
+            )
           }
         }
 
@@ -243,35 +229,20 @@ fun SetupScreen(
                 modifier = Modifier
                   .size(64.dp)
                   .clip(CircleShape)
-                  .background(MaterialTheme.colorScheme.primaryContainer)
-                  .border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                  .clickable {
-                    photoPickerLauncher.launch(
-                      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                  }
-                  .testTag("setup_logo_picker"),
+                  .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
               ) {
-                if (state.logoUri != null) {
-                  AsyncImage(
-                    model = state.logoUri,
-                    contentDescription = "Logotipo del negocio",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                  )
-                } else {
-                  Icon(
-                    imageVector = Icons.Filled.AddPhotoAlternate,
-                    contentDescription = "Seleccionar logotipo opcional",
-                    tint = MaterialTheme.colorScheme.primary,
-                  )
-                }
+                Icon(
+                  imageVector = Icons.Filled.Storefront,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(32.dp),
+                )
               }
               Column(modifier = Modifier.weight(1f)) {
                 Text("Datos del Negocio", style = MaterialTheme.typography.titleMedium)
                 Text(
-                  "Toca el círculo para añadir un logotipo opcional",
+                  "Nombre y datos de tu negocio",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

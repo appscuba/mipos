@@ -34,7 +34,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import com.example.ui.components.ScreenListBottomPlain
+import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -92,7 +93,7 @@ fun ProductDetailScreen(
 
   val detail = state.detail
 
-  Scaffold(
+  StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -123,7 +124,7 @@ fun ProductDetailScreen(
             .widthIn(max = 920.dp)
             .fillMaxSize()
             .testTag("detail_kardex_list"),
-          contentPadding = PaddingValues(16.dp),
+          contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ScreenListBottomPlain),
           verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
           item {

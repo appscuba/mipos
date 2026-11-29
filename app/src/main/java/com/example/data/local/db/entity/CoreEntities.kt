@@ -11,6 +11,9 @@ data class BusinessEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val name: String,
   val businessType: String,
+  // LEGADO, SIN USO: la persistencia del logo de la compañía se eliminó
+  // (no se guarda, no se muestra ni se restaura). La columna se conserva
+  // solo para no necesitar una migración destructiva de Room.
   val logoUri: String? = null,
   val phone: String = "",
   val email: String = "",

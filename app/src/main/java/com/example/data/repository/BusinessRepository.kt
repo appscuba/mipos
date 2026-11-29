@@ -30,7 +30,6 @@ import java.math.BigDecimal
 data class InitialBusinessSetupRequest(
   val businessName: String,
   val businessType: String,
-  val logoUri: String?,
   val phone: String,
   val email: String,
   val address: String,
@@ -162,7 +161,6 @@ class BusinessRepository(
           BusinessEntity(
             name = request.businessName.trim(),
             businessType = request.businessType.trim(),
-            logoUri = request.logoUri,
             phone = request.phone.trim(),
             email = request.email.trim(),
             address = request.address.trim(),
@@ -174,7 +172,6 @@ class BusinessRepository(
         val updated = existing.copy(
           name = request.businessName.trim(),
           businessType = request.businessType.trim(),
-          logoUri = request.logoUri,
           phone = request.phone.trim(),
           email = request.email.trim(),
           address = request.address.trim(),
@@ -217,6 +214,10 @@ class BusinessRepository(
       val secCode = request.secondaryCurrencyCode?.trim()?.uppercase().orEmpty()
       val secRate = request.secondaryCurrencyRate
       if (secCode.isNotEmpty() && secCode != baseCode && secRate != null && secRate > BigDecimal.ZERO) {
+        // La tasa manual del setup se guarda con la misma escala (4) que
+        // las tasas actualizadas por sincronización o a mano: sin esto,
+        // BigDecimal("320.00") != BigDecimal("320.0000") al comparar.
+        val normalizedSecRate = secRate.setScale(MoneyMath.RATE_SCALE, java.math.RoundingMode.HALF_UP)
         val existingSecondary = businessConfigDao.getExchangeRateByCode(businessId, secCode)
         businessConfigDao.upsertExchangeRate(
           (existingSecondary ?: ExchangeRateEntity(
@@ -224,10 +225,10 @@ class BusinessRepository(
             currencyCode = secCode,
             currencyName = currencyLabelFor(secCode),
             symbol = symbolFor(secCode),
-            rateToBase = secRate,
+            rateToBase = normalizedSecRate,
             isBaseCurrency = false,
           )).copy(
-            rateToBase = secRate,
+            rateToBase = normalizedSecRate,
             isBaseCurrency = false,
             isActive = true,
             updatedAt = System.currentTimeMillis(),
@@ -298,7 +299,6 @@ class BusinessRepository(
     businessId: Long,
     businessName: String,
     businessType: String,
-    logoUri: String?,
     phone: String,
     email: String,
     address: String,
@@ -314,7 +314,6 @@ class BusinessRepository(
         currentBusiness.copy(
           name = businessName.trim(),
           businessType = businessType.trim(),
-          logoUri = logoUri,
           phone = phone.trim(),
           email = email.trim(),
           address = address.trim(),
@@ -365,6 +364,13 @@ class BusinessRepository(
 
   fun observeAllExchangeRates(businessId: Long): Flow<List<ExchangeRateEntity>> =
     businessConfigDao.observeAllExchangeRates(businessId)
+
+  /** Moneda base del negocio (normalmente CUP); null si el negocio no existe. */
+  suspend fun getBusinessPrimaryCurrency(businessId: Long): String? =
+    businessConfigDao.getBusinessById(businessId)?.primaryCurrency
+
+  suspend fun getExchangeRate(businessId: Long, currencyCode: String): ExchangeRateEntity? =
+    businessConfigDao.getExchangeRateByCode(businessId, currencyCode.trim().uppercase())
 
   suspend fun saveCustomExchangeRate(
     businessId: Long,
