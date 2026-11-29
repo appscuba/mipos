@@ -81,3 +81,7 @@ jobs:
           name: stockplus-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+# Nota: los tests Robolectric descargan el artefacto android-all desde
+# Maven Central en cada run; si esa descarga falla (429 o red), el fallo
+# es de infraestructura y basta con reintentar el run con un nuevo push.
