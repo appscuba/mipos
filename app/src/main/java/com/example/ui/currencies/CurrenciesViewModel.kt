@@ -79,15 +79,24 @@ class CurrenciesViewModel(
   private val prefsFlow: Flow<UserPreferences?> =
     preferences?.preferencesFlow ?: flowOf(null)
 
-  val uiState: StateFlow<CurrenciesUiState> = combine(
+  // Argumentos de tipo explícitos: sin ellos el compilador elegía la
+  // sobrecarga vararg de combine y no infería los parámetros.
+  val uiState: StateFlow<CurrenciesUiState> = combine<
+    Triple<Long, String, List<ExchangeRateEntity>>?,
+    Boolean,
+    String?,
+    Boolean,
+    Boolean,
+    UserPreferences?,
+    CurrenciesUiState
+    >(
     domainFlow,
     isSaving,
     feedbackMessage,
     isSyncing,
     licenseActive,
     prefsFlow,
-  ) { triple: Triple<Long, String, List<ExchangeRateEntity>>?, saving: Boolean, msg: String?,
-      syncing: Boolean, licensed: Boolean, prefs: UserPreferences? ->
+  ) { triple, saving, msg, syncing, licensed, prefs ->
     if (triple == null) {
       CurrenciesUiState(
         isSaving = saving,
