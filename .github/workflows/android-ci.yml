@@ -6,6 +6,7 @@ on:
       - feature/stockplus-licensing-freemium
       - fix/freemium-icono-eltoque-dinero
       - fix/freemium-licencia-licensehub
+      - fix/freemium-licencia-activacion
   workflow_dispatch:
 
 permissions:

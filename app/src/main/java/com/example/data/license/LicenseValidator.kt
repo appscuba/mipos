@@ -20,6 +20,14 @@ data class LicenseValidationResult(
   val expiresAt: Long = 0L,
   val message: String? = null,
   val code: String? = null,
+  /**
+   * true cuando el resultado viene de una llamada a /activate (o de un
+   * reintento con /activate). La pantalla lo usa para decidir si el botón
+   * «Activar en este equipo» puede resolver algo: si ya se intentó
+   * activar y el servidor sigue diciendo DEVICE_MISMATCH, la licencia
+   * está atada a otro equipo y solo se resuelve desde el panel.
+   */
+  val activationAttempted: Boolean = false,
 )
 
 /**
@@ -40,21 +48,22 @@ class LicenseValidator(
     licenseKey: String,
     installationId: String,
     appVersion: String,
-  ): LicenseValidationResult = call({ apiClient.activate(licenseKey, installationId, appVersion) })
+  ): LicenseValidationResult = call({ apiClient.activate(licenseKey, installationId, appVersion) }, activationAttempted = true)
 
   /** Validación posterior: comprueba que la clave siga vigente en este equipo. */
   suspend fun validate(
     licenseKey: String,
     installationId: String,
     appVersion: String,
-  ): LicenseValidationResult = call({ apiClient.validate(licenseKey, installationId, appVersion) })
+  ): LicenseValidationResult = call({ apiClient.validate(licenseKey, installationId, appVersion) }, activationAttempted = false)
 
   private suspend fun call(
     request: suspend () -> Result<LicenseResponse>,
+    activationAttempted: Boolean,
   ): LicenseValidationResult {
     if (networkChecker?.isOnline() == false) return noInternetResult()
     return request().fold(
-      onSuccess = { mapLicenseResponse(it) },
+      onSuccess = { mapLicenseResponse(it, activationAttempted) },
       onFailure = { serverUnreachableResult() },
     )
   }
@@ -71,7 +80,7 @@ private fun serverUnreachableResult() = LicenseValidationResult(
 )
 
 /** Convierte una respuesta de la API de LicenseHub al estado local. */
-internal fun mapLicenseResponse(response: LicenseResponse): LicenseValidationResult {
+internal fun mapLicenseResponse(response: LicenseResponse, activationAttempted: Boolean = false): LicenseValidationResult {
   val expiresMs = parseIsoToMs(response.expiresAt)
   if (response.valid) {
     return LicenseValidationResult(
@@ -79,24 +88,42 @@ internal fun mapLicenseResponse(response: LicenseResponse): LicenseValidationRes
       expiresAt = expiresMs,
       message = response.message.takeIf { it.isNotBlank() },
       code = response.code,
+      activationAttempted = activationAttempted,
     )
   }
   return when (response.code) {
     LicenseErrorCodes.LICENSE_EXPIRED ->
-      LicenseValidationResult("expired", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code)
+      LicenseValidationResult("expired", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code, activationAttempted)
     LicenseErrorCodes.LICENSE_REVOKED, LicenseErrorCodes.LICENSE_SUSPENDED ->
-      LicenseValidationResult("revoked", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code)
+      LicenseValidationResult("revoked", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code, activationAttempted)
     LicenseErrorCodes.RATE_LIMITED, LicenseErrorCodes.SERVER_ERROR ->
-      LicenseValidationResult("unavailable", 0L, LicenseMessages.forCode(response.code, response.message), response.code)
+      LicenseValidationResult("unavailable", 0L, LicenseMessages.forCode(response.code, response.message), response.code, activationAttempted)
+    LicenseErrorCodes.LICENSE_NOT_FOUND ->
+      LicenseValidationResult(
+        status = "invalid",
+        expiresAt = expiresMs,
+        message = "La licencia no existe. Verifica la clave escrita e inténtalo de nuevo.",
+        code = response.code,
+        activationAttempted = activationAttempted,
+      )
     LicenseErrorCodes.DEVICE_MISMATCH ->
       LicenseValidationResult(
         status = "invalid",
         expiresAt = expiresMs,
-        message = "Esta licencia está vinculada a otro dispositivo. Pide a PedritoTech que la desvincule o actívala en este equipo.",
+        // /validate de una licencia "pendiente" (aún no activada) responde
+        // DEVICE_MISMATCH: ahí el botón «Activar en este equipo» sí lo
+        // resuelve. Si ya se intentó /activate y sigue el mismo código,
+        // la clave está atada a otro equipo y solo se resuelve en el panel.
+        message = if (activationAttempted) {
+          "Esta licencia está vinculada a otro dispositivo. Pide a PedritoTech que la desvincule desde el panel de LicenseHub o genera una licencia nueva con el ID de este equipo."
+        } else {
+          "Esta licencia está vinculada a otro dispositivo. Pide a PedritoTech que la desvincule o actívala en este equipo."
+        },
         code = response.code,
+        activationAttempted = activationAttempted,
       )
     else ->
-      LicenseValidationResult("invalid", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code)
+      LicenseValidationResult("invalid", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code, activationAttempted)
   }
 }
 

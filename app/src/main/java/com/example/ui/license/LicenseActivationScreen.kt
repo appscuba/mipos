@@ -48,6 +48,7 @@ fun LicenseActivationScreen(
   var loading by remember { mutableStateOf(false) }
   var currentStatus by remember { mutableStateOf("") }
   var currentCode by remember { mutableStateOf<String?>(null) }
+  var currentActivationAttempted by remember { mutableStateOf(false) }
 
   Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text("Activación de Stock+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -61,7 +62,7 @@ fun LicenseActivationScreen(
     }
     OutlinedTextField(
       value = key,
-      onValueChange = { key = it.uppercase(); message = null; currentCode = null },
+      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false },
       modifier = Modifier.fillMaxWidth(),
       label = { Text("Clave de licencia") },
       placeholder = { Text("Ej. LH-AB12-CD34-EF56") },
@@ -72,7 +73,19 @@ fun LicenseActivationScreen(
       Text(
         when (currentStatus) {
           "active" -> "Licencia activa. Stock+ está autorizado."
-          "invalid" -> "La clave no es válida en este equipo. Revísala o contacta con PedritoTech."
+          // «Inválida» no es un solo caso: una licencia pendiente sin
+          // activar, una clave inexistente y una clave atada a otro
+          // equipo muestran mensajes distintos.
+          "invalid" -> when (currentCode) {
+            LicenseErrorCodes.DEVICE_MISMATCH ->
+              if (currentActivationAttempted) {
+                "Licencia vinculada a otro dispositivo. Pide que la desvinculen desde el panel o genera una nueva con este ID."
+              } else {
+                "Licencia aún no activada en este equipo. Pulsa «Activar en este equipo»."
+              }
+            LicenseErrorCodes.LICENSE_NOT_FOUND -> "La licencia no existe. Verifica la clave escrita."
+            else -> "La clave no es válida en este equipo. Revísala o contacta con PedritoTech."
+          }
           "revoked" -> "Esta licencia fue revocada. Contacta con PedritoTech."
           "expired" -> "Tu licencia ha vencido. Solicita una renovación."
           "no_internet" -> "Sin internet en el teléfono."
@@ -87,11 +100,13 @@ fun LicenseActivationScreen(
         loading = true
         message = null
         currentCode = null
+        currentActivationAttempted = false
         scope.launch {
           val result = repository.requestApproval(key)
           loading = false
           currentStatus = result.status
           currentCode = result.code
+          currentActivationAttempted = result.activationAttempted
           when (result.status) {
             "active" -> { message = "Licencia validada correctamente."; onActivated() }
             "invalid" -> message = result.message ?: "La clave no es válida en este equipo. Revísala."
@@ -107,7 +122,12 @@ fun LicenseActivationScreen(
     ) {
       if (loading) CircularProgressIndicator() else Text("Validar licencia")
     }
-    if (currentCode == LicenseErrorCodes.DEVICE_MISMATCH) {
+    // El botón solo aparece cuando /activate aún no se intentó: si la
+    // activación ya se intentó y el servidor sigue diciendo
+    // DEVICE_MISMATCH, la clave está atada a otro equipo y pulsar de
+    // nuevo daría lo mismo; ahí el mensaje dice que hay que desvincularla
+    // desde el panel o generar otra con este ID.
+    if (currentCode == LicenseErrorCodes.DEVICE_MISMATCH && !currentActivationAttempted) {
       OutlinedButton(
         onClick = {
           loading = true
@@ -117,6 +137,7 @@ fun LicenseActivationScreen(
             loading = false
             currentStatus = result.status
             currentCode = result.code
+            currentActivationAttempted = result.activationAttempted
             when (result.status) {
               "active" -> { message = "Licencia activada en este equipo."; onActivated() }
               "invalid" -> message = result.message ?: "La clave no es válida en este equipo."

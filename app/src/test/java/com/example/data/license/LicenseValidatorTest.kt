@@ -67,6 +67,32 @@ class LicenseValidatorTest {
   }
 
   @Test
+  fun deviceMismatchAfterActivateAttemptSaysToUnlinkFromPanel() {
+    val response = LicenseResponse.fromJson(JSONObject(
+      """{"valid":false,"status":"activa","application":"mipos","plan":null,"expires_at":"2026-12-29T17:48:59Z","installation_id":"STP-658D-2690-CBAO","server_time":"2026-11-29T18:00:00Z","message":"Esta licencia ya está vinculada a otro dispositivo.","code":"DEVICE_MISMATCH"}""",
+    ))
+
+    val result = mapLicenseResponse(response, activationAttempted = true)
+
+    assertEquals("invalid", result.status)
+    assertEquals("DEVICE_MISMATCH", result.code)
+    assertTrue(result.activationAttempted)
+    assertTrue(result.message.orEmpty().contains("panel"))
+    assertTrue(result.message.orEmpty().contains("desvincule"))
+    assertFalse(result.message.orEmpty().contains("actívala en este equipo"))
+  }
+
+  @Test
+  fun licenseNotFoundSaysItDoesNotExist() {
+    val result = mapLicenseResponse(responseWith(code = "LICENSE_NOT_FOUND", valid = false))
+
+    assertEquals("invalid", result.status)
+    assertEquals("LICENSE_NOT_FOUND", result.code)
+    assertTrue(result.message.orEmpty().contains("no existe"))
+    assertTrue(result.message.orEmpty().contains("Verifica la clave"))
+  }
+
+  @Test
   fun expiredRevokedAndNotFoundMapToTheirStatuses() {
     val expired = mapLicenseResponse(responseWith(code = "LICENSE_EXPIRED", valid = false))
     assertEquals("expired", expired.status)

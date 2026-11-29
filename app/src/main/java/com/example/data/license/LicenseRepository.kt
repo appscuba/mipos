@@ -32,18 +32,42 @@ class LicenseRepository(
    * Activación con clave de licencia de LicenseHub.
    * La primera vez vincula la clave a este equipo (/activate); si la
    * misma clave ya estaba activa aquí, solo la revalida (/validate).
-   * Los estados "unavailable" y "no_internet" no tocan el estado guardado.
+   * La decisión se toma con la clave y el estado guardados ANTES de
+   * escribir la clave nueva: guardar primero y leer después hacía que
+   * la clave guardada siempre coincidiera y cualquier clave nueva con
+   * un estado "active" residual fuera a /validate, donde una licencia
+   * "pendiente" responde DEVICE_MISMATCH y se mostraba como inválida.
+   * Al cambiar de clave se resetea el estado guardado, así que una
+   * clave nueva nunca hereda el estado de la anterior (ni el de la
+   * prueba de 15 días). Los estados "unavailable" y "no_internet" no
+   * tocan el estado guardado.
    */
   suspend fun requestApproval(licenseKey: String): LicenseValidationResult {
     val normalized = normalizeLicenseKey(licenseKey)
       ?: return LicenseValidationResult("invalid", message = "La clave tiene el formato LH-XXXX-XXXX-XXXX. Revísala y vuelve a intentarlo.")
-    preferences.saveLicenseKey(normalized)
     val installationId = preferences.currentInstallationId()
-    val saved = preferences.currentLicenseValues()
-    val result = if (saved.licenseKey == normalized && saved.licenseStatus == "active") {
+    // Leer ANTES de sobrescribir: la decisión depende del estado anterior.
+    val previous = preferences.currentLicenseValues()
+    val keyChanged = previous.licenseKey.isNotBlank() && previous.licenseKey != normalized
+    val shouldValidate = previous.licenseKey == normalized && previous.licenseStatus == "active"
+    if (keyChanged) {
+      preferences.saveLicenseResult(normalized, "", 0L, 0L)
+    } else {
+      preferences.saveLicenseKey(normalized)
+    }
+    var result = if (shouldValidate) {
       validator.validate(normalized, installationId, appVersion)
     } else {
       validator.activate(normalized, installationId, appVersion)
+    }
+    if (shouldValidate && result.status == "invalid" && result.code == LicenseErrorCodes.DEVICE_MISMATCH) {
+      // /validate nunca activa una licencia "pendiente": reintentar con
+      // /activate, que la vincula a este equipo. Es idempotente si la
+      // clave ya estaba vinculada aquí (already_bound -> ok). Si la clave
+      // está atada a otro equipo, /activate vuelve a dar DEVICE_MISMATCH
+      // y el resultado ya trae activationAttempted = true, así que la
+      // pantalla muestra el mensaje del panel y no el botón de activar.
+      result = validator.activate(normalized, installationId, appVersion)
     }
     saveIfDecided(normalized, result)
     return result
