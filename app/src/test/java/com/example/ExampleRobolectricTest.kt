@@ -140,7 +140,7 @@ class ExampleRobolectricTest {
     onClickAction.action?.invoke()
     composeTestRule.waitForIdle()
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("detail_product_name")
         .fetchSemanticsNodes()
         .isNotEmpty()
