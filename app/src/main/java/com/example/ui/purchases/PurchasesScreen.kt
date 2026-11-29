@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -64,6 +65,7 @@ import com.example.core.money.MoneyMath
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.PurchaseWithSupplier
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -90,6 +92,7 @@ fun PurchasesScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -114,7 +117,7 @@ fun PurchasesScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("purchases_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary Card
@@ -196,6 +199,7 @@ fun PurchasesScreen(
           LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(PurchaseStatusFilter.entries) { filter ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.statusFilter == filter,
                 onClick = { viewModel.selectStatusFilter(filter) },
                 label = { Text(filter.label) },

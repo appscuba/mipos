@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -61,6 +62,7 @@ import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -86,6 +88,7 @@ fun InventoryScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -110,7 +113,7 @@ fun InventoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("inventory_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Inventory Valuation & Alerts Strip
@@ -186,6 +189,7 @@ fun InventoryScreen(
           LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(StockStatusFilter.entries) { filter ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.stockFilter == filter,
                 onClick = { viewModel.selectStockFilter(filter) },
                 label = { Text(filter.label) },
@@ -193,6 +197,7 @@ fun InventoryScreen(
             }
             item {
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.selectedModality == null,
                 onClick = { viewModel.selectModality(null) },
                 label = { Text("Todas modalidades") },
@@ -200,6 +205,7 @@ fun InventoryScreen(
             }
             items(ProductModality.entries) { mod ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.selectedModality == mod,
                 onClick = {
                   viewModel.selectModality(if (state.selectedModality == mod) null else mod)
@@ -215,6 +221,7 @@ fun InventoryScreen(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               item {
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = state.selectedCategoryId == null,
                   onClick = { viewModel.selectCategory(null) },
                   label = { Text("Todas categorías") },
@@ -222,6 +229,7 @@ fun InventoryScreen(
               }
               items(state.categories, key = { it.id }) { cat ->
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = state.selectedCategoryId == cat.id,
                   onClick = {
                     viewModel.selectCategory(if (state.selectedCategoryId == cat.id) null else cat.id)

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +66,7 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.CashAdjustmentType
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -93,6 +95,7 @@ fun CashRegisterScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -573,6 +576,7 @@ private fun QuickCashAdjustmentDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           CashAdjustmentType.entries.forEach { t ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedType == t,
               onClick = { selectedType = t },
               label = { Text(t.label) },
@@ -582,6 +586,7 @@ private fun QuickCashAdjustmentDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           activeRates.forEach { rate ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedCurrency == rate.currencyCode,
               onClick = {
                 selectedCurrency = rate.currencyCode

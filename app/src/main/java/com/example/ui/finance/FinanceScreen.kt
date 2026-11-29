@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,6 +117,7 @@ fun FinanceScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -139,7 +142,7 @@ fun FinanceScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("finance_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Financial KPIs
@@ -353,6 +356,7 @@ fun FinanceScreen(
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ExpenseStatusFilter.entries.forEach { filter ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.statusFilter == filter,
                 onClick = { viewModel.setStatusFilter(filter) },
                 label = { Text(filter.label) },
@@ -538,7 +542,7 @@ private fun SalaryExpenseDialog(
         Text("Modalidad de pago", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           listOf("FIXED" to "Fijo", "PERCENT" to "% de ventas", "DAILY" to "Por jornada").forEach { (key, label) ->
-            FilterChip(selected = mode == key, onClick = { mode = key }, label = { Text(label) })
+            FilterChip(colors = SelectedGreenChipColors(), selected = mode == key, onClick = { mode = key }, label = { Text(label) })
           }
         }
         when (mode) {
@@ -719,6 +723,7 @@ private fun ExpenseFormDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           categories.forEach { cat ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedCatId == cat.id,
               onClick = { selectedCatId = cat.id },
               label = { Text(cat.name) },
@@ -737,6 +742,7 @@ private fun ExpenseFormDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           activeRates.forEach { rate ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedCurrency == rate.currencyCode,
               onClick = {
                 selectedCurrency = rate.currencyCode
@@ -777,6 +783,7 @@ private fun ExpenseFormDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           EXPENSE_PAYMENT_METHODS.forEach { (code, label) ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = paymentMethod == code,
               onClick = {
                 paymentMethod = code
@@ -969,6 +976,7 @@ private fun CashAdjustmentDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           CashAdjustmentType.entries.forEach { t ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedType == t,
               onClick = { selectedType = t },
               label = { Text(t.label) },
@@ -985,6 +993,7 @@ private fun CashAdjustmentDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           activeRates.forEach { rate ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedCurrency == rate.currencyCode,
               onClick = {
                 selectedCurrency = rate.currencyCode

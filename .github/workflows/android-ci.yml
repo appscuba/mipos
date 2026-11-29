@@ -7,6 +7,7 @@ on:
       - fix/freemium-icono-eltoque-dinero
       - fix/freemium-licencia-licensehub
       - fix/freemium-licencia-activacion
+      - fix/freemium-v133-visual-licencia
   workflow_dispatch:
 
 permissions:

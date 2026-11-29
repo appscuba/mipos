@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -45,6 +46,7 @@ import com.example.data.repository.ReportPeriodPreset
 import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -57,7 +59,7 @@ fun ReportsScreen(
   val context = LocalContext.current
   val report = state.report
 
-  Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+  Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), modifier = modifier.fillMaxSize()) { innerPadding ->
     Box(
       modifier = Modifier
         .fillMaxSize()
@@ -104,6 +106,7 @@ fun ReportsScreen(
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportPeriodPreset.entries.forEach { preset ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.selectedPreset == preset && state.customRangeMillis == null,
                 onClick = { viewModel.selectPreset(preset) },
                 label = { Text(preset.label) },

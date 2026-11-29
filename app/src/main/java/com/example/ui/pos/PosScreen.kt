@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -73,6 +74,7 @@ import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.ui.history.SaleReceiptDialog
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
 @Composable
@@ -102,6 +104,7 @@ fun PosScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     // El snackbar flota por encima de la barra inferior del carrito:
     // si queda a ras de pantalla, tapa el botón Cobrar y el toque cae
@@ -426,6 +429,7 @@ private fun PosCatalogPane(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           item {
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = state.selectedCategoryId == null,
               onClick = { onSelectCategory(null) },
               label = { Text("Todas") },
@@ -433,6 +437,7 @@ private fun PosCatalogPane(
           }
           items(state.categories, key = { it.id }) { cat ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = state.selectedCategoryId == cat.id,
               onClick = { onSelectCategory(if (state.selectedCategoryId == cat.id) null else cat.id) },
               label = { Text(cat.name) },

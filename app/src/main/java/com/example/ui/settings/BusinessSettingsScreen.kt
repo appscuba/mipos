@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.ui.theme.ThemeMode
+import com.example.ui.components.SelectedGreenChipColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -123,18 +124,21 @@ fun BusinessSettingsScreen(
           Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.DARK,
               onClick = { viewModel.setThemeMode(ThemeMode.DARK) },
               label = { Text("Oscuro") },
               modifier = Modifier.testTag("settings_theme_dark"),
             )
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.LIGHT,
               onClick = { viewModel.setThemeMode(ThemeMode.LIGHT) },
               label = { Text("Claro") },
               modifier = Modifier.testTag("settings_theme_light"),
             )
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.SYSTEM,
               onClick = { viewModel.setThemeMode(ThemeMode.SYSTEM) },
               label = { Text("Sistema") },

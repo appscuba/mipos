@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -67,6 +68,7 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.local.db.entity.SupplierEntity
 import com.example.data.repository.SupplierDetailSnapshot
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -101,6 +103,7 @@ fun SuppliersScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -125,7 +128,7 @@ fun SuppliersScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("suppliers_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary card
@@ -594,6 +597,7 @@ private fun PaySupplierDebtDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           activeRates.forEach { rate ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedCurrency == rate.currencyCode,
               onClick = {
                 selectedCurrency = rate.currencyCode
@@ -636,6 +640,7 @@ private fun PaySupplierDebtDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           DEBT_PAYMENT_METHODS.forEach { (code, label) ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = paymentMethod == code,
               onClick = { paymentMethod = code },
               label = { Text(label) },
