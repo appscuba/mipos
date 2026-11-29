@@ -27,28 +27,31 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.license.LicenseErrorCodes
 import com.example.data.license.LicenseRepository
+import com.example.data.license.isValidLicenseKeyFormat
 import kotlinx.coroutines.launch
 
 @Composable
 fun LicenseActivationScreen(
   repository: LicenseRepository,
   deviceId: String,
-  savedPhone: String = "",
+  savedKey: String = "",
   onActivated: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   val clipboard = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
-  var phone by remember(savedPhone) { mutableStateOf(savedPhone) }
+  var key by remember(savedKey) { mutableStateOf(savedKey) }
   var message by remember { mutableStateOf<String?>(null) }
   var loading by remember { mutableStateOf(false) }
   var currentStatus by remember { mutableStateOf("") }
+  var currentCode by remember { mutableStateOf<String?>(null) }
 
   Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text("Activación de Stock+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-    Text("Comparte primero tu ID único con PedritoTech. Cuando registremos tu compra, activa la licencia introduciendo el mismo número de teléfono que nos proporcionaste. El servidor comprobará el ID y el teléfono.")
+    Text("Comparte primero tu ID único con PedritoTech. Cuando registremos tu compra, activa la licencia introduciendo la clave que te enviamos. El servidor comprobará la clave y el ID.")
     Card(Modifier.fillMaxWidth()) {
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ID ÚNICO DE INSTALACIÓN", style = MaterialTheme.typography.labelMedium)
@@ -57,21 +60,22 @@ fun LicenseActivationScreen(
       }
     }
     OutlinedTextField(
-      value = phone,
-      onValueChange = { phone = it; message = null },
+      value = key,
+      onValueChange = { key = it.uppercase(); message = null; currentCode = null },
       modifier = Modifier.fillMaxWidth(),
-      label = { Text("Número de teléfono registrado") },
-      placeholder = { Text("Ej. +53 5327 4074") },
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+      label = { Text("Clave de licencia") },
+      placeholder = { Text("Ej. LH-AB12-CD34-EF56") },
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
       singleLine = true,
     )
     if (currentStatus.isNotBlank()) {
       Text(
         when (currentStatus) {
           "active" -> "Licencia activa. Stock+ está autorizado."
-          "invalid" -> "El ID y el teléfono no coinciden con los datos registrados. Comprueba el número o contacta con PedritoTech."
+          "invalid" -> "La clave no es válida en este equipo. Revísala o contacta con PedritoTech."
           "revoked" -> "Esta licencia fue revocada. Contacta con PedritoTech."
           "expired" -> "Tu licencia ha vencido. Solicita una renovación."
+          "no_internet" -> "Sin internet en el teléfono."
           else -> "No se pudo verificar la licencia."
         },
         color = if (currentStatus == "active") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -82,27 +86,54 @@ fun LicenseActivationScreen(
       onClick = {
         loading = true
         message = null
+        currentCode = null
         scope.launch {
-          val result = repository.requestApproval(phone)
+          val result = repository.requestApproval(key)
           loading = false
           currentStatus = result.status
+          currentCode = result.code
           when (result.status) {
             "active" -> { message = "Licencia validada correctamente."; onActivated() }
-            "invalid" -> message = result.message ?: "El ID y el teléfono no coinciden con los datos registrados. Comprueba el número."
+            "invalid" -> message = result.message ?: "La clave no es válida en este equipo. Revísala."
             "revoked" -> message = result.message ?: "La licencia está revocada."
             "expired" -> message = result.message ?: "La licencia ha vencido. Solicita renovación."
+            "no_internet" -> message = result.message ?: "Sin internet en el teléfono."
             else -> message = result.message ?: "No se pudo consultar el servidor."
           }
         }
       },
-      enabled = !loading && phone.filter { it.isDigit() }.length >= 8,
+      enabled = !loading && isValidLicenseKeyFormat(key),
       modifier = Modifier.fillMaxWidth(),
     ) {
       if (loading) CircularProgressIndicator() else Text("Validar licencia")
     }
+    if (currentCode == LicenseErrorCodes.DEVICE_MISMATCH) {
+      OutlinedButton(
+        onClick = {
+          loading = true
+          message = null
+          scope.launch {
+            val result = repository.activateOnThisDevice(key)
+            loading = false
+            currentStatus = result.status
+            currentCode = result.code
+            when (result.status) {
+              "active" -> { message = "Licencia activada en este equipo."; onActivated() }
+              "invalid" -> message = result.message ?: "La clave no es válida en este equipo."
+              "revoked" -> message = result.message ?: "La licencia está revocada."
+              "expired" -> message = result.message ?: "La licencia ha vencido. Solicita renovación."
+              "no_internet" -> message = result.message ?: "Sin internet en el teléfono."
+              else -> message = result.message ?: "No se pudo consultar el servidor."
+            }
+          }
+        },
+        enabled = !loading,
+        modifier = Modifier.fillMaxWidth(),
+      ) { Text("Activar en este equipo") }
+    }
     OutlinedButton(
       onClick = {
-        val text = Uri.encode("Hola, quiero activar mi plan de Stock+.\\nID único del dispositivo: $deviceId\\nTeléfono asociado a la compra: $phone")
+        val text = Uri.encode("Hola, quiero activar mi plan de Stock+.\nID único del dispositivo: $deviceId\nClave de licencia: $key")
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5353274074?text=$text")))
       },
       modifier = Modifier.fillMaxWidth(),

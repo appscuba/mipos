@@ -1,65 +1,128 @@
 package com.example.data.license
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
+/**
+ * Estado de una validación de licencia contra LicenseHub.
+ * - "active": licencia válida en este equipo.
+ * - "invalid": la clave no es válida en este equipo (clave inexistente,
+ *   vinculada a otro dispositivo, etc.). Ver [code].
+ * - "revoked": licencia revocada o suspendida.
+ * - "expired": licencia vencida.
+ * - "unavailable": el servidor no respondió o devolvió un error
+ *   transitorio; el estado guardado no se toca.
+ * - "no_internet": el teléfono no tiene internet; no se llamó al servidor.
+ */
 data class LicenseValidationResult(
   val status: String,
   val expiresAt: Long = 0L,
   val message: String? = null,
+  val code: String? = null,
 )
 
+/**
+ * Validador de licencias contra LicenseHub (https://appscuba.vercel.app).
+ * La app envía {application_slug, license_key, installation_id,
+ * app_version, platform} y la API responde si la clave es válida
+ * para este equipo. El teléfono nunca es identidad en este sistema.
+ */
 class LicenseValidator(
-  private val endpoint: String = PlanLimits.VALIDATION_URL,
+  private val apiClient: LicenseApiClient = LicenseApiClient(
+    PlanLimits.LICENSEHUB_URL,
+    PlanLimits.APPLICATION_SLUG,
+  ),
+  private val networkChecker: NetworkChecker? = null,
 ) {
-  /** Servidor PedritoTech 1.3.0: valida el ID único del dispositivo contra el teléfono registrado. */
-  suspend fun validate(deviceId: String, phone: String): LicenseValidationResult = withContext(Dispatchers.IO) {
-    var connection: HttpURLConnection? = null
-    try {
-      connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-        requestMethod = "POST"
-        connectTimeout = 12_000
-        readTimeout = 12_000
-        doOutput = true
-        instanceFollowRedirects = false
-        setRequestProperty("Content-Type", "application/json; charset=utf-8")
-        setRequestProperty("Accept", "application/json")
-        setRequestProperty("Cache-Control", "no-store")
-      }
-      val payload = createLicenseValidationPayload(deviceId, phone)
-      connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-      val code = connection.responseCode
-      val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-      parseLicenseResponse(stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty(), code)
-    } catch (_: Exception) {
-      unavailableLicenseResult()
-    } finally {
-      connection?.disconnect()
-    }
+  /** Primera activación: vincula la clave a este equipo. */
+  suspend fun activate(
+    licenseKey: String,
+    installationId: String,
+    appVersion: String,
+  ): LicenseValidationResult = call({ apiClient.activate(licenseKey, installationId, appVersion) })
+
+  /** Validación posterior: comprueba que la clave siga vigente en este equipo. */
+  suspend fun validate(
+    licenseKey: String,
+    installationId: String,
+    appVersion: String,
+  ): LicenseValidationResult = call({ apiClient.validate(licenseKey, installationId, appVersion) })
+
+  private suspend fun call(
+    request: suspend () -> Result<LicenseResponse>,
+  ): LicenseValidationResult {
+    if (networkChecker?.isOnline() == false) return noInternetResult()
+    return request().fold(
+      onSuccess = { mapLicenseResponse(it) },
+      onFailure = { serverUnreachableResult() },
+    )
   }
 }
 
-internal fun parseLicenseResponse(body: String, responseCode: Int): LicenseValidationResult {
-  if (responseCode == 429 || responseCode >= 500 || responseCode in 300..399 || body.isBlank()) return unavailableLicenseResult()
-  return try {
-    val json = JSONObject(body)
-    val status = json.optString("status", "unavailable").trim().lowercase()
-    if (status !in setOf("active", "invalid", "revoked", "expired")) return unavailableLicenseResult()
-    if (status == "active" && responseCode !in 200..299) return unavailableLicenseResult()
-    val seconds = json.optLong("expira_ts", 0L)
-    LicenseValidationResult(status, if (seconds > 0L) seconds * 1_000L else 0L,
-      json.optString("message").takeIf { it.isNotBlank() })
-  } catch (_: Exception) { unavailableLicenseResult() }
-}
-
-private fun unavailableLicenseResult() = LicenseValidationResult(
-  status = "unavailable",
-  message = "No se pudo consultar el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+private fun noInternetResult() = LicenseValidationResult(
+  status = "no_internet",
+  message = "Sin internet en el teléfono. Conéctate a Wi-Fi o datos móviles e inténtalo de nuevo.",
 )
 
-/** Contrato exacto del endpoint WordPress Servidor de Licencias 1.3.0. */
-internal fun createLicenseValidationPayload(deviceId: String, phone: String): String =
-  JSONObject().put("device_id", deviceId.trim()).put("phone", phone.trim()).toString()
+private fun serverUnreachableResult() = LicenseValidationResult(
+  status = "unavailable",
+  message = "El servidor de licencias no responde. Inténtalo de nuevo en unos minutos.",
+)
+
+/** Convierte una respuesta de la API de LicenseHub al estado local. */
+internal fun mapLicenseResponse(response: LicenseResponse): LicenseValidationResult {
+  val expiresMs = parseIsoToMs(response.expiresAt)
+  if (response.valid) {
+    return LicenseValidationResult(
+      status = "active",
+      expiresAt = expiresMs,
+      message = response.message.takeIf { it.isNotBlank() },
+      code = response.code,
+    )
+  }
+  return when (response.code) {
+    LicenseErrorCodes.LICENSE_EXPIRED ->
+      LicenseValidationResult("expired", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code)
+    LicenseErrorCodes.LICENSE_REVOKED, LicenseErrorCodes.LICENSE_SUSPENDED ->
+      LicenseValidationResult("revoked", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code)
+    LicenseErrorCodes.RATE_LIMITED, LicenseErrorCodes.SERVER_ERROR ->
+      LicenseValidationResult("unavailable", 0L, LicenseMessages.forCode(response.code, response.message), response.code)
+    LicenseErrorCodes.DEVICE_MISMATCH ->
+      LicenseValidationResult(
+        status = "invalid",
+        expiresAt = expiresMs,
+        message = "Esta licencia está vinculada a otro dispositivo. Pide a PedritoTech que la desvincule o actívala en este equipo.",
+        code = response.code,
+      )
+    else ->
+      LicenseValidationResult("invalid", expiresMs, LicenseMessages.forCode(response.code, response.message), response.code)
+  }
+}
+
+/** Normaliza una clave escrita por el usuario al formato LH-XXXX-XXXX-XXXX, o null si no encaja. */
+internal fun normalizeLicenseKey(raw: String): String? {
+  val compact = raw.uppercase().filter { it.isLetterOrDigit() }
+  if (!compact.matches(Regex("LH[0-9A-Z]{12}"))) return null
+  return "LH-" + compact.substring(2).chunked(4).joinToString("-")
+}
+
+internal fun isValidLicenseKeyFormat(raw: String): Boolean = normalizeLicenseKey(raw) != null
+
+/** ISO 8601 (p. ej. 2026-12-29T17:48:59Z o con +00:00) a milisegundos; 0 si no se puede leer. */
+internal fun parseIsoToMs(iso: String?): Long {
+  if (iso.isNullOrBlank()) return 0L
+  val patterns = listOf(
+    "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+    "yyyy-MM-dd'T'HH:mm:ssXXX",
+    "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+    "yyyy-MM-dd'T'HH:mm:ss'Z'",
+  )
+  for (pattern in patterns) {
+    val parsed = runCatching {
+      SimpleDateFormat(pattern, Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(iso)
+    }.getOrNull()
+    if (parsed != null) return parsed.time
+  }
+  return 0L
+}

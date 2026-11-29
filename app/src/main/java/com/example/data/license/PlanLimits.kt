@@ -13,7 +13,9 @@ object PlanLimits {
   const val PRODUCT_WARNING_AT = 24
   const val SALES_WARNING_AT = 80
   const val PRODUCT_SLUG = "stockplus"
-  const val VALIDATION_URL = "https://pedritotech.cu/wp-json/ptls/v1/app-validate"
+  /** LicenseHub: base de la API v1 de licencias y slug de esta app. */
+  const val LICENSEHUB_URL = "https://appscuba.vercel.app"
+  const val APPLICATION_SLUG = "mipos"
   const val WHATSAPP_NUMBER = "5353274074"
 }
 
@@ -21,7 +23,7 @@ enum class PlanStatus { LICENSED, TRIAL, FREE }
 
 data class LicenseSnapshot(
   val deviceId: String,
-  val licensePhone: String,
+  val licenseKey: String,
   val serverStatus: String,
   val expiresAt: Long,
   val lastSuccessfulValidation: Long,
