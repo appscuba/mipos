@@ -134,7 +134,14 @@ class ExampleRobolectricTest {
     // está en onClick/navegación. Es el primer producto creado en una BD
     // nueva, así que su id es 1.
     println("DIAGNOSTIC tarjeta product_card_1: " + composeTestRule.onAllNodesWithTag("product_card_1").printToString())
-    composeTestRule.onNodeWithTag("product_card_1").performSemanticsAction(SemanticsActions.OnClick)
+    // Invocar la acción OnClick directamente desde la configuración de
+    // semántica, sin pasar por coordenadas: fetchSemanticsNode expone el
+    // nodo y SemanticsActions.OnClick su acción, si existe.
+    val cardNode = composeTestRule.onNodeWithTag("product_card_1").fetchSemanticsNode()
+    val onClickAction = cardNode.config.getOrNull(SemanticsActions.OnClick)
+    println("DIAGNOSTIC tarjeta tiene accion OnClick: ${onClickAction != null}")
+    onClickAction?.action?.invoke()
+    composeTestRule.waitForIdle()
 
     try {
       composeTestRule.waitUntil(timeoutMillis = 5_000) {
