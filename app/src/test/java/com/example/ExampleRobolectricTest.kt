@@ -138,7 +138,11 @@ class ExampleRobolectricTest {
     // semántica, sin pasar por coordenadas: fetchSemanticsNode expone el
     // nodo y SemanticsActions.OnClick su acción, si existe.
     val cardNode = composeTestRule.onNodeWithTag("product_card_1").fetchSemanticsNode()
-    val onClickAction = cardNode.config.getOrNull(SemanticsActions.OnClick)
+    val onClickAction = if (SemanticsActions.OnClick in cardNode.config) {
+      cardNode.config[SemanticsActions.OnClick]
+    } else {
+      null
+    }
     println("DIAGNOSTIC tarjeta tiene accion OnClick: ${onClickAction != null}")
     onClickAction?.action?.invoke()
     composeTestRule.waitForIdle()
