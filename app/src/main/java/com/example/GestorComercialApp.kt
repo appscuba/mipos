@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import com.example.data.local.db.AppDatabase
 import com.example.data.license.LicenseRepository
+import com.example.data.license.LicenseValidator
+import com.example.data.license.NetworkChecker
 import com.example.data.license.PlanStatus
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.rates.RateSyncRepository
@@ -21,7 +23,9 @@ import com.example.data.repository.SecurityRepository
 class AppContainer(context: Context) {
   val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
   val preferences: AppPreferencesDataStore by lazy { AppPreferencesDataStore(context) }
-  val licenseRepository: LicenseRepository by lazy { LicenseRepository(preferences) }
+  val licenseRepository: LicenseRepository by lazy {
+    LicenseRepository(preferences, LicenseValidator(networkChecker = NetworkChecker(context)))
+  }
   /**
    * Tasas elTOQUE: la puerta de licencia es el estado del plan de esta
    * rama (licencia activa). Sin licencia no se hace ninguna llamada de red.

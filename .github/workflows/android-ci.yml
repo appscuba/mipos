@@ -5,6 +5,7 @@ on:
     branches:
       - feature/stockplus-licensing-freemium
       - fix/freemium-icono-eltoque-dinero
+      - fix/freemium-licencia-licensehub
   workflow_dispatch:
 
 permissions:

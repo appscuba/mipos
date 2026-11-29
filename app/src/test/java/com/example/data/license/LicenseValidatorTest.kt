@@ -1,6 +1,12 @@
 package com.example.data.license
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,57 +25,104 @@ class LicenseValidatorTest {
   }
 
   @Test
-  fun requestSendsOnlyDeviceIdAndRegisteredPhone() {
-    val payload = org.json.JSONObject(createLicenseValidationPayload(" STP-ABCD-1234-EF56 ", " +53 5327 4074 "))
-
-    assertEquals(setOf("device_id", "phone"), payload.keys().asSequence().toSet())
-    assertEquals("STP-ABCD-1234-EF56", payload.getString("device_id"))
-    assertEquals("+53 5327 4074", payload.getString("phone"))
+  fun licenseKeyNormalizesLowercaseAndMissingDashes() {
+    assertEquals("LH-AB12-CD34-EF56", normalizeLicenseKey("lh-ab12-cd34-ef56"))
+    assertEquals("LH-AB12-CD34-EF56", normalizeLicenseKey("lhab12cd34ef56"))
+    assertEquals("LH-AB12-CD34-EF56", normalizeLicenseKey("  LH AB12 CD34 EF56  "))
   }
 
   @Test
-  fun activeResponseConvertsUnixSecondsToMilliseconds() {
-    val result = parseLicenseResponse(
-      """{"status":"active","expira":"2027-01-01","expira_ts":1800000000}""",
-      200,
-    )
+  fun licenseKeyRejectsPhoneNumbersAndShortValues() {
+    assertNull(normalizeLicenseKey("+53 5327 4074"))
+    assertNull(normalizeLicenseKey("LH-AB12"))
+    assertNull(normalizeLicenseKey(""))
+    assertFalse(isValidLicenseKeyFormat("53274074"))
+    assertTrue(isValidLicenseKeyFormat("LH-B645-XZQX-Y42G"))
+  }
+
+  @Test
+  fun validResponseMapsToActiveWithIsoExpiration() {
+    val response = LicenseResponse.fromJson(JSONObject(
+      """{"valid":true,"status":"activa","application":"mipos","plan":"Mensual","expires_at":"2026-12-29T04:46:13Z","installation_id":"STP-658D-2690-CBAO","server_time":"2026-11-29T18:00:00Z","message":"","code":null}""",
+    ))
+
+    val result = mapLicenseResponse(response)
 
     assertEquals("active", result.status)
-    assertEquals(1_800_000_000_000L, result.expiresAt)
+    assertEquals(1_798_519_573_000L, result.expiresAt)
   }
 
   @Test
-  fun lifetimeLicenseKeepsZeroExpiration() {
-    val result = parseLicenseResponse("""{"status":"active","expira_ts":0}""", 200)
+  fun deviceMismatchMapsToInvalidWithRealMessage() {
+    val response = LicenseResponse.fromJson(JSONObject(
+      """{"valid":false,"status":"activa","application":"mipos","plan":null,"expires_at":"2026-12-29T17:48:59Z","installation_id":"STP-658D-2690-CBAO","server_time":"2026-11-29T18:00:00Z","message":"Esta licencia ya está vinculada a otro dispositivo.","code":"DEVICE_MISMATCH"}""",
+    ))
 
-    assertEquals("active", result.status)
-    assertEquals(0L, result.expiresAt)
+    val result = mapLicenseResponse(response)
+
+    assertEquals("invalid", result.status)
+    assertEquals("DEVICE_MISMATCH", result.code)
+    assertTrue(result.message.orEmpty().contains("otro dispositivo"))
+    assertTrue(result.message.orEmpty().contains("actívala en este equipo"))
   }
 
   @Test
-  fun invalidRevokedAndExpiredStatusesArePreserved() {
-    listOf("invalid", "revoked", "expired").forEach { expected ->
-      assertEquals(expected, parseLicenseResponse("""{"status":"$expected"}""", 200).status)
+  fun expiredRevokedAndNotFoundMapToTheirStatuses() {
+    val expired = mapLicenseResponse(responseWith(code = "LICENSE_EXPIRED", valid = false))
+    assertEquals("expired", expired.status)
+
+    val revoked = mapLicenseResponse(responseWith(code = "LICENSE_REVOKED", valid = false))
+    assertEquals("revoked", revoked.status)
+
+    val notFound = mapLicenseResponse(responseWith(code = "LICENSE_NOT_FOUND", valid = false))
+    assertEquals("invalid", notFound.status)
+    assertEquals("LICENSE_NOT_FOUND", notFound.code)
+  }
+
+  @Test
+  fun rateLimitedAndServerErrorAreUnavailableWithoutTouchingSavedState() {
+    assertEquals("unavailable", mapLicenseResponse(responseWith(code = "RATE_LIMITED", valid = false)).status)
+    assertEquals("unavailable", mapLicenseResponse(responseWith(code = "SERVER_ERROR", valid = false)).status)
+  }
+
+  @Test
+  fun isoDatesWithOffsetParseToMilliseconds() {
+    assertEquals(1_798_519_573_000L, parseIsoToMs("2026-12-29T04:46:13Z"))
+    assertEquals(1_798_519_573_000L, parseIsoToMs("2026-12-29T04:46:13+00:00"))
+    assertEquals(0L, parseIsoToMs("not-a-date"))
+    assertEquals(0L, parseIsoToMs(null))
+  }
+
+  @Test
+  fun activateWithoutInternetNeverCallsTheServer() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val explodingClient = object : LicenseApiClient("https://appscuba.vercel.app", "mipos") {
+      override suspend fun activate(licenseKey: String, installationId: String, appVersion: String): Result<LicenseResponse> =
+        error("no se debió llamar al servidor sin internet")
     }
+    val validator = LicenseValidator(explodingClient, NetworkChecker(context))
+
+    val result = validator.activate("LH-AB12-CD34-EF56", "STP-658D-2690-CBAO", "1.3.0")
+
+    assertEquals("no_internet", result.status)
+    assertTrue(result.message.orEmpty().contains("Sin internet"))
   }
 
   @Test
-  fun serverErrorIsUnavailable() {
-    val result = parseLicenseResponse("""{"status":"active","expira_ts":1800000000}""", 503)
+  fun activateWithFakeServerReturnsActive() = runTest {
+    val fakeClient = object : LicenseApiClient("https://appscuba.vercel.app", "mipos") {
+      override suspend fun activate(licenseKey: String, installationId: String, appVersion: String): Result<LicenseResponse> =
+        Result.success(responseWith(code = null, valid = true))
+    }
+    val validator = LicenseValidator(fakeClient, networkChecker = null)
 
-    assertEquals("unavailable", result.status)
-    assertTrue(result.message.orEmpty().isNotBlank())
+    val result = validator.activate("LH-AB12-CD34-EF56", "STP-658D-2690-CBAO", "1.3.0")
+
+    assertEquals("active", result.status)
   }
 
-  @Test
-  fun errorHttpResponseCannotGrantActiveLicense() {
-    val result = parseLicenseResponse("""{"status":"active"}""", 403)
-
-    assertEquals("unavailable", result.status)
-  }
-
-  @Test
-  fun malformedJsonIsUnavailable() {
-    assertEquals("unavailable", parseLicenseResponse("not-json", 200).status)
-  }
+  private fun responseWith(code: String?, valid: Boolean): LicenseResponse =
+    LicenseResponse.fromJson(JSONObject(
+      """{"valid":$valid,"status":"activa","application":"mipos","plan":"Mensual","expires_at":"2026-12-29T04:46:13Z","installation_id":"STP-658D-2690-CBAO","server_time":"2026-11-29T18:00:00Z","message":"","code":${if (code == null) "null" else "\"$code\""}}""",
+    ))
 }
