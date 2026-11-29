@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -195,51 +196,66 @@ fun PosScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
           )
 
-          // Bottom Cart Bar
+          // Bottom Cart Bar: superficie sólida con contraste en modo
+          // oscuro (surfaceContainerHighest, no `surface` con elevación
+          // tonal, que quedaba gris apagado) y divisor superior para
+          // separarla del catálogo. El botón Cobrar es verde sólido con
+          // texto blanco —también cuando el carrito está vacío y el
+          // botón está deshabilitado—, el mismo verde de los chips
+          // seleccionados, en vez del gris por defecto de M3.
           Surface(
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             shadowElevation = 6.dp,
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
           ) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = if (isCompact) 10.dp else 16.dp, vertical = 8.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column(modifier = Modifier.weight(1f)) {
-                val customerTag = selectedCustomer?.name ?: "Al contado"
-                Text(
-                  text = if (state.cartItems.isEmpty()) "Carrito vacío • $customerTag"
-                  else "${state.cartItems.size} línea(s) • $customerTag",
-                  style = MaterialTheme.typography.labelMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                  text = MoneyMath.format(state.totalBase, state.primaryCurrency),
-                  style = MonoMetricMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.primary,
-                  maxLines = 1,
-                  softWrap = false,
-                  overflow = TextOverflow.Ellipsis,
-                  modifier = Modifier.testTag("pos_cart_bar_total"),
-                )
-              }
-              Spacer(Modifier.width(8.dp))
-              Button(
-                onClick = { showCheckoutDialog = true },
-                enabled = state.cartItems.isNotEmpty(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.height(48.dp).testTag("pos_open_cart_button"),
+            Column(modifier = Modifier.fillMaxWidth()) {
+              HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = if (isCompact) 10.dp else 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  val customerTag = selectedCustomer?.name ?: "Al contado"
+                  Text(
+                    text = if (state.cartItems.isEmpty()) "Carrito vacío • $customerTag"
+                    else "${state.cartItems.size} línea(s) • $customerTag",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Text(
+                    text = MoneyMath.format(state.totalBase, state.primaryCurrency),
+                    style = MonoMetricMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("pos_cart_bar_total"),
+                  )
+                }
                 Spacer(Modifier.width(8.dp))
-                Text(if (isCompact) "Cobrar" else "Cobrar (${state.cartItems.size})", maxLines = 1, softWrap = false)
-              }
+                Button(
+                  onClick = { showCheckoutDialog = true },
+                  enabled = state.cartItems.isNotEmpty(),
+                  shape = RoundedCornerShape(12.dp),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    contentColor = Color.White,
+                    disabledContainerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f),
+                    disabledContentColor = Color.White.copy(alpha = 0.75f),
+                  ),
+                  modifier = Modifier.height(48.dp).testTag("pos_open_cart_button"),
+                ) {
+                  Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
+                  Spacer(Modifier.width(8.dp))
+                  Text(if (isCompact) "Cobrar" else "Cobrar (${state.cartItems.size})", maxLines = 1, softWrap = false)
+                }
+                }
             }
           }
         }

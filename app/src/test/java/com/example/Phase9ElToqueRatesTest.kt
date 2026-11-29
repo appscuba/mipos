@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.core.rates.ElToqueHttpException
 import com.example.core.rates.ElToqueNetworkException
 import com.example.core.rates.ElToqueParseException
 import com.example.core.rates.ElToqueRatesClient
@@ -219,6 +220,25 @@ class Phase9ElToqueRatesTest {
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.AUTOMATIC)
     assertEquals(RateSyncResult.NoNetwork, result)
+    assertEquals(BigDecimal("320.0000"), rateOf("USD"))
+  }
+
+  @Test
+  fun `sync con 403 de Cloudflare no se muestra como sin red`() = runBlocking {
+    // El servidor respondió y rechazó la petición: es ServerRejected,
+    // no NoNetwork. Las tasas manuales quedan intactas.
+    val repo = RateSyncRepository(
+      businessRepository = businessRepo,
+      preferences = prefs,
+      client = ElToqueRatesClient(
+        fetcher = { throw ElToqueHttpException(403, "elTOQUE respondió HTTP 403") },
+        maxAttempts = 3,
+      ),
+      isLicensed = { true },
+    )
+    val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
+    assertTrue(result is RateSyncResult.ServerRejected)
+    assertEquals(403, (result as RateSyncResult.ServerRejected).httpCode)
     assertEquals(BigDecimal("320.0000"), rateOf("USD"))
   }
 }

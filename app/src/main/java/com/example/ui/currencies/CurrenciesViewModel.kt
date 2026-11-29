@@ -221,6 +221,8 @@ class CurrenciesViewModel(
             feedbackMessage.value = "La actualización desde elTOQUE requiere licencia activa."
           RateSyncResult.NoNetwork ->
             feedbackMessage.value = "Sin conexión a internet. Se conservan las tasas manuales."
+          is RateSyncResult.ServerRejected ->
+            feedbackMessage.value = "elTOQUE no respondió, inténtalo más tarde. Se conservan las tasas manuales."
           RateSyncResult.UnsupportedBaseCurrency ->
             feedbackMessage.value = "La moneda base no permite derivar tasas desde elTOQUE."
           is RateSyncResult.Failed ->

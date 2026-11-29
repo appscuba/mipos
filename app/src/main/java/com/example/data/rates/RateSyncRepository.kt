@@ -1,5 +1,6 @@
 package com.example.data.rates
 
+import com.example.core.rates.ElToqueHttpException
 import com.example.core.rates.ElToqueNetworkException
 import com.example.core.rates.ElToqueParseException
 import com.example.core.rates.ElToqueRatesClient
@@ -27,6 +28,14 @@ sealed interface RateSyncResult {
 
   /** Sin conexión (o elTOQUE no responde): se conservan las tasas manuales. */
   data object NoNetwork : RateSyncResult
+
+  /**
+   * elTOQUE respondió pero rechazó la petición (HTTP 403/4xx/5xx,
+   * p. ej. bloqueo de Cloudflare): NO es falta de internet y no
+   * debe mostrarse como «Sin conexión». Se conservan las tasas
+   * manuales y la UI muestra un mensaje distinto.
+   */
+  data class ServerRejected(val httpCode: Int, val reason: String) : RateSyncResult
 
   /** La moneda base no es CUP, USD, EUR ni MLC: no se puede derivar la tasa. */
   data object UnsupportedBaseCurrency : RateSyncResult
@@ -72,6 +81,16 @@ class RateSyncRepository(
       return RateSyncResult.NoNetwork
     } catch (e: SocketTimeoutException) {
       return RateSyncResult.NoNetwork
+    } catch (e: ElToqueHttpException) {
+      // El servidor respondió y rechazó la petición: no es falta de
+      // internet. Se registra el intento y se conserva todo.
+      preferences.recordRatesSync(
+        atEpochMillis = System.currentTimeMillis(),
+        source = source.name,
+        codes = emptyList(),
+        error = e.message,
+      )
+      return RateSyncResult.ServerRejected(e.httpCode, e.message ?: "elTOQUE respondió HTTP ${e.httpCode}.")
     } catch (e: ElToqueNetworkException) {
       return RateSyncResult.NoNetwork
     } catch (e: ElToqueParseException) {

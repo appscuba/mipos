@@ -44,7 +44,10 @@ class RatesSyncWorker(
       RateSyncResult.LicenseRequired,
       RateSyncResult.UnsupportedBaseCurrency,
       is RateSyncResult.Failed,
+      is RateSyncResult.ServerRejected,
       -> Result.success()
+      // Solo la falta de red real reintenta: un rechazo del servidor
+      // (403 de Cloudflare, 5xx) no se arregla reintentando.
       RateSyncResult.NoNetwork -> Result.retry()
     }
   }
