@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Stock+ launcher icon: letra S (opción elegida por Pedrito).
+     El PNG ya trae la S escalada al 60% dentro de la zona segura de 66 dp
+     del icono adaptativo, así que al instalarse no se cortan los bordes
+     con ninguna máscara (círculo, squircle o gota). El fondo sólido es el
+     mismo color del tile (#181623), por lo que no se nota la unión. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_gestor_comercial_app_fg"
+        android:width="108dp"
+        android:height="108dp"
+        android:drawable="@drawable/ic_stockplus_fg"
         android:gravity="center" />
 </layer-list>

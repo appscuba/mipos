@@ -61,7 +61,6 @@ class Phase4PosAndSalesTest {
       InitialBusinessSetupRequest(
         businessName = "Minimercado Victoria",
         businessType = "Tienda / Bodega",
-        logoUri = null,
         phone = "555-9000",
         email = "",
         address = "Calle 10 #45",

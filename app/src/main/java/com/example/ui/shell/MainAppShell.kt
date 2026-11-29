@@ -1,5 +1,11 @@
 package com.example.ui.shell
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,6 +65,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,6 +99,8 @@ import com.example.ui.inventory.InventoryScreen
 import com.example.ui.inventory.InventoryViewModel
 import com.example.ui.inventory.ProductDetailScreen
 import com.example.ui.inventory.ProductDetailViewModel
+import com.example.ui.license.LicenseScreen
+import com.example.ui.license.LicenseViewModel
 import com.example.ui.navigation.AppDestination
 import com.example.ui.navigation.BottomNavTab
 import com.example.ui.pos.PosScreen
@@ -109,6 +118,8 @@ import com.example.ui.suppliers.SuppliersViewModel
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+private const val NAV_TRANSITION_MS = 280
 
 private data class DrawerMenuEntry(
   val label: String,
@@ -181,6 +192,7 @@ fun MainAppShell(
     currentDestination?.hasRoute<AppDestination.UsersAudit>() == true -> "Usuarios y Auditoría"
     currentDestination?.hasRoute<AppDestination.Backups>() == true -> "Respaldos"
     currentDestination?.hasRoute<AppDestination.BusinessSettings>() == true -> "Configuración"
+    currentDestination?.hasRoute<AppDestination.License>() == true -> "Licencia de Stock+"
     else -> "Stock+"
   }
 
@@ -359,16 +371,44 @@ fun MainAppShell(
             }
           }
 
+          // Transiciones fluidas entre módulos: deslizamiento suave (1/4 del
+          // ancho, sin escala para no penalizar el rendimiento en pantallas
+          // de baja resolución) + fundido, 280 ms en las cuatro direcciones.
+          // Entrada y salida corren a la vez, así no hay pantallas en negro
+          // entre módulos. Al volver (pop) el deslizamiento se invierte.
           NavHost(
             navController = navController,
             startDestination = AppDestination.Home,
             modifier = Modifier.weight(1f).fillMaxSize(),
+            enterTransition = {
+              slideInHorizontally(
+                initialOffsetX = { it / 4 },
+                animationSpec = tween(NAV_TRANSITION_MS, easing = FastOutSlowInEasing),
+              ) + fadeIn(animationSpec = tween(NAV_TRANSITION_MS))
+            },
+            exitTransition = {
+              slideOutHorizontally(
+                targetOffsetX = { -it / 4 },
+                animationSpec = tween(NAV_TRANSITION_MS, easing = FastOutSlowInEasing),
+              ) + fadeOut(animationSpec = tween(NAV_TRANSITION_MS))
+            },
+            popEnterTransition = {
+              slideInHorizontally(
+                initialOffsetX = { -it / 4 },
+                animationSpec = tween(NAV_TRANSITION_MS, easing = FastOutSlowInEasing),
+              ) + fadeIn(animationSpec = tween(NAV_TRANSITION_MS))
+            },
+            popExitTransition = {
+              slideOutHorizontally(
+                targetOffsetX = { it / 4 },
+                animationSpec = tween(NAV_TRANSITION_MS, easing = FastOutSlowInEasing),
+              ) + fadeOut(animationSpec = tween(NAV_TRANSITION_MS))
+            },
           ) {
             composable<AppDestination.Home> {
               HomeScreen(
                 workspace = appState.workspace,
                 onOpenSettings = { navigateFromDrawer(AppDestination.BusinessSettings) },
-                onOpenMenu = { scope.launch { drawerState.open() } },
               )
             }
             composable<AppDestination.History> {
@@ -553,6 +593,7 @@ fun MainAppShell(
             composable<AppDestination.BusinessSettings> {
               val settingsVm: BusinessSettingsViewModel = viewModel(
                 factory = BusinessSettingsViewModel.Factory(
+                  context = LocalContext.current.applicationContext,
                   businessRepository = container.businessRepository,
                   preferences = container.preferences,
                 ),
@@ -560,7 +601,17 @@ fun MainAppShell(
               BusinessSettingsScreen(
                 viewModel = settingsVm,
                 onNavigateToBackups = { navController.navigate(AppDestination.Backups) },
+                onOpenLicense = { navigateFromDrawer(AppDestination.License) },
               )
+            }
+            composable<AppDestination.License> {
+              val licenseVm: LicenseViewModel = viewModel(
+                factory = LicenseViewModel.Factory(
+                  context = LocalContext.current.applicationContext,
+                  preferences = container.preferences,
+                ),
+              )
+              LicenseScreen(viewModel = licenseVm)
             }
           }
         }
