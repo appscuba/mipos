@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -173,7 +173,8 @@ fun BackupsScreen(
                 },
                 enabled = !state.isBusy,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_saf_button"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_export_saf_button"),
               ) {
                 Icon(Icons.Filled.SaveAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -183,7 +184,8 @@ fun BackupsScreen(
                 onClick = { viewModel.exportInternalLocalCopy(context, exportPassphrase.ifBlank { null }) },
                 enabled = !state.isBusy,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_local_button"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_export_local_button"),
               ) {
                 Text("Crear Copia Rápida en el Dispositivo")
               }
@@ -214,7 +216,8 @@ fun BackupsScreen(
                 onClick = { openDocumentLauncher.launch(arrayOf("*/*")) },
                 enabled = !state.isBusy,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_import_saf_button"),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_import_saf_button"),
               ) {
                 Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))

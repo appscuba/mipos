@@ -2,21 +2,17 @@ package com.example.ui.settings
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,13 +26,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -45,7 +43,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,15 +60,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import com.example.data.license.PlanLimits
+import com.example.data.license.PlanState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.example.ui.theme.ThemeMode
+import com.example.ui.theme.ThemeSegmentedControl
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -79,16 +80,11 @@ fun BusinessSettingsScreen(
   viewModel: BusinessSettingsViewModel,
   onNavigateToBackups: () -> Unit,
   modifier: Modifier = Modifier,
+  onOpenLicense: () -> Unit = {},
 ) {
   val context = LocalContext.current
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   var showResetWarningDialog by remember { mutableStateOf(false) }
-  val picker = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.PickVisualMedia(),
-  ) { uri: Uri? ->
-    viewModel.updateLogoUri(uri?.toString())
-  }
-
   Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
       modifier = Modifier
@@ -101,31 +97,184 @@ fun BusinessSettingsScreen(
       Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth().testTag("settings_plan_card"),
       ) {
         Column(
           modifier = Modifier.padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-              selected = state.themeMode == ThemeMode.DARK,
-              onClick = { viewModel.setThemeMode(ThemeMode.DARK) },
-              label = { Text("Oscuro") },
-              modifier = Modifier.testTag("settings_theme_dark"),
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Icon(
+              Icons.Filled.Key,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
             )
-            FilterChip(
-              selected = state.themeMode == ThemeMode.LIGHT,
-              onClick = { viewModel.setThemeMode(ThemeMode.LIGHT) },
-              label = { Text("Claro") },
-              modifier = Modifier.testTag("settings_theme_light"),
-            )
-            FilterChip(
-              selected = state.themeMode == ThemeMode.SYSTEM,
-              onClick = { viewModel.setThemeMode(ThemeMode.SYSTEM) },
-              label = { Text("Sistema") },
+            Text(
+              text = "Tu plan",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
             )
           }
+          when (state.planState) {
+            PlanState.LICENSED -> {
+              Text(
+                text = "Licencia activa",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+              )
+              Text(
+                text = if (state.planLicenseExpiresAt > 0L) {
+                  "Válida hasta el ${formatPlanDate(state.planLicenseExpiresAt)}. " +
+                    "Sin límites de productos, ventas ni clientes."
+                } else {
+                  "Licencia de por vida. Sin límites de productos, ventas ni clientes."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            PlanState.TRIAL -> {
+              Text(
+                text = "Prueba gratuita",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+              )
+              Text(
+                text = "Te quedan ${state.planTrialDaysRemaining} días de prueba completa, sin límites. " +
+                  "Al terminar pasarás al plan gratuito; activa una licencia para no perder funciones.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            PlanState.FREE -> {
+              Text(
+                text = "Plan gratuito",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+              )
+              Text(
+                text = "Estás usando Stock+ con límites: ${PlanLimits.MAX_FREE_PRODUCTS} productos, " +
+                  "${PlanLimits.MAX_FREE_SALES_PER_MONTH} ventas al mes y ${PlanLimits.MAX_FREE_CUSTOMERS} clientes. " +
+                  "Reportes, monedas y respaldos requieren licencia.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+          // Validar licencia contra LicenseHub: muestra el estado real
+          // (válida / inválida / vencida / sin licencia) con su fecha.
+          OutlinedButton(
+            onClick = viewModel::validateLicense,
+            enabled = !state.isValidating,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .heightIn(min = 48.dp)
+              .testTag("settings_validate_license_button"),
+          ) {
+            if (state.isValidating) {
+              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+              Spacer(Modifier.width(8.dp))
+              Text("Validando…")
+            } else {
+              Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+              Spacer(Modifier.width(8.dp))
+              Text("Validar licencia", fontWeight = FontWeight.SemiBold)
+            }
+          }
+          state.validationResult?.let { result ->
+            val resultContainer = when (result.state) {
+              "valid" -> MaterialTheme.colorScheme.primaryContainer
+              "offline" -> MaterialTheme.colorScheme.tertiaryContainer
+              "none" -> MaterialTheme.colorScheme.surfaceVariant
+              else -> MaterialTheme.colorScheme.errorContainer
+            }
+            val resultContent = when (result.state) {
+              "valid" -> MaterialTheme.colorScheme.onPrimaryContainer
+              "offline" -> MaterialTheme.colorScheme.onTertiaryContainer
+              "none" -> MaterialTheme.colorScheme.onSurfaceVariant
+              else -> MaterialTheme.colorScheme.onErrorContainer
+            }
+            Card(
+              shape = MaterialTheme.shapes.small,
+              colors = CardDefaults.cardColors(containerColor = resultContainer),
+              modifier = Modifier.fillMaxWidth().testTag("settings_license_validation_result"),
+            ) {
+              Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Text(
+                  text = when (result.state) {
+                    "valid" -> "Licencia válida"
+                    "offline" -> "Licencia válida (sin conexión)"
+                    "none" -> "Sin licencia"
+                    "expired" -> "Licencia vencida"
+                    else -> "Licencia no válida"
+                  },
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = resultContent,
+                )
+                Text(
+                  text = result.message,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = resultContent,
+                )
+                if (result.expiresAtMs > 0L) {
+                  Text(
+                    text = "Válida hasta el ${formatPlanDate(result.expiresAtMs)}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = resultContent,
+                  )
+                }
+              }
+            }
+          }
+          OutlinedButton(
+            onClick = onOpenLicense,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(48.dp)
+              .testTag("settings_open_license_button"),
+          ) {
+            Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Activar licencia", fontWeight = FontWeight.SemiBold)
+          }
+        }
+      }
+
+      Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Column(
+          modifier = Modifier.padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
+            Text(
+              "Se aplica a toda la app",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          ThemeSegmentedControl(
+            options = listOf(ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.SYSTEM),
+            selected = state.themeMode,
+            onSelect = viewModel::setThemeMode,
+            testTagPrefix = "settings_theme_",
+          )
         }
       }
 
@@ -169,23 +318,15 @@ fun BusinessSettingsScreen(
               modifier = Modifier
                 .size(60.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                .clickable {
-                  picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
+                .background(MaterialTheme.colorScheme.primaryContainer),
               contentAlignment = Alignment.Center,
             ) {
-              if (state.logoUri != null) {
-                AsyncImage(
-                  model = state.logoUri,
-                  contentDescription = "Logotipo del negocio",
-                  modifier = Modifier.fillMaxSize(),
-                  contentScale = ContentScale.Crop,
-                )
-              } else {
-                Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "Cambiar logotipo")
-              }
+              Icon(
+                Icons.Filled.Storefront,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+              )
             }
             Text("Identidad y Contacto", style = MaterialTheme.typography.titleMedium)
           }
@@ -530,6 +671,9 @@ private fun SupportContactRow(
     )
   }
 }
+
+private fun formatPlanDate(epochMs: Long): String =
+  SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(epochMs))
 
 private fun openExternalUri(context: android.content.Context, url: String) {
   runCatching {

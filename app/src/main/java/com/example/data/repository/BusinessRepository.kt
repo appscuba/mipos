@@ -30,7 +30,6 @@ import java.math.BigDecimal
 data class InitialBusinessSetupRequest(
   val businessName: String,
   val businessType: String,
-  val logoUri: String?,
   val phone: String,
   val email: String,
   val address: String,
@@ -162,7 +161,6 @@ class BusinessRepository(
           BusinessEntity(
             name = request.businessName.trim(),
             businessType = request.businessType.trim(),
-            logoUri = request.logoUri,
             phone = request.phone.trim(),
             email = request.email.trim(),
             address = request.address.trim(),
@@ -174,7 +172,6 @@ class BusinessRepository(
         val updated = existing.copy(
           name = request.businessName.trim(),
           businessType = request.businessType.trim(),
-          logoUri = request.logoUri,
           phone = request.phone.trim(),
           email = request.email.trim(),
           address = request.address.trim(),
@@ -298,7 +295,6 @@ class BusinessRepository(
     businessId: Long,
     businessName: String,
     businessType: String,
-    logoUri: String?,
     phone: String,
     email: String,
     address: String,
@@ -314,7 +310,6 @@ class BusinessRepository(
         currentBusiness.copy(
           name = businessName.trim(),
           businessType = businessType.trim(),
-          logoUri = logoUri,
           phone = phone.trim(),
           email = email.trim(),
           address = address.trim(),

@@ -57,7 +57,6 @@ class Phase3PurchaseAndCostTest {
       InitialBusinessSetupRequest(
         businessName = "Distribuidora Central",
         businessType = "Tienda / Bodega",
-        logoUri = null,
         phone = "555-1234",
         email = "",
         address = "",

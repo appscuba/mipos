@@ -75,7 +75,6 @@ class Phase8BackupAndRestoreTest {
       InitialBusinessSetupRequest(
         businessName = "Negocio Original",
         businessType = "Bodega",
-        logoUri = null,
         phone = "555-8888",
         email = "",
         address = "Av Central",
@@ -110,6 +109,9 @@ class Phase8BackupAndRestoreTest {
         initialStockFactorToBase = BigDecimal("500"),
       ),
     )
+
+    // La venta exige una sesión de caja abierta (SaleRepository la requiere).
+    financeRepo.openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
 
     saleRepo.confirmSale(
       ConfirmSaleRequest(
@@ -149,7 +151,6 @@ class Phase8BackupAndRestoreTest {
       businessId = businessId,
       businessName = "Negocio Modificado",
       businessType = "Otro",
-      logoUri = null,
       phone = "",
       email = "",
       address = "",

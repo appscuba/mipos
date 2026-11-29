@@ -48,7 +48,6 @@ class Phase7SecurityAndAuditTest {
       InitialBusinessSetupRequest(
         businessName = "Tienda Segura",
         businessType = "Tienda",
-        logoUri = null,
         phone = "",
         email = "",
         address = "",
