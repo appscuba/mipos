@@ -5,7 +5,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,7 +15,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.db.AppDatabase
 import org.junit.Assert.assertEquals
@@ -127,64 +125,25 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("Arroz Blanco"))
     composeTestRule.onNodeWithText("Arroz Blanco").assertIsDisplayed()
     composeTestRule.onNodeWithText("5000 g (10 lb)").assertIsDisplayed()
-    // Diagnóstico de la navegación: se imprime la semántica de la tarjeta
-    // (límites y acción OnClick) y se invoca la acción OnClick directamente,
-    // sin pasar por coordenadas. Si con eso se abre el detalle, el problema
-    // era el envío del clic por coordenadas; si tampoco abre, el problema
-    // está en onClick/navegación. Es el primer producto creado en una BD
-    // nueva, así que su id es 1.
-    println("DIAGNOSTIC tarjeta product_card_1: " + composeTestRule.onAllNodesWithTag("product_card_1").printToString())
-    // Invocar la acción OnClick directamente desde la configuración de
-    // semántica, sin pasar por coordenadas: fetchSemanticsNode expone el
-    // nodo y SemanticsActions.OnClick su acción, si existe.
+    // Abrir el detalle invocando la acción OnClick de la tarjeta: la tarjeta
+    // fusiona a sus descendientes (MoneyText) y el clic por coordenadas de
+    // performClick no llega a despacharse sobre ella en Robolectric, mientras
+    // que invocar su acción OnClick sí abre el detalle. Es el primer producto
+    // creado en una BD nueva, así que su id es 1.
     val cardNode = composeTestRule.onNodeWithTag("product_card_1").fetchSemanticsNode()
     val onClickAction = if (SemanticsActions.OnClick in cardNode.config) {
       cardNode.config[SemanticsActions.OnClick]
     } else {
       null
     }
-    println("DIAGNOSTIC tarjeta tiene accion OnClick: ${onClickAction != null}")
-    onClickAction?.action?.invoke()
+    checkNotNull(onClickAction) { "La tarjeta del producto no expone la accion OnClick" }
+    onClickAction.action?.invoke()
     composeTestRule.waitForIdle()
 
-    try {
-      composeTestRule.waitUntil(timeoutMillis = 5_000) {
-        composeTestRule.onAllNodesWithTag("detail_product_name")
-          .fetchSemanticsNodes()
-          .isNotEmpty()
-      }
-    } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
-      // Segundo intento: clic por coordenadas sobre el texto del nombre.
-      println("DIAGNOSTIC la accion OnClick directa no abrio el detalle; intento con clic en el texto")
-      try {
-        composeTestRule.onNodeWithText("Arroz Blanco").performClick()
-        composeTestRule.waitUntil(timeoutMillis = 5_000) {
-          composeTestRule.onAllNodesWithTag("detail_product_name")
-            .fetchSemanticsNodes()
-            .isNotEmpty()
-        }
-      } catch (e2: Throwable) {
-        // Diagnóstico temporal: qué pantalla está visible tras los dos intentos.
-        // Resumen compacto (qué nodos clave existen) + árbol con poca
-        // profundidad, para no generar una salida gigante. Va a stdout, que
-        // Gradle recoge en el XML del test. Protegido para que un fallo del
-        // propio diagnóstico no tape el error original.
-        try {
-          val claves = listOf(
-            "inventory_list", "detail_product_name", "detail_kardex_list",
-            "home_business_name", "inventory_add_product_fab",
-          )
-          val presentes = claves.filter { tag ->
-            composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
-          }
-          println("DIAGNOSTIC nodos presentes tras los clics: $presentes")
-          println("DIAGNOSTIC texto 'Producto no disponible': " + composeTestRule.onAllNodesWithText("Producto no disponible").fetchSemanticsNodes().isNotEmpty())
-          println("DIAGNOSTIC arbol (merged, profundidad 2):\n" + composeTestRule.onAllNodes(isRoot()).printToString(maxDepth = 2))
-        } catch (t: Throwable) {
-          println("DIAGNOSTIC no se pudo imprimir: ${t::class.simpleName}: ${t.message}")
-        }
-        throw e2
-      }
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("detail_product_name")
+        .fetchSemanticsNodes()
+        .isNotEmpty()
     }
     composeTestRule.onNodeWithTag("detail_product_name").assertTextEquals("Arroz Blanco")
     composeTestRule.onNodeWithTag("detail_kardex_list")
