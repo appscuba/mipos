@@ -42,18 +42,19 @@ fun MoneyText(
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val maxWidthPx = with(density) { maxWidth.toPx() }
-    val baseSize = if (style.fontSize.isSpecified) style.fontSize else 15.sp
+    val baseSp = if (style.fontSize != TextUnit.Unspecified) style.fontSize.value else 15f
+    val minSp = minFontSize.value
     val fontSize = remember(text, maxWidthPx, style) {
-      var size = baseSize
-      while (size > minFontSize) {
+      var sizeSp = baseSp
+      while (sizeSp > minSp) {
         val measured = measurer.measure(
           text = AnnotatedString(text),
-          style = style.copy(fontSize = size),
+          style = style.copy(fontSize = sizeSp.sp),
         )
         if (measured.size.width <= maxWidthPx) break
-        size -= 1.sp
+        sizeSp -= 1f
       }
-      size
+      sizeSp.sp
     }
     Text(
       text = text,

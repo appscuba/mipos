@@ -156,7 +156,6 @@ class Phase9ElToqueRatesTest {
       InitialBusinessSetupRequest(
         businessName = "Comercial Horizonte",
         businessType = "Tienda",
-        logoUri = null,
         phone = "",
         email = "",
         address = "",
