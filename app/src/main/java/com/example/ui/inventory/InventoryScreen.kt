@@ -55,12 +55,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 
@@ -136,7 +138,7 @@ fun InventoryScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalInventoryValueBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
@@ -176,7 +178,7 @@ fun InventoryScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar por nombre, SKU o código...") },
+            placeholder = { Text("Buscar producto...") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
@@ -406,7 +408,7 @@ private fun ProductInventoryCard(
         }
 
         Column(horizontalAlignment = Alignment.End) {
-          Text(
+          MoneyText(
             text = "${MoneyMath.format(product.salePrice, primaryCurrency)}$saleUnitSuffix",
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
@@ -416,6 +418,9 @@ private fun ProductInventoryCard(
             text = "Costo: ${MoneyMath.format(product.avgCostPerSaleUnit, primaryCurrency)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }

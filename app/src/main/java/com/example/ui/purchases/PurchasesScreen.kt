@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.PurchaseWithSupplier
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
@@ -140,7 +141,7 @@ fun PurchasesScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalConfirmedBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
@@ -153,7 +154,7 @@ fun PurchasesScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalPendingDebtBase, state.primaryCurrency),
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
@@ -185,7 +186,7 @@ fun PurchasesScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar por factura, proveedor o producto...") },
+            placeholder = { Text("Buscar compra...") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),

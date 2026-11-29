@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -228,7 +229,7 @@ fun UsersAuditScreen(
                   ) {
                     Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Cambiar a este usuario")
+                    Text("Cambiar usuario", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                 }
                 if (canManageUsers || isCurrent) {
@@ -238,7 +239,7 @@ fun UsersAuditScreen(
                   ) {
                     Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (item.user.pinHash.isNullOrBlank()) "Asignar PIN" else "Cambiar PIN")
+                    Text(if (item.user.pinHash.isNullOrBlank()) "Asignar PIN" else "Cambiar PIN", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                 }
               }

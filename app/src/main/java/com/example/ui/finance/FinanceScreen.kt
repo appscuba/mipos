@@ -73,6 +73,7 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.local.db.entity.ExpenseCategoryEntity
 import com.example.data.repository.CashAdjustmentType
 import com.example.data.repository.ExpenseWithCategory
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -175,13 +176,13 @@ fun FinanceScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                   Text(
                     "Ganancia neta",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.netProfitBase, state.primaryCurrency),
                     style = MonoMetricLarge,
                     fontWeight = FontWeight.Bold,
@@ -193,13 +194,13 @@ fun FinanceScreen(
                     modifier = Modifier.testTag("finance_net_profit"),
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                   Text(
                     "Por cobrar / Por pagar",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = "${MoneyMath.format(state.customerReceivableBase, state.primaryCurrency)} / ${MoneyMath.format(state.supplierPayableBase, state.primaryCurrency)}",
                     style = MonoMetricMedium,
                   )
@@ -431,7 +432,7 @@ private fun FinanceMetricBox(
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(
+    MoneyText(
       text = value,
       style = MonoMetricMedium,
       fontWeight = FontWeight.Bold,

@@ -75,6 +75,7 @@ import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.local.db.entity.DebtEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.CustomerDetailSnapshot
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -161,7 +162,7 @@ fun CustomersScreen(
                   style = MaterialTheme.typography.labelMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
+                MoneyText(
                   text = MoneyMath.format(state.totalReceivableBase, state.primaryCurrency),
                   style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                   color = if (state.totalReceivableBase > BigDecimal.ZERO) {
@@ -190,7 +191,7 @@ fun CustomersScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar cliente por nombre o teléfono...") },
+            placeholder = { Text("Buscar cliente...") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
@@ -398,7 +399,7 @@ private fun CustomerCard(
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
+        MoneyText(
           text = MoneyMath.format(customer.debtBalanceBase, primaryCurrency),
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
@@ -562,7 +563,7 @@ private fun CustomerDetailDialog(
             ) {
               Column {
                 Text("Saldo por cobrar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
+                MoneyText(
                   text = MoneyMath.format(customer.debtBalanceBase, primaryCurrency),
                   style = MonoMetricMedium,
                   fontWeight = FontWeight.Bold,
@@ -787,14 +788,14 @@ private fun CustomerDebtAdjustDialog(
       ) {
         when (action) {
           is CustomerDebtAdjustAction.IncreaseExisting -> {
-            Text(
+            MoneyText(
               text = "Saldo actual: ${MoneyMath.format(action.debt.remainingBase, primaryCurrency)}",
               style = MonoMetricMedium,
               color = MaterialTheme.colorScheme.error,
             )
           }
           is CustomerDebtAdjustAction.ReduceOrRemove -> {
-            Text(
+            MoneyText(
               text = "Saldo pendiente actual: ${MoneyMath.format(action.debt.remainingBase, primaryCurrency)}",
               style = MonoMetricMedium,
               color = MaterialTheme.colorScheme.error,

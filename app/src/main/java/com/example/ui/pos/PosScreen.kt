@@ -73,6 +73,7 @@ import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.ui.history.SaleReceiptDialog
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 
@@ -206,14 +207,11 @@ fun PosScreen(
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
-                Text(
+                MoneyText(
                   text = MoneyMath.format(state.totalBase, state.primaryCurrency),
                   style = MonoMetricMedium,
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
-                  maxLines = 1,
-                  softWrap = false,
-                  overflow = TextOverflow.Ellipsis,
                   modifier = Modifier.testTag("pos_cart_bar_total"),
                 )
               }
@@ -332,7 +330,7 @@ private fun PosCatalogPane(
       OutlinedTextField(
         value = state.searchQuery,
         onValueChange = onSearchChange,
-        placeholder = { Text("Buscar producto por nombre o SKU...") },
+        placeholder = { Text("Buscar producto...") },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
@@ -662,7 +660,7 @@ private fun PosCustomerPickerDialog(
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
-          placeholder = { Text("Buscar por nombre o teléfono...") },
+          placeholder = { Text("Buscar cliente...") },
           leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
           singleLine = true,
           shape = RoundedCornerShape(12.dp),
@@ -677,6 +675,9 @@ private fun PosCustomerPickerDialog(
           Text(
             text = if (selectedCustomerId == null) "✓ Cliente al contado (Activo)" else "Cliente al contado",
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
