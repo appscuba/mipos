@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,6 +26,13 @@ import com.example.ui.theme.MonoMetricMedium
  *
  * La fuente monoespaciada hace que todos los dígitos midan lo mismo, por lo
  * que el ancho necesario es predecible: nº de caracteres × 0,6 × tamaño.
+ *
+ * Accesibilidad y tests: el `testTag` que el llamador ponga en [modifier]
+ * debe seguir exponiendo el texto del importe, así que los descendientes se
+ * fusionan en la semántica de este componente (`mergeDescendants = true`):
+ * sin esa fusión, el nodo con el testTag es el `BoxWithConstraints` y no
+ * expone el texto del `Text` interno (por ejemplo, un test que hace
+ * `assertTextEquals("300.00 CUP")` sobre el nodo fallaría).
  */
 @Composable
 fun MoneyText(
@@ -36,7 +44,7 @@ fun MoneyText(
   textAlign: TextAlign? = null,
   minFontSize: TextUnit = 11.sp,
 ) {
-  BoxWithConstraints(modifier = modifier) {
+  BoxWithConstraints(modifier = modifier.semantics(mergeDescendants = true) {}) {
     val fittedSize = remember(text, maxWidth, style) {
       val base = style.fontSize
       if (base == TextUnit.Unspecified) {
