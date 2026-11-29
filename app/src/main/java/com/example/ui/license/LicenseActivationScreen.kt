@@ -49,6 +49,10 @@ fun LicenseActivationScreen(
   var currentStatus by remember { mutableStateOf("") }
   var currentCode by remember { mutableStateOf<String?>(null) }
   var currentActivationAttempted by remember { mutableStateOf(false) }
+  // Diagnóstico visible: qué ID se envió y qué respondió exactamente el
+  // servidor en la última comprobación, para no tener que adivinar si una
+  // licencia falla (ID distinto, clave atada a otro equipo, sin internet…).
+  var lastCheckDetail by remember { mutableStateOf<String?>(null) }
 
   Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text("Activación de Stock+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -62,7 +66,7 @@ fun LicenseActivationScreen(
     }
     OutlinedTextField(
       value = key,
-      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false },
+      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false; lastCheckDetail = null },
       modifier = Modifier.fillMaxWidth(),
       label = { Text("Clave de licencia") },
       placeholder = { Text("Ej. LH-AB12-CD34-EF56") },
@@ -94,6 +98,13 @@ fun LicenseActivationScreen(
         color = if (currentStatus == "active") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
       )
     }
+    if (lastCheckDetail != null) {
+      Text(
+        lastCheckDetail!!,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
     if (message != null) Text(message!!, color = MaterialTheme.colorScheme.error)
     Button(
       onClick = {
@@ -107,6 +118,9 @@ fun LicenseActivationScreen(
           currentStatus = result.status
           currentCode = result.code
           currentActivationAttempted = result.activationAttempted
+          lastCheckDetail = "ID enviado: $deviceId · Respuesta del servidor: ${result.status}" +
+            (result.code?.let { " ($it)" } ?: "") +
+            (result.message?.let { " — $it" } ?: "")
           when (result.status) {
             "active" -> { message = "Licencia validada correctamente."; onActivated() }
             "invalid" -> message = result.message ?: "La clave no es válida en este equipo. Revísala."
@@ -138,6 +152,9 @@ fun LicenseActivationScreen(
             currentStatus = result.status
             currentCode = result.code
             currentActivationAttempted = result.activationAttempted
+            lastCheckDetail = "ID enviado: $deviceId · Respuesta del servidor: ${result.status}" +
+              (result.code?.let { " ($it)" } ?: "") +
+              (result.message?.let { " — $it" } ?: "")
             when (result.status) {
               "active" -> { message = "Licencia activada en este equipo."; onActivated() }
               "invalid" -> message = result.message ?: "La clave no es válida en este equipo."

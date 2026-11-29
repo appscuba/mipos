@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -66,6 +67,7 @@ import com.example.data.local.db.entity.SaleDetailEntity
 import com.example.data.repository.SaleWithDetails
 import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,6 +98,7 @@ fun HistoryScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -189,9 +192,13 @@ fun HistoryScreen(
 
         // Filters
         item {
-          LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 16.dp),
+          ) {
             items(SaleHistoryFilter.entries) { filter ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.statusFilter == filter,
                 onClick = { viewModel.selectFilter(filter) },
                 label = { Text(filter.label) },

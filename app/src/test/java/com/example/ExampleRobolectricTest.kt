@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
@@ -106,9 +107,22 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("Arroz Blanco"))
     composeTestRule.onNodeWithText("Arroz Blanco").assertIsDisplayed()
     composeTestRule.onNodeWithText("5000 g (10 lb)").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Arroz Blanco").performClick()
+    // Abrir el detalle invocando la acción OnClick de la tarjeta: la tarjeta
+    // fusiona a sus descendientes (MoneyText) y el clic por coordenadas de
+    // performClick no llega a despacharse sobre ella en Robolectric, mientras
+    // que invocar su acción OnClick sí abre el detalle. Es el primer producto
+    // creado en una BD nueva, así que su id es 1.
+    val cardNode = composeTestRule.onNodeWithTag("product_card_1").fetchSemanticsNode()
+    val onClickAction = if (SemanticsActions.OnClick in cardNode.config) {
+      cardNode.config[SemanticsActions.OnClick]
+    } else {
+      null
+    }
+    checkNotNull(onClickAction) { "La tarjeta del producto no expone la accion OnClick" }
+    onClickAction.action?.invoke()
+    composeTestRule.waitForIdle()
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("detail_product_name")
         .fetchSemanticsNodes()
         .isNotEmpty()

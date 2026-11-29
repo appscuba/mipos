@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +66,7 @@ import com.example.data.local.db.entity.AuditLogEntity
 import com.example.data.local.db.entity.RoleEntity
 import com.example.data.repository.AppPermissions
 import com.example.data.repository.UserWithRole
+import com.example.ui.components.SelectedGreenChipColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -92,6 +94,7 @@ fun UsersAuditScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -118,7 +121,7 @@ fun UsersAuditScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("users_audit_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Active session card
@@ -355,6 +358,7 @@ private fun CreateUserDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           roles.forEach { role ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = roleCode == role.code,
               onClick = { roleCode = role.code },
               label = { Text(role.name) },
