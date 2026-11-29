@@ -140,12 +140,25 @@ class ExampleRobolectricTest {
           .isNotEmpty()
       }
     } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
-      // Diagnóstico temporal: qué pantalla y qué nodos hay realmente tras el clic.
-      // printToString es una extensión de androidx.compose.ui.test (Output.kt):
-      // hay que importarla, y con maxDepth se imprime el árbol completo, no
-      // solo el nodo raíz (el valor por defecto es 0).
-      println("DIAGNOSTIC merged root:\n" + composeTestRule.onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE))
-      println("DIAGNOSTIC unmerged root:\n" + composeTestRule.onAllNodes(isRoot(), useUnmergedTree = true).printToString(maxDepth = Int.MAX_VALUE))
+      // Diagnóstico temporal: qué pantalla está visible tras el clic.
+      // Resumen compacto (qué nodos clave existen) + árbol con poca
+      // profundidad, para no generar una salida gigante. Va a stdout, que
+      // Gradle recoge en el XML del test. Protegido para que un fallo del
+      // propio diagnóstico no tape el error original.
+      try {
+        val claves = listOf(
+          "inventory_list", "detail_product_name", "detail_kardex_list",
+          "home_business_name", "inventory_add_product_fab",
+        )
+        val presentes = claves.filter { tag ->
+          composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+        println("DIAGNOSTIC nodos presentes tras el clic: $presentes")
+        println("DIAGNOSTIC texto 'Producto no disponible': " + composeTestRule.onAllNodesWithText("Producto no disponible").fetchSemanticsNodes().isNotEmpty())
+        println("DIAGNOSTIC arbol (merged, profundidad 2):\n" + composeTestRule.onAllNodes(isRoot()).printToString(maxDepth = 2))
+      } catch (t: Throwable) {
+        println("DIAGNOSTIC no se pudo imprimir: ${t::class.simpleName}: ${t.message}")
+      }
       throw e
     }
     composeTestRule.onNodeWithTag("detail_product_name").assertTextEquals("Arroz Blanco")
