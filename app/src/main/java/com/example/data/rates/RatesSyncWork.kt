@@ -57,22 +57,31 @@ class RatesSyncScheduler(private val context: Context) {
 
   /** Programa la sincronización horaria; es idempotente (KEEP). */
   fun schedule() {
-    val request = PeriodicWorkRequestBuilder<RatesSyncWorker>(1, TimeUnit.HOURS)
-      .setConstraints(
-        Constraints.Builder()
-          .setRequiredNetworkType(NetworkType.CONNECTED)
-          .build(),
+    try {
+      val request = PeriodicWorkRequestBuilder<RatesSyncWorker>(1, TimeUnit.HOURS)
+        .setConstraints(
+          Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build(),
+        )
+        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+        .build()
+      WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+        UNIQUE_WORK_NAME,
+        ExistingPeriodicWorkPolicy.KEEP,
+        request,
       )
-      .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
-      .build()
-    WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-      UNIQUE_WORK_NAME,
-      ExistingPeriodicWorkPolicy.KEEP,
-      request,
-    )
+    } catch (e: IllegalStateException) {
+      // WorkManager no inicializado (no debe tumbar el arranque de la app).
+      android.util.Log.w("RatesSyncScheduler", "No se pudo programar la sincronización de tasas", e)
+    }
   }
 
   fun cancel() {
-    WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+    try {
+      WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
+    } catch (e: IllegalStateException) {
+      android.util.Log.w("RatesSyncScheduler", "No se pudo cancelar la sincronización de tasas", e)
+    }
   }
 }

@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import androidx.work.Configuration
 import com.example.core.license.LicenseGate
 import com.example.core.license.LicenseHubGate
 import com.example.core.rates.ElToqueRatesClient
@@ -64,9 +65,16 @@ class AppContainer(context: Context) {
   }
 }
 
-class GestorComercialApp : Application() {
+class GestorComercialApp : Application(), Configuration.Provider {
   lateinit var container: AppContainer
     private set
+
+  // WorkManager se inicializa bajo demanda con esta configuración.
+  // Sin ella, WorkManager.getInstance() falla en los tests de Robolectric
+  // (el inicializador de androidx.startup no corre antes de onCreate) y
+  // la app se cae al arrancar al programar la sincronización de tasas.
+  override val workManagerConfiguration: Configuration
+    get() = Configuration.Builder().build()
 
   override fun onCreate() {
     super.onCreate()
