@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import com.example.ui.components.ScreenListBottomPlain
+import com.example.ui.components.ScreenListBottomWithFab
 import com.example.ui.components.FilterRowEndPadding
 import com.example.ui.components.StockScreenScaffold
 import androidx.compose.material3.SnackbarHost
@@ -104,7 +105,15 @@ fun PosScreen(
 
   StockScreenScaffold(
     modifier = modifier.fillMaxSize(),
-    snackbarHost = { SnackbarHost(snackbarHostState) },
+    // El snackbar flota por encima de la barra inferior del carrito:
+    // si queda a ras de pantalla, tapa el botón Cobrar y el toque cae
+    // en el snackbar en vez de abrir el diálogo de cobro.
+    snackbarHost = {
+      SnackbarHost(
+        snackbarHostState,
+        modifier = Modifier.padding(bottom = ScreenListBottomWithFab),
+      )
+    },
   ) { innerPadding ->
     BoxWithConstraints(
       modifier = Modifier

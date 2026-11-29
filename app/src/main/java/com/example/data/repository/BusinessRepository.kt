@@ -214,6 +214,10 @@ class BusinessRepository(
       val secCode = request.secondaryCurrencyCode?.trim()?.uppercase().orEmpty()
       val secRate = request.secondaryCurrencyRate
       if (secCode.isNotEmpty() && secCode != baseCode && secRate != null && secRate > BigDecimal.ZERO) {
+        // La tasa manual del setup se guarda con la misma escala (4) que
+        // las tasas actualizadas por sincronización o a mano: sin esto,
+        // BigDecimal("320.00") != BigDecimal("320.0000") al comparar.
+        val normalizedSecRate = secRate.setScale(MoneyMath.RATE_SCALE, java.math.RoundingMode.HALF_UP)
         val existingSecondary = businessConfigDao.getExchangeRateByCode(businessId, secCode)
         businessConfigDao.upsertExchangeRate(
           (existingSecondary ?: ExchangeRateEntity(
@@ -221,10 +225,10 @@ class BusinessRepository(
             currencyCode = secCode,
             currencyName = currencyLabelFor(secCode),
             symbol = symbolFor(secCode),
-            rateToBase = secRate,
+            rateToBase = normalizedSecRate,
             isBaseCurrency = false,
           )).copy(
-            rateToBase = secRate,
+            rateToBase = normalizedSecRate,
             isBaseCurrency = false,
             isActive = true,
             updatedAt = System.currentTimeMillis(),

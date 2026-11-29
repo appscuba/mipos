@@ -531,6 +531,12 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 línea(s) • Ana López").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // El snackbar de «Cliente creado» tapa el botón Cobrar: esperar a
+    // que se vaya antes de pulsar, o el toque cae en el snackbar.
+    composeTestRule.waitUntil(timeoutMillis = 6_000) {
+      composeTestRule.onAllNodesWithText("Cliente 'Ana López' creado").fetchSemanticsNodes().isEmpty()
+    }
+
     // El diálogo de cobro puede tardar en componer en el runner de CI
     // (la suite completa es lenta en Robolectric): espera generosa.
     composeTestRule.waitUntil(timeoutMillis = 20_000) {
