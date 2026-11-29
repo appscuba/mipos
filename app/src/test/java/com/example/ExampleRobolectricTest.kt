@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -138,8 +139,8 @@ class ExampleRobolectricTest {
       }
     } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
       // Diagnóstico temporal: qué pantalla y qué nodos hay realmente tras el clic.
-      println("DIAGNOSTIC merged root:\n" + composeTestRule.onRoot().printToString())
-      println("DIAGNOSTIC unmerged root:\n" + composeTestRule.onRoot(useUnmergedTree = true).printToString())
+      println("DIAGNOSTIC merged root:\n" + composeTestRule.onNode(isRoot()).printToString())
+      println("DIAGNOSTIC unmerged root:\n" + composeTestRule.onNode(isRoot(), useUnmergedTree = true).printToString())
       throw e
     }
     composeTestRule.onNodeWithTag("detail_product_name").assertTextEquals("Arroz Blanco")
