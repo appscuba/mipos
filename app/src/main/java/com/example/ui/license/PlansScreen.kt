@@ -155,7 +155,7 @@ fun PlansScreen(
       Card(shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("¿Ya tienes una licencia?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-          Text("Valida tu licencia desde aquí. La activación se realiza con el teléfono registrado y el ID de este dispositivo.", style = MaterialTheme.typography.bodyMedium)
+          Text("Valida tu licencia desde aquí. La activación se realiza con la clave de licencia y el ID de este dispositivo.", style = MaterialTheme.typography.bodyMedium)
           OutlinedButton(onClick = onActivate, modifier = Modifier.fillMaxWidth()) { Text("Activar o validar licencia") }
         }
       }

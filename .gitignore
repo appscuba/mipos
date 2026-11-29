@@ -15,4 +15,9 @@
 .cxx
 local.properties
 .env
-debug.keystore
+# El debug.keystore SÍ se commitea (excepción): es la clave pública
+# estándar de depuración y todos los builds de CI deben firmar con la
+# misma; si cada run generara una distinta, cambiarían la firma, el
+# ANDROID_ID y el ID de instalación, y las licencias dejarían de
+# validar. NO aplica a claves de release, que nunca se commitean.
+!debug.keystore
