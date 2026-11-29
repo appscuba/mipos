@@ -65,6 +65,14 @@ class ElToqueNetworkException(message: String, cause: Throwable? = null) :
   IOException(message, cause)
 
 /**
+ * elTOQUE respondió HTTP pero rechazó la petición (403 de Cloudflare,
+ * 5xx, etc.): NO es falta de internet y no debe mostrarse como
+ * «Sin conexión». Se propaga sin reintentos: un 403 no se arregla
+ * reintentando con el mismo User-Agent.
+ */
+class ElToqueHttpException(val httpCode: Int, message: String) : IOException(message)
+
+/**
  * Parser defensivo de la tabla informal de elTOQUE.
  *
  * Estrategia: se eliminan las etiquetas HTML, y para cada código se toma
@@ -162,6 +170,11 @@ class ElToqueRatesClient(
       } catch (e: ElToqueParseException) {
         // El HTML llegó pero no se entiende: reintentar no ayuda.
         throw e
+      } catch (e: ElToqueHttpException) {
+        // El servidor respondió y rechazó la petición (p. ej. 403 de
+        // Cloudflare): reintentar con lo mismo no ayuda y no es falta
+        // de internet. Se propaga tal cual para distinguir el error.
+        throw e
       } catch (e: IOException) {
         lastError = e
         if (attempt < maxAttempts - 1) delay(1_000L * (attempt + 1))
@@ -181,12 +194,22 @@ private suspend fun defaultFetch(url: String): String = withContext(Dispatchers.
     connection.readTimeout = 10_000
     connection.setRequestProperty("Accept", "text/html")
     connection.setRequestProperty("Accept-Language", "es-CU,es;q=0.9")
-    // Identificarse como la app, no como un navegador genérico.
-    connection.setRequestProperty("User-Agent", "Stock+/1.0 (Android; tasas elTOQUE)")
+    // TEMPORAL (2026-11-29): User-Agent de navegador. El User-Agent
+    // propio de la app («Stock+/1.0…») lo bloquea Cloudflare con HTTP
+    // 403 («Just a moment...») aunque el teléfono tenga internet, y la
+    // app mostraba ese bloqueo como «Sin conexión». La vía correcta a
+    // largo plazo es la API oficial de elTOQUE (tasas.eltoque.com, con
+    // token por aplicación): cuando esté, este scraping debe
+    // sustituirse por la API y este User-Agent ya no hará falta.
+    connection.setRequestProperty(
+      "User-Agent",
+      "Mozilla/5.0 (Linux; Android 14; SM-A176U) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+    )
     connection.connect()
     val code = connection.responseCode
     if (code != HttpURLConnection.HTTP_OK) {
-      throw IOException("elTOQUE respondió HTTP $code")
+      throw ElToqueHttpException(code, "elTOQUE respondió HTTP $code")
     }
     connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
   } finally {
