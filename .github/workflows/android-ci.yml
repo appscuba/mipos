@@ -34,17 +34,26 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Generate Android debug keystore
+      # El keystore de depuración está commiteado a propósito: es la clave
+      # pública estándar de depuración (android/androiddebugkey/android) y
+      # TODOS los builds de CI deben firmar con ella. Si cada run generara
+      # uno nuevo, cambiarían la firma, el ANDROID_ID y el ID de
+      # instalación, y las licencias atadas a un ID dejarían de validar
+      # (además de impedir instalar encima sin desinstalar). NO es la
+      # clave de release: esa nunca se commitea.
+      - name: Generate Android debug keystore if missing
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -dname "CN=Android Debug,O=Android,C=US" \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
+          fi
 
       - name: Run unit tests
         run: |

@@ -53,6 +53,31 @@ Los estados `unavailable` y `no_internet` nunca sobreescriben el
 estado guardado: una licencia activa sigue vigente hasta la próxima
 revalidación (cada 24 h, solo con licencia activa).
 
+## ID de instalación estable (desde 1.3.2)
+
+El ID (`STP-XXXX-XXXX-XXXX`) se genera UNA sola vez y se guarda en
+DataStore; `initialize()` lee primero el guardado y solo genera uno
+nuevo si no hay ninguno. Es determinista para el mismo fingerprint
+(SHA-256 de `packageName:ANDROID_ID`), así que sobrevive a
+reinstalaciones mientras la firma de la app no cambie.
+
+Ojo: `ANDROID_ID` depende de la clave de firma. El workflow de CI
+regeneraba `debug.keystore` en cada run, así que cada build firmaba
+con una clave distinta: cambiaban la firma, el `ANDROID_ID` y el ID
+de instalación, y además instalar encima fallaba por firma distinta
+y obligaba a desinstalar (borrando el DataStore y el ID). Por eso el
+`debug.keystore` está commiteado a propósito (credenciales públicas
+estándar de depuración, NO es la clave de release) y el workflow
+solo lo genera si falta: todos los builds firman igual, se instala
+encima sin perder datos y el ID no cambia. `allowBackup=true`
+también restaura el DataStore (y el ID) al reinstalar cuando el
+respaldo está activo.
+
+Si el ID cambia de todos modos (desinstalación + otra firma), las
+licencias atadas al ID viejo responden `DEVICE_MISMATCH`: hay que
+desvincularlas desde el panel de LicenseHub o generar otra con el
+ID nuevo.
+
 ## Nota
 
 Las respuestas de LicenseHub vienen firmadas (Ed25519, kid

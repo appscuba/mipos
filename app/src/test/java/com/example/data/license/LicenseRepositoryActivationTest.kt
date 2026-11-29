@@ -121,6 +121,58 @@ class LicenseRepositoryActivationTest {
   }
 
   @Test
+  fun generateInstallationIdIsDeterministicForSameFingerprint() {
+    val fingerprint = "0123456789abcdef".repeat(4) // 64 hex
+    val first = LicenseRepository(
+      AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+      LicenseValidator(RecordingClient(activeResponse(), activeResponse()), networkChecker = null),
+    ).generateInstallationId(fingerprint)
+
+    assertEquals("STP-0123-4567-89AB", first)
+    assertEquals(
+      first,
+      LicenseRepository(
+        AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+        LicenseValidator(RecordingClient(activeResponse(), activeResponse()), networkChecker = null),
+      ).generateInstallationId(fingerprint),
+    )
+    // Sin fingerprint (ANDROID_ID vacío) sale un ID aleatorio con formato válido.
+    assertTrue(LicenseRepository(
+      AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+      LicenseValidator(RecordingClient(activeResponse(), activeResponse()), networkChecker = null),
+    ).generateInstallationId("").matches(Regex("STP-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}")))
+    // Fingerprints distintos dan IDs distintos.
+    assertTrue(first != LicenseRepository(
+      AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+      LicenseValidator(RecordingClient(activeResponse(), activeResponse()), networkChecker = null),
+    ).generateInstallationId("fedcba9876543210".repeat(4)))
+  }
+
+  @Test
+  fun installationIdGeneratedOnceAndReusedAcrossInitializations() = runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val preferences = AppPreferencesDataStore(context)
+    val repository = LicenseRepository(
+      preferences,
+      LicenseValidator(RecordingClient(activeResponse(), activeResponse()), networkChecker = null),
+    )
+    // Si no hay ID guardado, fijar uno conocido para que el test no
+    // dependa del orden de ejecución (el DataStore se comparte).
+    if (preferences.currentInstallationId().isBlank()) {
+      preferences.ensureLicenseIdentity("STP-AAAA-BBBB-CCCC", System.currentTimeMillis())
+    }
+    val before = preferences.currentInstallationId()
+    assertTrue(before.matches(Regex("STP-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}")))
+
+    // initialize() no debe regenerar ni sobrescribir el ID guardado,
+    // ni siquiera llamándolo dos veces seguidas.
+    repository.initialize()
+    assertEquals(before, preferences.currentInstallationId())
+    repository.initialize()
+    assertEquals(before, preferences.currentInstallationId())
+  }
+
+  @Test
   fun trialWithoutActiveStatusCallsActivate() = runTest {
     val client = RecordingClient(validateResponse = activeResponse(), activateResponse = activeResponse())
     val context = ApplicationProvider.getApplicationContext<Context>()

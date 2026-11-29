@@ -19,10 +19,29 @@ class LicenseRepository(
 
   suspend fun initialize() {
     val now = System.currentTimeMillis()
-    preferences.ensureLicenseIdentity(generateInstallationId(preferences.deviceIdentityFingerprint()), now)
+    // El ID se genera UNA sola vez y se reutiliza siempre. Leer primero
+    // y generar solo si no hay ninguno guardado: generar uno nuevo en
+    // cada arranque (o en cada instalación) invalida las licencias
+    // atadas al ID anterior. El valor guardado en DataStore es la única
+    // fuente de verdad; el fingerprint solo sirve para el primer ID.
+    val storedId = preferences.currentInstallationId()
+    val installationId = storedId.ifBlank { generateInstallationId(preferences.deviceIdentityFingerprint()) }
+    preferences.ensureLicenseIdentity(installationId, now)
   }
 
-  private fun generateInstallationId(fingerprint: String): String {
+  /**
+   * ID estable derivado del fingerprint del dispositivo (SHA-256 de
+   * "packageName:ANDROID_ID"). Es determinista para el mismo
+   * fingerprint, así que sobrevive a reinstalaciones siempre que la
+   * firma de la app no cambie: ANDROID_ID depende de la clave de
+   * firma, por eso CI usa un debug.keystore fijo y compartido (ver
+   * .github/workflows/android-ci.yml); si cada build firmara con una
+   * clave distinta, el fingerprint y el ID cambiarían en cada
+   * instalación y ninguna licencia atada a un ID validaría.
+   * Sin fingerprint (ANDROID_ID vacío) se genera uno aleatorio, que
+   * se persiste una sola vez en DataStore como cualquier otro ID.
+   */
+  internal fun generateInstallationId(fingerprint: String): String {
     val hex = if (fingerprint.length == 64 && fingerprint.all { it in "0123456789abcdefABCDEF" }) fingerprint.take(12).uppercase()
     else ByteArray(6).also { SecureRandom().nextBytes(it) }.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0').uppercase() }
     return "STP-" + hex.chunked(4).joinToString("-")
