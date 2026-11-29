@@ -4,7 +4,11 @@ import android.app.Application
 import android.content.Context
 import com.example.data.local.db.AppDatabase
 import com.example.data.license.LicenseRepository
+import com.example.data.license.PlanStatus
 import com.example.data.preferences.AppPreferencesDataStore
+import com.example.data.rates.RateSyncRepository
+import com.example.data.rates.RatesSyncScheduler
+import kotlinx.coroutines.flow.first
 import com.example.data.repository.BackupRepository
 import com.example.data.repository.BusinessRepository
 import com.example.data.repository.FinanceRepository
@@ -18,6 +22,20 @@ class AppContainer(context: Context) {
   val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
   val preferences: AppPreferencesDataStore by lazy { AppPreferencesDataStore(context) }
   val licenseRepository: LicenseRepository by lazy { LicenseRepository(preferences) }
+  /**
+   * Tasas elTOQUE: la puerta de licencia es el estado del plan de esta
+   * rama (licencia activa). Sin licencia no se hace ninguna llamada de red.
+   */
+  val rateSyncRepository: RateSyncRepository by lazy {
+    RateSyncRepository(
+      businessRepository = businessRepository,
+      preferences = preferences,
+      isLicensed = {
+        licenseRepository.snapshot.first().plan() == PlanStatus.LICENSED
+      },
+    )
+  }
+  val ratesSyncScheduler: RatesSyncScheduler by lazy { RatesSyncScheduler(context) }
   val businessRepository: BusinessRepository by lazy {
     BusinessRepository(db = database, preferences = preferences)
   }

@@ -36,11 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.data.repository.ProductProfitabilityRow
 import com.example.data.repository.ReportPeriodPreset
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -140,13 +142,19 @@ fun ReportsScreen(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text("Ganancia neta (${report.netMarginPercent}%)", style = MaterialTheme.typography.titleMedium)
                   Text(
+                    "Ganancia neta (${report.netMarginPercent}%)",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f, fill = false),
+                  )
+                  MoneyText(
                     text = MoneyMath.format(report.netProfitBase, cur),
                     style = MonoMetricLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (report.netProfitBase >= BigDecimal.ZERO) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("report_net_profit"),
+                    textAlign = TextAlign.End,
+                    testTag = "report_net_profit",
+                    modifier = Modifier.weight(1f),
                   )
                 }
               }
@@ -256,13 +264,20 @@ private fun ReportLine(
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(
+      label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f, fill = false),
+    )
+    MoneyText(
       text = value,
       style = MonoMetricMedium,
       fontWeight = FontWeight.SemiBold,
       color = highlightColor ?: MaterialTheme.colorScheme.onSurface,
-      modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
+      textAlign = TextAlign.End,
+      testTag = tag,
+      modifier = Modifier.weight(1f),
     )
   }
 }

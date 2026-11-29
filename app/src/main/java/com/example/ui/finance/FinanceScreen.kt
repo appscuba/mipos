@@ -3,6 +3,7 @@ package com.example.ui.finance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -72,6 +73,8 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.local.db.entity.ExpenseCategoryEntity
 import com.example.data.repository.CashAdjustmentType
 import com.example.data.repository.ExpenseWithCategory
+import androidx.compose.ui.text.style.TextAlign
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -169,39 +172,79 @@ fun FinanceScreen(
                 )
               }
               HorizontalDivider()
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column {
-                  Text(
-                    "Ganancia neta",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                  Text(
-                    text = MoneyMath.format(state.netProfitBase, state.primaryCurrency),
-                    style = MonoMetricLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (state.netProfitBase >= BigDecimal.ZERO) {
-                      MaterialTheme.colorScheme.tertiary
-                    } else {
-                      MaterialTheme.colorScheme.error
-                    },
-                    modifier = Modifier.testTag("finance_net_profit"),
-                  )
+              // Ganancia neta / Por cobrar-Por pagar: en pantallas estrechas
+              // van en dos filas separadas para que las cifras nunca se monten;
+              // en pantallas anchas, lado a lado con MoneyText auto-ajustable.
+              BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val netProfitText = MoneyMath.format(state.netProfitBase, state.primaryCurrency)
+                val receivablePayableText =
+                  "${MoneyMath.format(state.customerReceivableBase, state.primaryCurrency)} / ${MoneyMath.format(state.supplierPayableBase, state.primaryCurrency)}"
+                val netProfitColor = if (state.netProfitBase >= BigDecimal.ZERO) {
+                  MaterialTheme.colorScheme.tertiary
+                } else {
+                  MaterialTheme.colorScheme.error
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                  Text(
-                    "Por cobrar / Por pagar",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                  Text(
-                    text = "${MoneyMath.format(state.customerReceivableBase, state.primaryCurrency)} / ${MoneyMath.format(state.supplierPayableBase, state.primaryCurrency)}",
-                    style = MonoMetricMedium,
-                  )
+                if (maxWidth < 420.dp) {
+                  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column {
+                      Text(
+                        "Ganancia neta",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                      MoneyText(
+                        text = netProfitText,
+                        style = MonoMetricLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = netProfitColor,
+                        testTag = "finance_net_profit",
+                      )
+                    }
+                    Column {
+                      Text(
+                        "Por cobrar / Por pagar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                      MoneyText(
+                        text = receivablePayableText,
+                        style = MonoMetricMedium,
+                      )
+                    }
+                  }
+                } else {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(
+                        "Ganancia neta",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                      MoneyText(
+                        text = netProfitText,
+                        style = MonoMetricLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = netProfitColor,
+                        testTag = "finance_net_profit",
+                      )
+                    }
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                      Text(
+                        "Por cobrar / Por pagar",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                      MoneyText(
+                        text = receivablePayableText,
+                        style = MonoMetricMedium,
+                        textAlign = TextAlign.End,
+                      )
+                    }
+                  }
                 }
               }
               Text(
@@ -543,12 +586,12 @@ private fun FinanceMetricBox(
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(
+    MoneyText(
       text = value,
       style = MonoMetricMedium,
       fontWeight = FontWeight.Bold,
       color = color,
-      modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier,
+      testTag = valueTag,
     )
   }
 }

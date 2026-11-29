@@ -22,6 +22,11 @@ data class UserPreferences(
   val activeBusinessId: Long = 0L,
   val activeUserId: Long = 0L,
   val lastBackupTimestamp: Long = 0L,
+  val ratesAutoUpdateEnabled: Boolean = false,
+  val lastRatesSyncAt: Long = 0L,
+  val lastRatesSyncSource: String? = null,
+  val lastRatesSyncError: String? = null,
+  val lastRatesSyncCodes: List<String> = emptyList(),
   val installationId: String = "",
   val licensePhone: String = "",
   val licenseKey: String = "",
@@ -61,6 +66,11 @@ class AppPreferencesDataStore(context: Context) {
     val ACTIVE_BUSINESS_ID = longPreferencesKey("active_business_id")
     val ACTIVE_USER_ID = longPreferencesKey("active_user_id")
     val LAST_BACKUP_TIMESTAMP = longPreferencesKey("last_backup_timestamp")
+    val RATES_AUTO_UPDATE_ENABLED = booleanPreferencesKey("rates_auto_update_enabled")
+    val RATES_LAST_SYNC_AT = longPreferencesKey("rates_last_sync_at")
+    val RATES_LAST_SYNC_SOURCE = stringPreferencesKey("rates_last_sync_source")
+    val RATES_LAST_SYNC_ERROR = stringPreferencesKey("rates_last_sync_error")
+    val RATES_LAST_SYNC_CODES = stringPreferencesKey("rates_last_sync_codes")
     val INSTALLATION_ID = stringPreferencesKey("license_installation_id")
     val LICENSE_PHONE = stringPreferencesKey("license_phone")
     val LICENSE_KEY = stringPreferencesKey("license_key")
@@ -79,6 +89,12 @@ class AppPreferencesDataStore(context: Context) {
       activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 0L,
       activeUserId = prefs[Keys.ACTIVE_USER_ID] ?: 0L,
       lastBackupTimestamp = prefs[Keys.LAST_BACKUP_TIMESTAMP] ?: 0L,
+      ratesAutoUpdateEnabled = prefs[Keys.RATES_AUTO_UPDATE_ENABLED] ?: false,
+      lastRatesSyncAt = prefs[Keys.RATES_LAST_SYNC_AT] ?: 0L,
+      lastRatesSyncSource = prefs[Keys.RATES_LAST_SYNC_SOURCE],
+      lastRatesSyncError = prefs[Keys.RATES_LAST_SYNC_ERROR],
+      lastRatesSyncCodes = prefs[Keys.RATES_LAST_SYNC_CODES]
+        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList(),
       installationId = prefs[Keys.INSTALLATION_ID] ?: "",
       licensePhone = prefs[Keys.LICENSE_PHONE] ?: "",
       licenseKey = prefs[Keys.LICENSE_KEY] ?: "",
@@ -107,6 +123,28 @@ class AppPreferencesDataStore(context: Context) {
 
   suspend fun updateLastBackupTimestamp(timestamp: Long) {
     dataStore.edit { prefs -> prefs[Keys.LAST_BACKUP_TIMESTAMP] = timestamp }
+  }
+
+  suspend fun setRatesAutoUpdateEnabled(enabled: Boolean) {
+    dataStore.edit { prefs -> prefs[Keys.RATES_AUTO_UPDATE_ENABLED] = enabled }
+  }
+
+  suspend fun recordRatesSync(
+    atEpochMillis: Long,
+    source: String,
+    codes: List<String>,
+    error: String?,
+  ) {
+    dataStore.edit { prefs ->
+      prefs[Keys.RATES_LAST_SYNC_AT] = atEpochMillis
+      prefs[Keys.RATES_LAST_SYNC_SOURCE] = source
+      prefs[Keys.RATES_LAST_SYNC_CODES] = codes.joinToString(",")
+      if (error == null) {
+        prefs.remove(Keys.RATES_LAST_SYNC_ERROR)
+      } else {
+        prefs[Keys.RATES_LAST_SYNC_ERROR] = error
+      }
+    }
   }
 
   suspend fun ensureLicenseIdentity(installationId: String, firstLaunchAt: Long) {
