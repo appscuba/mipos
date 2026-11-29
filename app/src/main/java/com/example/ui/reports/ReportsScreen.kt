@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,7 +56,7 @@ fun ReportsScreen(
   val context = LocalContext.current
   val report = state.report
 
-  Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+  Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), modifier = modifier.fillMaxSize()) { innerPadding ->
     Box(
       modifier = Modifier
         .fillMaxSize()
