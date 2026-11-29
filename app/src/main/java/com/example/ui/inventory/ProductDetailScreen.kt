@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,6 +60,7 @@ import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CategoryEntity
 import com.example.data.local.db.entity.InventoryMovementEntity
 import com.example.data.repository.ProductModality
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -93,6 +96,7 @@ fun ProductDetailScreen(
   val detail = state.detail
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -185,7 +189,7 @@ fun ProductDetailScreen(
                   }
                   Column(horizontalAlignment = Alignment.End) {
                     Text("Costo promedio", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
+                    MoneyText(
                       MoneyMath.format(product.avgCostPerSaleUnit, state.primaryCurrency),
                       style = MonoMetricMedium,
                     )
@@ -203,7 +207,7 @@ fun ProductDetailScreen(
                   ) {
                     Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Ajustar Stock")
+                    Text("Ajustar Stock", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                   OutlinedButton(
                     onClick = { showEditDialog = true },
@@ -389,7 +393,7 @@ private fun MovementKardexCard(
           text = movementTypeLabel(mov.movementType),
           style = MaterialTheme.typography.titleSmall,
         )
-        Text(
+        MoneyText(
           text = "$deltaPrefix${MoneyMath.formatQuantity(mov.quantityBaseDelta)} $baseUnit",
           style = MonoMetricMedium,
           color = if (isPositive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +65,7 @@ import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.CashAdjustmentType
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -93,6 +96,7 @@ fun CashRegisterScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -290,7 +294,7 @@ private fun OpenCashSummaryCard(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text("Efectivo esperado en caja", style = MaterialTheme.typography.titleMedium)
-        Text(
+        MoneyText(
           text = MoneyMath.format(session.expectedCashBase, primaryCurrency),
           style = MonoMetricLarge,
           fontWeight = FontWeight.Bold,
@@ -353,8 +357,16 @@ private fun BreakdownLine(label: String, amount: String) {
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(amount, style = MonoMetricMedium)
+    Text(
+      label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      softWrap = false,
+    )
+    MoneyText(amount, style = MonoMetricMedium)
   }
 }
 
@@ -383,7 +395,7 @@ private fun CashMovementRowCard(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      Text(
+      MoneyText(
         text = MoneyMath.format(movement.signedAmountBase, primaryCurrency),
         style = MonoMetricMedium,
         fontWeight = FontWeight.Bold,
@@ -426,7 +438,7 @@ private fun ClosedSessionCard(
         text = "Esperado: ${MoneyMath.format(session.expectedCashBase, primaryCurrency)} • Contado: ${MoneyMath.format(session.countedCashBase ?: MoneyMath.ZERO, primaryCurrency)}",
         style = MaterialTheme.typography.bodySmall,
       )
-      Text(
+      MoneyText(
         text = "Diferencia: ${MoneyMath.format(diff, primaryCurrency)}",
         style = MonoMetricMedium,
         fontWeight = FontWeight.Bold,
@@ -463,7 +475,7 @@ private fun CloseCashDialog(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text(
+        MoneyText(
           text = "Efectivo esperado: ${MoneyMath.format(session.expectedCashBase, primaryCurrency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
@@ -477,7 +489,7 @@ private fun CloseCashDialog(
           modifier = Modifier.fillMaxWidth().testTag("cash_counted_input"),
         )
         if (difference != null) {
-          Text(
+          MoneyText(
             text = "Diferencia: ${MoneyMath.format(difference, primaryCurrency)}",
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,

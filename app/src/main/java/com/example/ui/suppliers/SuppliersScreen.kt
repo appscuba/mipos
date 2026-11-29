@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +67,7 @@ import com.example.data.local.db.entity.DebtEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.local.db.entity.SupplierEntity
 import com.example.data.repository.SupplierDetailSnapshot
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -101,6 +103,7 @@ fun SuppliersScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -125,7 +128,7 @@ fun SuppliersScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("suppliers_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary card
@@ -145,7 +148,7 @@ fun SuppliersScreen(
                   style = MaterialTheme.typography.labelMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
+                MoneyText(
                   text = MoneyMath.format(state.totalOwedBase, state.primaryCurrency),
                   style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                   color = if (state.totalOwedBase > BigDecimal.ZERO) {
@@ -175,7 +178,7 @@ fun SuppliersScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar proveedor por nombre o teléfono...") },
+            placeholder = { Text("Buscar proveedor...") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
@@ -334,7 +337,7 @@ private fun SupplierCard(
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
+        MoneyText(
           text = MoneyMath.format(supplier.balanceOwedBase, primaryCurrency),
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
@@ -446,7 +449,7 @@ private fun SupplierDetailDialog(
         if (supplier.address.isNotBlank()) {
           Text("Dirección: ${supplier.address}", style = MaterialTheme.typography.bodySmall)
         }
-        Text(
+        MoneyText(
           text = "Saldo adeudado: ${MoneyMath.format(supplier.balanceOwedBase, primaryCurrency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
@@ -493,7 +496,7 @@ private fun SupplierDetailDialog(
                   text = "Total: ${MoneyMath.format(debt.totalBase, primaryCurrency)} • Pagado: ${MoneyMath.format(debt.paidBase, primaryCurrency)}",
                   style = MaterialTheme.typography.bodySmall,
                 )
-                Text(
+                MoneyText(
                   text = "Restante: ${MoneyMath.format(debt.remainingBase, primaryCurrency)}",
                   style = MonoMetricMedium,
                   color = if (canPay) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
@@ -584,7 +587,7 @@ private fun PaySupplierDebtDialog(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text(
+        MoneyText(
           text = "Saldo pendiente: ${MoneyMath.format(debt.remainingBase, primaryCurrency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,

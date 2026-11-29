@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.data.local.db.entity.ExchangeRateEntity
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 
@@ -78,6 +80,7 @@ fun CurrenciesScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -105,7 +108,7 @@ fun CurrenciesScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("currencies_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item {
@@ -161,7 +164,7 @@ fun CurrenciesScreen(
                   }
                 }
                 Text(rate.currencyName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
+                MoneyText(
                   text = if (rate.isBaseCurrency) {
                     "1 ${rate.currencyCode} = 1.0000 ${state.primaryCurrency}"
                   } else {

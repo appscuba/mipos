@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,6 +73,7 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.local.db.entity.ExpenseCategoryEntity
 import com.example.data.repository.CashAdjustmentType
 import com.example.data.repository.ExpenseWithCategory
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -111,6 +113,7 @@ fun FinanceScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -135,7 +138,7 @@ fun FinanceScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("finance_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Financial KPIs
@@ -173,13 +176,13 @@ fun FinanceScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                   Text(
                     "Ganancia neta",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.netProfitBase, state.primaryCurrency),
                     style = MonoMetricLarge,
                     fontWeight = FontWeight.Bold,
@@ -191,13 +194,13 @@ fun FinanceScreen(
                     modifier = Modifier.testTag("finance_net_profit"),
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                   Text(
                     "Por cobrar / Por pagar",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = "${MoneyMath.format(state.customerReceivableBase, state.primaryCurrency)} / ${MoneyMath.format(state.supplierPayableBase, state.primaryCurrency)}",
                     style = MonoMetricMedium,
                   )
@@ -429,7 +432,7 @@ private fun FinanceMetricBox(
 ) {
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(
+    MoneyText(
       text = value,
       style = MonoMetricMedium,
       fontWeight = FontWeight.Bold,

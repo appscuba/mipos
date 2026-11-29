@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.data.local.db.entity.SaleDetailEntity
 import com.example.data.repository.SaleWithDetails
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
@@ -94,6 +96,7 @@ fun HistoryScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
@@ -132,7 +135,7 @@ fun HistoryScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalSalesNetBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
@@ -145,7 +148,7 @@ fun HistoryScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalGrossProfitBase, state.primaryCurrency),
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
@@ -176,7 +179,7 @@ fun HistoryScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar por ticket, cliente o producto...") },
+            placeholder = { Text("Buscar en historial...") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
@@ -325,7 +328,7 @@ private fun SaleHistoryCard(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column {
-          Text(
+          MoneyText(
             text = MoneyMath.format(s.totalBase, primaryCurrency),
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
@@ -481,7 +484,7 @@ private fun SaleDetailDialog(
         }
 
         HorizontalDivider()
-        Text("Total: ${MoneyMath.format(s.totalBase, primaryCurrency)}", style = MonoMetricMedium, fontWeight = FontWeight.Bold)
+        MoneyText("Total: ${MoneyMath.format(s.totalBase, primaryCurrency)}", style = MonoMetricMedium, fontWeight = FontWeight.Bold)
         Text(
           text = "Costo CMV: ${MoneyMath.format(s.totalCostOfGoodsBase, primaryCurrency)} • Ganancia bruta: ${MoneyMath.format(s.grossProfitBase, primaryCurrency)}",
           style = MaterialTheme.typography.bodySmall,

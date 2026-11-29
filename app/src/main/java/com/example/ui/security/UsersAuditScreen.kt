@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -92,6 +94,7 @@ fun UsersAuditScreen(
   }
 
   Scaffold(
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     modifier = modifier.fillMaxSize(),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
@@ -118,7 +121,7 @@ fun UsersAuditScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("users_audit_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Active session card
@@ -226,7 +229,7 @@ fun UsersAuditScreen(
                   ) {
                     Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Cambiar a este usuario")
+                    Text("Cambiar usuario", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                 }
                 if (canManageUsers || isCurrent) {
@@ -236,7 +239,7 @@ fun UsersAuditScreen(
                   ) {
                     Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (item.user.pinHash.isNullOrBlank()) "Asignar PIN" else "Cambiar PIN")
+                    Text(if (item.user.pinHash.isNullOrBlank()) "Asignar PIN" else "Cambiar PIN", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                 }
               }

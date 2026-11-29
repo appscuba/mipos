@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,11 +37,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.data.repository.ProductProfitabilityRow
 import com.example.data.repository.ReportPeriodPreset
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -55,7 +58,7 @@ fun ReportsScreen(
   val context = LocalContext.current
   val report = state.report
 
-  Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+  Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), modifier = modifier.fillMaxSize()) { innerPadding ->
     Box(
       modifier = Modifier
         .fillMaxSize()
@@ -141,7 +144,7 @@ fun ReportsScreen(
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
                   Text("Ganancia neta (${report.netMarginPercent}%)", style = MaterialTheme.typography.titleMedium)
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(report.netProfitBase, cur),
                     style = MonoMetricLarge,
                     fontWeight = FontWeight.Bold,
@@ -236,8 +239,16 @@ private fun ReportLine(
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(
+      label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      softWrap = false,
+    )
+    MoneyText(
       text = value,
       style = MonoMetricMedium,
       fontWeight = FontWeight.SemiBold,
@@ -275,9 +286,21 @@ private fun ProductProfitCard(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Ing: ${MoneyMath.format(row.revenueBase, currency)}", style = MaterialTheme.typography.bodySmall)
-        Text("Costo: ${MoneyMath.format(row.costBase, currency)}", style = MaterialTheme.typography.bodySmall)
         Text(
+          "Ing: ${MoneyMath.format(row.revenueBase, currency)}",
+          style = MaterialTheme.typography.bodySmall,
+          maxLines = 1,
+          softWrap = false,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          "Costo: ${MoneyMath.format(row.costBase, currency)}",
+          style = MaterialTheme.typography.bodySmall,
+          maxLines = 1,
+          softWrap = false,
+          overflow = TextOverflow.Ellipsis,
+        )
+        MoneyText(
           text = "+${MoneyMath.format(row.grossProfitBase, currency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,

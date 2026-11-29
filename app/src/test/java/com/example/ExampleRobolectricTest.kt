@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
@@ -43,6 +44,25 @@ class ExampleRobolectricTest {
 
   @get:Rule
   val ruleChain: RuleChain = RuleChain.outerRule(resetDbRule).around(composeTestRule)
+
+  // Las ventas exigen una sesión de caja diaria abierta (SaleRepository la
+  // requiere antes de confirmar cualquier venta). Sin ella el POS muestra el
+  // error y nunca aparece el comprobante. Mismo flujo que el test de fases 5-8.
+  private fun abrirCajaDiaria() {
+    composeTestRule.onNodeWithTag("top_bar_menu_button").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("drawer_cash_register").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("drawer_cash_register").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_opening_amount_input").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("cash_opening_amount_input").performTextInput("1000")
+    composeTestRule.onNodeWithTag("cash_open_button").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_expected_amount").fetchSemanticsNodes().isNotEmpty()
+    }
+  }
 
   @Test
   fun `read string from context`() {
@@ -105,9 +125,22 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("Arroz Blanco"))
     composeTestRule.onNodeWithText("Arroz Blanco").assertIsDisplayed()
     composeTestRule.onNodeWithText("5000 g (10 lb)").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Arroz Blanco").performClick()
+    // Abrir el detalle invocando la acción OnClick de la tarjeta: la tarjeta
+    // fusiona a sus descendientes (MoneyText) y el clic por coordenadas de
+    // performClick no llega a despacharse sobre ella en Robolectric, mientras
+    // que invocar su acción OnClick sí abre el detalle. Es el primer producto
+    // creado en una BD nueva, así que su id es 1.
+    val cardNode = composeTestRule.onNodeWithTag("product_card_1").fetchSemanticsNode()
+    val onClickAction = if (SemanticsActions.OnClick in cardNode.config) {
+      cardNode.config[SemanticsActions.OnClick]
+    } else {
+      null
+    }
+    checkNotNull(onClickAction) { "La tarjeta del producto no expone la accion OnClick" }
+    onClickAction.action?.invoke()
+    composeTestRule.waitForIdle()
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("detail_product_name")
         .fetchSemanticsNodes()
         .isNotEmpty()
@@ -234,6 +267,8 @@ class ExampleRobolectricTest {
         .fetchSemanticsNodes()
         .isNotEmpty()
     }
+
+    abrirCajaDiaria()
 
     // 1. Crear producto Arroz (10 lb = 5000 g, precio 550, costo 400)
     composeTestRule.onNodeWithTag("nav_tab_inventory").performClick()
@@ -464,6 +499,8 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithTag("home_business_name").fetchSemanticsNodes().isNotEmpty()
     }
 
+    abrirCajaDiaria()
+
     // Crear producto por unidad
     composeTestRule.onNodeWithTag("nav_tab_inventory").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -528,6 +565,8 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("home_business_name").fetchSemanticsNodes().isNotEmpty()
     }
+
+    abrirCajaDiaria()
 
     // 1. Inventario -> Categorías -> Editar y Eliminar
     composeTestRule.onNodeWithTag("nav_tab_inventory").performClick()

@@ -48,10 +48,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.core.money.MoneyMath
 import com.example.data.repository.BusinessWorkspaceSnapshot
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 
@@ -239,7 +241,7 @@ fun HomeScreen(
                   style = MaterialTheme.typography.bodyMedium,
                   modifier = Modifier.weight(1f),
                 )
-                Text(
+                MoneyText(
                   text = if (rate.isBaseCurrency) {
                     "Base (1.0000)"
                   } else {
@@ -353,7 +355,7 @@ private fun KpiStatCard(
           }
         }
       }
-      Text(
+      MoneyText(
         text = value,
         style = MonoMetricLarge,
         color = MaterialTheme.colorScheme.onSurface,
@@ -362,6 +364,9 @@ private fun KpiStatCard(
         text = subtitle,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        softWrap = false,
       )
     }
   }
