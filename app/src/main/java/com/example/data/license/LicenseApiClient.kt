@@ -14,7 +14,8 @@ import java.net.URL
  * (el mismo enfoque que usaba el cliente del sistema anterior).
  * Las llamadas se ejecutan en Dispatchers.IO.
  */
-class LicenseApiClient(
+/** Abierta para poder sustituirla por un doble en los tests. */
+open class LicenseApiClient(
     private val baseUrl: String, // https://appscuba.vercel.app
     private val applicationSlug: String // "mipos"
 ) {
