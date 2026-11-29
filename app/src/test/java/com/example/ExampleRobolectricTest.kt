@@ -130,10 +130,17 @@ class ExampleRobolectricTest {
     // Es el primer producto creado en una BD nueva, así que su id es 1.
     composeTestRule.onNodeWithTag("product_card_1").performClick()
 
-    composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag("detail_product_name")
-        .fetchSemanticsNodes()
-        .isNotEmpty()
+    try {
+      composeTestRule.waitUntil(timeoutMillis = 10_000) {
+        composeTestRule.onAllNodesWithTag("detail_product_name")
+          .fetchSemanticsNodes()
+          .isNotEmpty()
+      }
+    } catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+      // Diagnóstico temporal: qué pantalla y qué nodos hay realmente tras el clic.
+      println("DIAGNOSTIC merged root:\n" + composeTestRule.onRoot().printToString())
+      println("DIAGNOSTIC unmerged root:\n" + composeTestRule.onRoot(useUnmergedTree = true).printToString())
+      throw e
     }
     composeTestRule.onNodeWithTag("detail_product_name").assertTextEquals("Arroz Blanco")
     composeTestRule.onNodeWithTag("detail_kardex_list")
