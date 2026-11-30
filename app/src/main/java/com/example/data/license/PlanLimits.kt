@@ -48,25 +48,6 @@ fun planSummary(snapshot: LicenseSnapshot, now: Long = System.currentTimeMillis(
 }
 
 /**
- * Vigencia de la licencia activada, o null si no hay licencia activa: la
- * tarjeta de Inicio solo muestra la vigencia cuando la app está validada
- * con su licencia. Permanente: «De por vida». Con vencimiento: fecha y
- * días restantes, p. ej. «Válida hasta 29/12/2026 · te quedan 29 días».
- */
-fun licenseValidityDetail(snapshot: LicenseSnapshot, now: Long = System.currentTimeMillis()): String? {
-  if (snapshot.serverStatus != "active") return null
-  if (snapshot.expiresAt == 0L) return "De por vida"
-  if (snapshot.expiresAt <= now) return null
-  val days = ((snapshot.expiresAt - now + 86_399_999L) / 86_400_000L).toInt()
-  val date = java.text.SimpleDateFormat(
-    "dd/MM/yyyy",
-    java.util.Locale.getDefault(),
-  ).format(java.util.Date(snapshot.expiresAt))
-  return if (days == 1) "Válida hasta $date · te queda 1 día"
-  else "Válida hasta $date · te quedan $days días"
-}
-
-/**
  * Datos de la tarjeta de licencia de la pantalla de activación, o null si
  * no hay licencia activa. Permanente: «De por vida» con la barra llena.
  * Con vencimiento: fecha larga («29 de diciembre de 2026»), días

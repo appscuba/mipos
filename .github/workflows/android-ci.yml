@@ -15,6 +15,7 @@ on:
       - fix/freemium-v138-tarjeta-licencia-barra
       - fix/freemium-v139-clave-oculta-actualizacion
       - fix/freemium-v1310-activacion-planes
+      - fix/freemium-v1311-inicio-logo-auditoria
   workflow_dispatch:
 
 permissions:

@@ -444,16 +444,9 @@ fun MainAppShell(
             },
           ) {
             composable<AppDestination.Home> {
-              val prefs = appState.preferences
-              val licenseSnapshot = LicenseSnapshot(
-                prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
-                prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
-                prefs.licenseActivatedAt,
-              )
               HomeScreen(
                 workspace = appState.workspace,
                 onOpenSettings = { navigateFromDrawer(AppDestination.BusinessSettings) },
-                licenseValidity = com.example.data.license.licenseValidityDetail(licenseSnapshot),
                 updateAvailable = availableUpdate,
                 onOpenUpdatePage = { openUpdatePage() },
               )
