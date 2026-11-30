@@ -106,7 +106,7 @@ class ExampleRobolectricTest {
     }
     composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("Arroz Blanco"))
     composeTestRule.onNodeWithText("Arroz Blanco").assertIsDisplayed()
-    composeTestRule.onNodeWithText("5000 g (10 lb)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("4535.9237 g (10 lb)").assertIsDisplayed()
     // Abrir el detalle invocando la acción OnClick de la tarjeta: la tarjeta
     // fusiona a sus descendientes (MoneyText) y el clic por coordenadas de
     // performClick no llega a despacharse sobre ella en Robolectric, mientras
@@ -220,13 +220,13 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 confirmadas").fetchSemanticsNodes().isNotEmpty()
     }
 
-    // 4. Verificar que el stock del producto se actualizó a 5000 g (10 lb) en Inventario
+    // 4. Verificar que el stock del producto se actualizó a 4535.9237 g (10 lb) en Inventario
     composeTestRule.onNodeWithTag("nav_tab_inventory").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("inventory_list").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("5000 g (10 lb)"))
-    composeTestRule.onNodeWithText("5000 g (10 lb)").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("inventory_list").performScrollToNode(hasText("4535.9237 g (10 lb)"))
+    composeTestRule.onNodeWithText("4535.9237 g (10 lb)").assertIsDisplayed()
   }
 
   @Test
@@ -250,7 +250,7 @@ class ExampleRobolectricTest {
         .isNotEmpty()
     }
 
-    // 1. Crear producto Arroz (10 lb = 5000 g, precio 550, costo 400)
+    // 1. Crear producto Arroz (10 lb = 4535.9237 g, precio 550, costo 400)
     composeTestRule.onNodeWithTag("nav_tab_inventory").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("inventory_add_product_fab")
