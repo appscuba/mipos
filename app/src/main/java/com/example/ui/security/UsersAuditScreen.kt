@@ -227,7 +227,7 @@ fun UsersAuditScreen(
               // (1.3.10) Altura flexible (mín. 48 dp): con altura fija el
               // texto de dos líneas («Cambiar a este usuario») se
               // recortaba en el botón de media anchura. Mismo patrón que
-              // en las tarjetas de producto («Ajustar Stock») y en Caja.
+              // en el detalle de producto («Ajustar») y en Caja.
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!isCurrent && item.user.isActive) {
                   OutlinedButton(

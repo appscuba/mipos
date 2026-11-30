@@ -1,6 +1,9 @@
 package com.example.data.repository
 
+import android.content.Context
+import android.net.Uri
 import androidx.room.withTransaction
+import com.example.core.common.PersistentLogoStorage
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.AppDatabase
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.math.BigDecimal
 
 data class InitialBusinessSetupRequest(
@@ -320,6 +324,53 @@ class BusinessRepository(
 
     preferences.markOnboardingCompleted(businessId = result.first, userId = result.second)
     return result.first
+  }
+
+  /**
+   * Guarda solo el logotipo del negocio, sin tocar el resto de la
+   * configuración. Se usa al elegir la imagen en Configuración para
+   * que el logo persista de inmediato: antes solo se guardaba en
+   * memoria hasta pulsar «Guardar», y si se salía sin guardar el
+   * logo se perdía aunque la copia en archivos ya existiera.
+   */
+  suspend fun updateBusinessLogo(businessId: Long, logoUri: String?) {
+    val currentBusiness = businessConfigDao.getBusinessById(businessId) ?: return
+    businessConfigDao.updateBusiness(
+      currentBusiness.copy(logoUri = logoUri, updatedAt = System.currentTimeMillis()),
+    )
+  }
+
+  /**
+   * Migración de logotipos viejos (1.3.13, una sola vez al arrancar).
+   * Antes de la 1.3.11 el logotipo se guardaba como la URI `content://`
+   * del selector, cuyo permiso temporal caduca al cerrar la app: en
+   * Inicio se veía el círculo vacío (la imagen no cargaba y tampoco
+   * aparecía el icono). Si la URI guardada es `content://`, se intenta
+   * copiarla al almacenamiento privado; si ya no se puede leer, se
+   * limpia para que Inicio muestre el icono. Si es una URI interna
+   * `file://` cuyo archivo ya no existe (p. ej. tras restaurar un
+   * respaldo sin la imagen), también se limpia.
+   */
+  suspend fun migrateStaleBusinessLogo(context: Context) {
+    val business = businessConfigDao.getActiveBusiness() ?: return
+    val stored = business.logoUri ?: return
+    val resolved: String? = when {
+      stored.startsWith("content://") -> {
+        runCatching {
+          PersistentLogoStorage.copyIntoAppStorage(context, Uri.parse(stored))
+        }.getOrNull()
+      }
+      stored.startsWith("file://") -> {
+        val file = File(Uri.parse(stored).path ?: "")
+        if (file.exists()) stored else null
+      }
+      else -> stored
+    }
+    if (resolved != stored) {
+      businessConfigDao.updateBusiness(
+        business.copy(logoUri = resolved, updatedAt = System.currentTimeMillis()),
+      )
+    }
   }
 
   suspend fun updateBusinessSettings(

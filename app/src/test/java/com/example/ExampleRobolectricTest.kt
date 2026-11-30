@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
@@ -128,6 +129,11 @@ class ExampleRobolectricTest {
         .isNotEmpty()
     }
     composeTestRule.onNodeWithTag("detail_product_name").assertTextEquals("Arroz Blanco")
+    // (1.3.13) El botón dice solo «Ajustar», en una línea: «Ajustar Stock»
+    // se partía en dos y se veía poco profesional.
+    composeTestRule.onNodeWithTag("detail_adjust_button").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Ajustar").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Ajustar Stock").assertDoesNotExist()
     composeTestRule.onNodeWithTag("detail_kardex_list")
       .performScrollToNode(hasText("Kárdex de Movimientos (1)"))
     composeTestRule.onNodeWithText("Kárdex de Movimientos (1)").assertIsDisplayed()

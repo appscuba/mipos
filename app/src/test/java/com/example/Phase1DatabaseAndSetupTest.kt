@@ -12,6 +12,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -131,5 +132,87 @@ class Phase1DatabaseAndSetupTest {
 
     val logs = db.securityDao().observeRecentAuditLogs(businessId).first()
     assertTrue(logs.any { it.action == "SETTINGS_UPDATED" })
+  }
+
+  @Test
+  fun `migracion limpia la uri content vieja del logo`() = runBlocking {
+    repository.completeInitialSetup(
+      InitialBusinessSetupRequest(
+        businessName = "Mercado Central",
+        businessType = "Tienda / Bodega",
+        logoUri = "content://com.android.providers.media.documents/document/image%3A123",
+        phone = "5551234",
+        email = "ventas@mercadocentral.cu",
+        address = "Calle Real #10",
+        primaryCurrency = "CUP",
+        secondaryCurrencyCode = null,
+        secondaryCurrencyRate = null,
+        allowNegativeStock = false,
+      ),
+    )
+
+    repository.migrateStaleBusinessLogo(context)
+
+    // (1.3.13) La URI content:// de antes de la 1.3.11 ya no se puede
+    // leer: se limpia para que Inicio muestre el icono en vez del
+    // círculo vacío.
+    val snapshot = repository.observeWorkspaceSnapshot().first()
+    assertNull(snapshot.business?.logoUri)
+  }
+
+  @Test
+  fun `migracion conserva el logo interno existente y limpia el archivo ausente`() = runBlocking {
+    val logosDir = java.io.File(context.filesDir, "business").apply { mkdirs() }
+    val logoFile = java.io.File(logosDir, "store_logo.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+    repository.completeInitialSetup(
+      InitialBusinessSetupRequest(
+        businessName = "Mercado Central",
+        businessType = "Tienda / Bodega",
+        logoUri = android.net.Uri.fromFile(logoFile).toString(),
+        phone = "5551234",
+        email = "ventas@mercadocentral.cu",
+        address = "Calle Real #10",
+        primaryCurrency = "CUP",
+        secondaryCurrencyCode = null,
+        secondaryCurrencyRate = null,
+        allowNegativeStock = false,
+      ),
+    )
+
+    repository.migrateStaleBusinessLogo(context)
+
+    var snapshot = repository.observeWorkspaceSnapshot().first()
+    assertEquals(android.net.Uri.fromFile(logoFile).toString(), snapshot.business?.logoUri)
+
+    // Si el archivo interno desaparece, la URI también se limpia.
+    logoFile.delete()
+    repository.migrateStaleBusinessLogo(context)
+    snapshot = repository.observeWorkspaceSnapshot().first()
+    assertNull(snapshot.business?.logoUri)
+  }
+
+  @Test
+  fun `guardar solo el logo persiste sin tocar el resto`() = runBlocking {
+    val businessId = repository.completeInitialSetup(
+      InitialBusinessSetupRequest(
+        businessName = "Mercado Central",
+        businessType = "Tienda / Bodega",
+        logoUri = null,
+        phone = "5551234",
+        email = "ventas@mercadocentral.cu",
+        address = "Calle Real #10",
+        primaryCurrency = "CUP",
+        secondaryCurrencyCode = null,
+        secondaryCurrencyRate = null,
+        allowNegativeStock = false,
+      ),
+    )
+
+    repository.updateBusinessLogo(businessId, "file:///data/logo.jpg")
+
+    val snapshot = repository.observeWorkspaceSnapshot().first()
+    assertEquals("file:///data/logo.jpg", snapshot.business?.logoUri)
+    assertEquals("Mercado Central", snapshot.business?.name)
+    assertEquals("CUP", snapshot.business?.primaryCurrency)
   }
 }
