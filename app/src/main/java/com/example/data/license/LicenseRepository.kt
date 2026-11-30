@@ -14,7 +14,8 @@ class LicenseRepository(
 
   val snapshot: Flow<LicenseSnapshot> = preferences.preferencesFlow.map { prefs ->
     LicenseSnapshot(prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
-      prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt)
+      prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
+      prefs.licenseActivatedAt)
   }
 
   suspend fun initialize() {

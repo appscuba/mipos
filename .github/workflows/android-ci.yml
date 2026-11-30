@@ -12,6 +12,7 @@ on:
       - fix/freemium-v135-info-precio-version
       - fix/freemium-v136-licencia-visible
       - fix/freemium-v137-quitar-suite-vigencia
+      - fix/freemium-v138-tarjeta-licencia-barra
   workflow_dispatch:
 
 permissions:
