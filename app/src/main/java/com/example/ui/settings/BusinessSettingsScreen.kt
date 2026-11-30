@@ -68,9 +68,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.ui.theme.ThemeMode
 import com.example.ui.components.SelectedGreenChipColors
 
@@ -122,7 +124,10 @@ fun BusinessSettingsScreen(
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          ) {
             FilterChip(
               colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.DARK,
@@ -442,6 +447,14 @@ fun BusinessSettingsScreen(
       }
 
       Spacer(Modifier.height(16.dp))
+
+      Text(
+        text = "Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag("settings_app_version"),
+      )
     }
   }
 

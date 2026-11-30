@@ -193,6 +193,47 @@ class Phase9ElToqueRatesTest {
   }
 
   @Test
+  fun `sync no sobrescribe un precio definido por el usuario pero guarda la referencia`() = runBlocking {
+    prefs.markRateAsUserDefined("USD")
+    val repo = RateSyncRepository(
+      businessRepository = businessRepo,
+      preferences = prefs,
+      client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
+      isLicensed = { true },
+    )
+    val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
+    assertTrue(result is RateSyncResult.Success)
+    val success = result as RateSyncResult.Success
+    assertTrue(success.updatedCodes.isEmpty())
+    assertTrue(success.skippedCodes.contains("USD"))
+    // El precio definido por el usuario queda intacto.
+    assertEquals(BigDecimal("320.0000"), rateOf("USD"))
+    // Pero la referencia de elTOQUE queda guardada para mostrarla.
+    val reference = prefs.preferencesFlow.first().eltoqueReferenceRates
+    assertEquals(BigDecimal("980.00"), reference["USD"])
+    assertEquals(BigDecimal("1050.00"), reference["EUR"])
+    assertEquals(BigDecimal("768.76"), reference["MLC"])
+    assertTrue(prefs.preferencesFlow.first().userDefinedRateCodes.contains("USD"))
+  }
+
+  @Test
+  fun `sync guarda la referencia aunque actualice la tasa efectiva`() = runBlocking {
+    val repo = RateSyncRepository(
+      businessRepository = businessRepo,
+      preferences = prefs,
+      client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
+      isLicensed = { true },
+    )
+    val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
+    assertTrue(result is RateSyncResult.Success)
+    assertEquals(BigDecimal("980.0000"), rateOf("USD"))
+    val reference = prefs.preferencesFlow.first().eltoqueReferenceRates
+    assertEquals(BigDecimal("980.00"), reference["USD"])
+    assertEquals(BigDecimal("1050.00"), reference["EUR"])
+    assertEquals(BigDecimal("768.76"), reference["MLC"])
+  }
+
+  @Test
   fun `sync sin licencia no hace ninguna llamada de red`() = runBlocking {
     var calls = 0
     val repo = RateSyncRepository(

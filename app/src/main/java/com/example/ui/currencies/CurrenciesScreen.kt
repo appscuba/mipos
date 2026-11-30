@@ -169,6 +169,15 @@ fun CurrenciesScreen(
                       )
                     }
                   }
+                  if (!rate.isBaseCurrency && rate.currencyCode in state.userDefinedRateCodes) {
+                    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(6.dp)) {
+                      Text(
+                        "TU PRECIO",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                      )
+                    }
+                  }
                 }
                 Text(rate.currencyName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
@@ -181,6 +190,18 @@ fun CurrenciesScreen(
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
                 )
+                if (!rate.isBaseCurrency && rate.currencyCode in state.userDefinedRateCodes) {
+                  // Precio definido por el usuario: elTOQUE no lo toca.
+                  // Se muestra la referencia al lado para comparar.
+                  val reference = state.eltoqueReferenceRates[rate.currencyCode]
+                  if (reference != null) {
+                    Text(
+                      text = "Ref. elTOQUE: 1 ${rate.currencyCode} = ${MoneyMath.formatQuantity(reference)} CUP",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                }
               }
 
               if (!rate.isBaseCurrency) {
@@ -306,11 +327,14 @@ private fun CurrencyRateFormDialog(  editing: ExchangeRateEntity?,
 }
 
 /**
- * Tarjeta de tasas automáticas desde elTOQUE (mercado informal de Cuba).
- * Función con licencia: sin licencia activa el botón y el interruptor
- * aparecen bloqueados, con el motivo. La actualización manual y la
- * automática solo se ejecutan con licencia; sin internet o sin licencia,
- * las tasas manuales siguen funcionando como siempre.
+ * Tarjeta de referencia elTOQUE (mercado informal de Cuba).
+ * Muestra las tasas publicadas por elTOQUE solo como información,
+ * con su hora de actualización y su fuente. La tasa efectiva de la
+ * app es la definida por el usuario en cada moneda: la sincronización
+ * (manual o automática) nunca sobrescribe un precio definido por el
+ * usuario. Función con licencia: sin licencia activa el botón y el
+ * interruptor aparecen bloqueados, con el motivo. Sin internet o sin
+ * licencia, las tasas manuales siguen funcionando como siempre.
  */
 @Composable
 private fun RatesElToqueCard(
@@ -329,13 +353,25 @@ private fun RatesElToqueCard(
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text("Tasas automáticas — elTOQUE", style = MaterialTheme.typography.titleMedium)
+        Text("Referencia elTOQUE (solo información)", style = MaterialTheme.typography.titleMedium)
       }
       Text(
-        text = "Tasas de referencia del mercado informal (USD y EUR, y MLC si está disponible), publicadas por elTOQUE. No son la tasa oficial.",
+        text = "Precios del mercado informal publicados por elTOQUE. Son solo información: la tasa que usa la app en ventas y cálculos es la que tú defines para cada moneda. Cuando defines un precio, elTOQUE ya no lo cambia.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      if (state.eltoqueReferenceRates.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          for ((code, value) in state.eltoqueReferenceRates) {
+            Text(
+              text = "1 $code = ${MoneyMath.formatQuantity(value)} CUP",
+              style = MonoMetricMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+      }
       if (state.lastSyncAt > 0L) {
         val sourceLabel = when (state.lastSyncSource) {
           "AUTOMATIC" -> "automática"
