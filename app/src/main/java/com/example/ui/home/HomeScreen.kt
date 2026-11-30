@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
@@ -57,8 +56,6 @@ fun HomeScreen(
   workspace: BusinessWorkspaceSnapshot,
   onOpenSettings: () -> Unit,
   modifier: Modifier = Modifier,
-  /** Vigencia de la licencia activa («De por vida» o fecha + días restantes); null si no hay licencia validada, y entonces no se muestra ninguna tarjeta. */
-  licenseValidity: String? = null,
   /** Versión más nueva publicada en pedritotech.cu; null si no hay ninguna. */
   updateAvailable: String? = null,
   onOpenUpdatePage: () -> Unit = {},
@@ -243,37 +240,6 @@ fun HomeScreen(
                 )
               }
             }
-          }
-        }
-      }
-
-      // Vigencia de la licencia: solo se muestra cuando la app está validada
-      // con su licencia. Vale para cualquier vigencia del servidor: permanente
-      // («De por vida»), 30 días o el periodo que sea. Sin licencia activa no
-      // se muestra ninguna tarjeta en este lugar.
-      if (licenseValidity != null) {
-        Card(
-          shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                imageVector = Icons.Filled.CheckCircle,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
-              )
-              Spacer(Modifier.width(8.dp))
-              Text("Licencia activa", style = MaterialTheme.typography.titleMedium)
-            }
-            Text(
-              text = licenseValidity,
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
           }
         }
       }

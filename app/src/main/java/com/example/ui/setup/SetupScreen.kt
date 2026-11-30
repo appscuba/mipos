@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,8 +78,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
+import com.example.core.common.PersistentLogoStorage
 import com.example.ui.theme.ThemeMode
 import com.example.ui.components.SelectedGreenChipColors
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,11 +104,20 @@ fun SetupScreen(
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   var restorePassphrase by remember { mutableStateOf("") }
   val photoPickerLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.PickVisualMedia(),
   ) { uri: Uri? ->
-    viewModel.updateLogoUri(uri?.toString())
+    // Igual que en Configuración: la imagen se copia al almacenamiento
+    // privado de la app para que el logo sobreviva al cerrar la app.
+    if (uri != null) {
+      scope.launch {
+        runCatching { PersistentLogoStorage.copyIntoAppStorage(context, uri) }
+          .onSuccess(viewModel::updateLogoUri)
+          .onFailure { error -> viewModel.updateLogoError(error.message ?: "No se pudo guardar el logotipo.") }
+      }
+    }
   }
   val restoreFileLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.OpenDocument(),
