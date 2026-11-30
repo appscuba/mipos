@@ -7,6 +7,7 @@ import com.example.core.rates.ElToqueRatesClient
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BusinessRepository
 import java.io.IOException
+import java.math.BigDecimal
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
@@ -45,10 +46,15 @@ sealed interface RateSyncResult {
 }
 
 /**
- * Sincroniza las tasas USD/EUR (y MLC si elTOQUE la publica) desde elTOQUE
- * y las aplica con [BusinessRepository.saveCustomExchangeRate], que ya
- * protege el historial (las operaciones pasadas conservan su tasa) y
- * escribe la auditoría.
+ * Sincroniza las tasas USD/EUR (y MLC si elTOQUE la publica) desde elTOQUE.
+ *
+ * Las tasas de elTOQUE son SOLO información de referencia: se guardan
+ * para mostrarlas en Monedas con su hora y su fuente, y la tasa
+ * efectiva que usa la app es siempre la definida por el usuario.
+ * La sincronización aplica la tasa descargada solo a las monedas que
+ * el usuario NUNCA definió a mano; en cuanto el usuario define un
+ * precio en Monedas, elTOQUE ya no lo toca (queda marcado en
+ * preferencias y se salta en cada sincronización, manual o automática).
  *
  * Reglas de seguridad de los datos:
  * - Solo se actualizan monedas que YA EXISTEN en el negocio y están
@@ -109,11 +115,27 @@ class RateSyncRepository(
     val ratesToBase = fetched.toRatesToBase(primaryCurrency)
       ?: return RateSyncResult.UnsupportedBaseCurrency
 
+    // La referencia de elTOQUE se guarda siempre (solo información),
+    // aunque ninguna tasa efectiva cambie: el usuario la ve en Monedas
+    // con su hora y su fuente, y su precio definido no se toca.
+    val reference = buildMap<String, BigDecimal> {
+      put("USD", fetched.usdToCup)
+      put("EUR", fetched.eurToCup)
+      fetched.mlcToCup?.let { put("MLC", it) }
+    }
+    preferences.recordElToqueReferenceRates(reference)
+    val userDefinedCodes = preferences.currentUserDefinedRateCodes()
+
     val updated = mutableListOf<String>()
     val skipped = mutableListOf<String>()
     for ((code, rate) in ratesToBase) {
       val existing = businessRepository.getExchangeRate(businessId, code)
       if (existing == null || !existing.isActive) {
+        skipped += code
+        continue
+      }
+      if (code in userDefinedCodes) {
+        // Precio definido por el usuario: elTOQUE no lo sobrescribe.
         skipped += code
         continue
       }

@@ -9,11 +9,13 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.math.BigDecimal
 import java.security.MessageDigest
 
 data class UserPreferences(
@@ -27,6 +29,18 @@ data class UserPreferences(
   val lastRatesSyncSource: String? = null,
   val lastRatesSyncError: String? = null,
   val lastRatesSyncCodes: List<String> = emptyList(),
+  /**
+   * Últimas tasas de referencia publicadas por elTOQUE, en CUP por
+   * unidad (USD/EUR/MLC según lo publicado). Son SOLO información:
+   * nunca se usan como tasa efectiva de la app.
+   */
+  val eltoqueReferenceRates: Map<String, BigDecimal> = emptyMap(),
+  /**
+   * Monedas cuyo precio definió el usuario a mano en Monedas. La
+   * sincronización de elTOQUE nunca sobrescribe estas tasas: el
+   * precio efectivo es siempre el definido por el usuario.
+   */
+  val userDefinedRateCodes: Set<String> = emptySet(),
   val installationId: String = "",
   val licenseKey: String = "",
   val licenseStatus: String = "",
@@ -70,6 +84,8 @@ class AppPreferencesDataStore(context: Context) {
     val RATES_LAST_SYNC_SOURCE = stringPreferencesKey("rates_last_sync_source")
     val RATES_LAST_SYNC_ERROR = stringPreferencesKey("rates_last_sync_error")
     val RATES_LAST_SYNC_CODES = stringPreferencesKey("rates_last_sync_codes")
+    val RATES_ELTOQUE_REFERENCE = stringPreferencesKey("rates_eltoque_reference")
+    val USER_DEFINED_RATE_CODES = stringSetPreferencesKey("user_defined_rate_codes")
     val INSTALLATION_ID = stringPreferencesKey("license_installation_id")
     val LICENSE_KEY = stringPreferencesKey("license_key")
     val LICENSE_STATUS = stringPreferencesKey("license_status")
@@ -93,6 +109,8 @@ class AppPreferencesDataStore(context: Context) {
       lastRatesSyncError = prefs[Keys.RATES_LAST_SYNC_ERROR],
       lastRatesSyncCodes = prefs[Keys.RATES_LAST_SYNC_CODES]
         ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList(),
+      eltoqueReferenceRates = parseReferenceRates(prefs[Keys.RATES_ELTOQUE_REFERENCE]),
+      userDefinedRateCodes = prefs[Keys.USER_DEFINED_RATE_CODES] ?: emptySet(),
       installationId = prefs[Keys.INSTALLATION_ID] ?: "",
       licenseKey = prefs[Keys.LICENSE_KEY] ?: "",
       licenseStatus = prefs[Keys.LICENSE_STATUS] ?: "",
@@ -144,6 +162,31 @@ class AppPreferencesDataStore(context: Context) {
     }
   }
 
+  /**
+   * Guarda las tasas publicadas por elTOQUE como referencia
+   * informativa (en CUP por unidad). No cambia ninguna tasa efectiva.
+   */
+  suspend fun recordElToqueReferenceRates(rates: Map<String, BigDecimal>) {
+    if (rates.isEmpty()) return
+    val encoded = rates.entries
+      .sortedBy { it.key }
+      .joinToString(";") { (code, value) -> "$code=${value.toPlainString()}" }
+    dataStore.edit { prefs -> prefs[Keys.RATES_ELTOQUE_REFERENCE] = encoded }
+  }
+
+  /** Marca una moneda como precio definido por el usuario: elTOQUE ya no la toca. */
+  suspend fun markRateAsUserDefined(code: String) {
+    val normalized = code.trim().uppercase()
+    if (normalized.isEmpty()) return
+    dataStore.edit { prefs ->
+      val current = prefs[Keys.USER_DEFINED_RATE_CODES] ?: emptySet()
+      prefs[Keys.USER_DEFINED_RATE_CODES] = current + normalized
+    }
+  }
+
+  suspend fun currentUserDefinedRateCodes(): Set<String> =
+    dataStore.data.map { it[Keys.USER_DEFINED_RATE_CODES] ?: emptySet() }.first()
+
   suspend fun ensureLicenseIdentity(installationId: String, firstLaunchAt: Long) {
     dataStore.edit { prefs ->
       if (prefs[Keys.INSTALLATION_ID].isNullOrBlank()) prefs[Keys.INSTALLATION_ID] = installationId
@@ -187,4 +230,17 @@ class AppPreferencesDataStore(context: Context) {
       // No borrar INSTALLATION_ID, licencia ni FIRST_LAUNCH_AT.
     }
   }
+}
+
+/** Decodifica la referencia elTOQUE guardada («USD=980.00;EUR=1050.00»). */
+fun parseReferenceRates(raw: String?): Map<String, BigDecimal> {
+  if (raw.isNullOrBlank()) return emptyMap()
+  val result = linkedMapOf<String, BigDecimal>()
+  for (part in raw.split(";")) {
+    val code = part.substringBefore("=").trim().uppercase()
+    val value = part.substringAfter("=", "").trim()
+    if (code.isEmpty() || value.isEmpty()) continue
+    runCatching { BigDecimal(value) }.getOrNull()?.let { result[code] = it }
+  }
+  return result
 }

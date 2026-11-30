@@ -37,6 +37,10 @@ data class CurrenciesUiState(
   val lastSyncSource: String? = null,
   val lastSyncError: String? = null,
   val lastSyncCodes: List<String> = emptyList(),
+  /** Tasas de referencia de elTOQUE (solo información, en CUP por unidad). */
+  val eltoqueReferenceRates: Map<String, BigDecimal> = emptyMap(),
+  /** Monedas con precio definido por el usuario: elTOQUE no las toca. */
+  val userDefinedRateCodes: Set<String> = emptySet(),
 )
 
 class CurrenciesViewModel(
@@ -115,6 +119,8 @@ class CurrenciesViewModel(
         lastSyncSource = prefs?.lastRatesSyncSource,
         lastSyncError = prefs?.lastRatesSyncError,
         lastSyncCodes = prefs?.lastRatesSyncCodes ?: emptyList(),
+        eltoqueReferenceRates = prefs?.eltoqueReferenceRates ?: emptyMap(),
+        userDefinedRateCodes = prefs?.userDefinedRateCodes ?: emptySet(),
       )
     } else {
       CurrenciesUiState(
@@ -130,6 +136,8 @@ class CurrenciesViewModel(
         lastSyncSource = prefs?.lastRatesSyncSource,
         lastSyncError = prefs?.lastRatesSyncError,
         lastSyncCodes = prefs?.lastRatesSyncCodes ?: emptyList(),
+        eltoqueReferenceRates = prefs?.eltoqueReferenceRates ?: emptyMap(),
+        userDefinedRateCodes = prefs?.userDefinedRateCodes ?: emptySet(),
       )
     }
   }.stateIn(
@@ -162,7 +170,10 @@ class CurrenciesViewModel(
           rateToBase = rateToBase,
           userId = currentUserIdProvider(),
         )
-        feedbackMessage.value = "Tasa de $code guardada (historial anterior protegido)"
+        // El usuario definió su precio: a partir de ahora elTOQUE
+        // solo lo muestra como referencia y nunca lo sobrescribe.
+        preferences?.markRateAsUserDefined(code)
+        feedbackMessage.value = "Tasa de $code guardada. Tu precio queda fijo: elTOQUE ya no lo cambiará."
         onSuccess()
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "No se pudo guardar la moneda."
@@ -212,9 +223,9 @@ class CurrenciesViewModel(
         when (val result = repo.sync(bizId, currentUserIdProvider(), RateSyncSource.MANUAL)) {
           is RateSyncResult.Success -> {
             feedbackMessage.value = if (result.updatedCodes.isEmpty()) {
-              "elTOQUE respondió, pero no había monedas activas para actualizar."
+              "Referencia elTOQUE actualizada. Tus precios definidos no cambiaron."
             } else {
-              "Tasas actualizadas desde elTOQUE: ${result.updatedCodes.joinToString(", ")}"
+              "Referencia elTOQUE actualizada (${result.updatedCodes.joinToString(", ")}). Tus precios definidos no cambiaron."
             }
           }
           RateSyncResult.LicenseRequired ->
