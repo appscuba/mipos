@@ -41,6 +41,7 @@ import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
 private data class PosSellUnitOption(
@@ -155,6 +156,7 @@ fun PosItemSelectorDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           unitOptions.forEach { option ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedUnit.label == option.label,
               onClick = { selectedUnit = option },
               label = {

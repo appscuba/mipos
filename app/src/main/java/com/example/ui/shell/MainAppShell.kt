@@ -1,5 +1,10 @@
 package com.example.ui.shell
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -85,6 +90,7 @@ import com.example.data.license.LicenseSnapshot
 import com.example.data.license.PlanStatus
 import com.example.data.update.AppUpdateChecker
 import com.example.data.update.UPDATE_PAGE_URL
+import com.example.data.update.UpdateCheckResult
 import com.example.ui.license.LicenseActivationScreen
 import com.example.ui.license.LicenseRequiredScreen
 import com.example.ui.license.PlansScreen
@@ -168,6 +174,10 @@ fun MainAppShell(
   val updateChecker = remember { AppUpdateChecker(container.preferences) }
   var availableUpdate by remember { mutableStateOf<String?>(null) }
   var checkingForUpdates by remember { mutableStateOf(false) }
+  // (1.3.10) Resultado de la última búsqueda manual: la automática
+  // solo avisa cuando hay versión nueva; la manual muestra siempre el
+  // resultado (nueva / al día / no se pudo comprobar).
+  var manualUpdateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
   LaunchedEffect(Unit) {
     availableUpdate = updateChecker.checkIfDue()
   }
@@ -404,6 +414,34 @@ fun MainAppShell(
             navController = navController,
             startDestination = AppDestination.Home,
             modifier = Modifier.weight(1f).fillMaxSize(),
+            // (1.3.10) Transiciones suaves entre módulos: deslizamiento
+            // de un cuarto de ancho + fundido, 280 ms, como en la PR #6.
+            // Antes el NavHost no tenía transiciones explícitas y el
+            // cambio entre módulos era instantáneo/brusco.
+            enterTransition = {
+              slideInHorizontally(
+                initialOffsetX = { it / 4 },
+                animationSpec = tween(280),
+              ) + fadeIn(animationSpec = tween(280))
+            },
+            exitTransition = {
+              slideOutHorizontally(
+                targetOffsetX = { -it / 4 },
+                animationSpec = tween(280),
+              ) + fadeOut(animationSpec = tween(280))
+            },
+            popEnterTransition = {
+              slideInHorizontally(
+                initialOffsetX = { -it / 4 },
+                animationSpec = tween(280),
+              ) + fadeIn(animationSpec = tween(280))
+            },
+            popExitTransition = {
+              slideOutHorizontally(
+                targetOffsetX = { it / 4 },
+                animationSpec = tween(280),
+              ) + fadeOut(animationSpec = tween(280))
+            },
           ) {
             composable<AppDestination.Home> {
               val prefs = appState.preferences
@@ -649,10 +687,16 @@ fun MainAppShell(
                 onCheckForUpdates = {
                   scope.launch {
                     checkingForUpdates = true
-                    availableUpdate = updateChecker.checkNow()
+                    manualUpdateResult = null
+                    val result = updateChecker.checkNowDetailed()
+                    if (result is UpdateCheckResult.Available) {
+                      availableUpdate = result.version
+                    }
+                    manualUpdateResult = result
                     checkingForUpdates = false
                   }
                 },
+                manualUpdateResult = manualUpdateResult,
               )
             }
             composable<AppDestination.Plans> {

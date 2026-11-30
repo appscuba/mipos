@@ -513,8 +513,11 @@ private fun CustomerDetailDialog(
         .widthIn(max = 680.dp)
         .heightIn(max = 860.dp),
       shape = MaterialTheme.shapes.large,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 6.dp,
+      // (1.3.10) Mismo fondo navy que «Registrar Gasto Operativo»
+      // (AlertDialog / surfaceContainerHigh): el surface con elevación
+      // tonal aplicaba el tinte ámbar de primary y se veía marrón.
+      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      tonalElevation = 0.dp,
     ) {
       Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(

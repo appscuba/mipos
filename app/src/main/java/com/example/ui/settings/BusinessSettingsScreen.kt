@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -74,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.data.update.UPDATE_PAGE_URL
+import com.example.data.update.UpdateCheckResult
 import com.example.ui.theme.ThemeMode
 import com.example.ui.components.SelectedGreenChipColors
 
@@ -88,6 +91,8 @@ fun BusinessSettingsScreen(
   availableUpdateVersion: String? = null,
   checkingForUpdates: Boolean = false,
   onCheckForUpdates: () -> Unit = {},
+  /** Resultado de la última búsqueda manual; null si aún no se buscó a mano. */
+  manualUpdateResult: UpdateCheckResult? = null,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -117,55 +122,6 @@ fun BusinessSettingsScreen(
           Text("Plan de Stock+", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
           Text(planSummary, style = MaterialTheme.typography.bodyMedium)
           Button(onClick = onActivateLicense) { Text("Activar licencia") }
-        }
-      }
-
-      // Actualizaciones (1.3.9): la app comprueba sola al arrancar si
-      // pedritotech.cu publicó una versión más nueva (una vez al día);
-      // aquí también se puede buscar a mano. La descarga se hace desde
-      // la web, nunca desde dentro de la app.
-      Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-      ) {
-        Column(
-          modifier = Modifier.padding(16.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-          Text("Actualizaciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-          if (availableUpdateVersion != null) {
-            Text(
-              "Nueva versión $availableUpdateVersion disponible",
-              style = MaterialTheme.typography.bodyMedium,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.tertiary,
-            )
-            Text(
-              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(onClick = { openExternalUri(context, UPDATE_PAGE_URL) }) { Text("Ver descarga") }
-          } else {
-            Text(
-              "La app comprueba si hay versiones nuevas al arrancar (una vez al día). También puedes buscar ahora:",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-          OutlinedButton(
-            onClick = onCheckForUpdates,
-            enabled = !checkingForUpdates,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            if (checkingForUpdates) {
-              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-              Spacer(Modifier.width(8.dp))
-              Text("Buscando…")
-            } else {
-              Text("Buscar actualizaciones")
-            }
-          }
         }
       }
 
@@ -496,6 +452,86 @@ fun BusinessSettingsScreen(
             Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Restablecer todo (Dejar en cero)", fontWeight = FontWeight.SemiBold)
+          }
+        }
+      }
+
+      // Actualizaciones (1.3.9–1.3.10): la app comprueba sola al arrancar
+      // si pedritotech.cu publicó una versión más nueva (una vez al día)
+      // y solo avisa cuando hay una nueva. La búsqueda manual muestra
+      // SIEMPRE el resultado (al día o nueva versión). La opción va al
+      // final de la lista y es una fila compacta, no una tarjeta grande.
+      // La descarga se hace desde la web, nunca desde dentro de la app.
+      if (availableUpdateVersion != null) {
+        Card(
+          shape = MaterialTheme.shapes.medium,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Text(
+              "Nueva versión $availableUpdateVersion disponible",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+            Text(
+              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = { openExternalUri(context, UPDATE_PAGE_URL) }) { Text("Ver descarga") }
+          }
+        }
+      }
+
+      Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.testTag("settings_check_updates_row"),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onCheckForUpdates, enabled = !checkingForUpdates)
+            .padding(16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column {
+              Text("Buscar actualizaciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+              Text(
+                when {
+                  checkingForUpdates -> "Buscando…"
+                  manualUpdateResult is UpdateCheckResult.Available ->
+                    "Nueva versión ${manualUpdateResult.version} disponible"
+                  manualUpdateResult is UpdateCheckResult.UpToDate ->
+                    "Estás usando la última versión (v${manualUpdateResult.version})"
+                  manualUpdateResult is UpdateCheckResult.Unavailable ->
+                    "No se pudo comprobar la actualización. Revisa tu conexión e inténtalo de nuevo."
+                  else -> "La app comprueba al arrancar (una vez al día)"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+          if (checkingForUpdates) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+          } else {
+            Icon(
+              Icons.AutoMirrored.Filled.ChevronRight,
+              contentDescription = "Buscar actualizaciones",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
         }
       }

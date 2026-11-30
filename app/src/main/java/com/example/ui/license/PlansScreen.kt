@@ -25,6 +25,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.license.LicenseSnapshot
+import com.example.data.plans.RemotePlan
+import com.example.data.plans.fetchRemotePlans
+import com.example.data.plans.formatPlanDuration
+import com.example.data.plans.formatPlanPrice
 
 // (1.3.9) Lo que se compra es solo la licencia de uso de la
 // aplicación y su tiempo de uso: todos los planes incluyen TODAS las
@@ -43,6 +52,8 @@ private data class StockPlusPlan(
   val duration: String,
   val description: String,
   val recommended: Boolean = false,
+  /** Precio en CUP («10 CUP»); null cuando el plan no trae precio. */
+  val priceText: String? = null,
 )
 
 private val stockPlusPlans = listOf(
@@ -75,6 +86,26 @@ fun PlansScreen(
     com.example.data.license.PlanStatus.FREE -> "Plan gratuito"
   }
 
+  // (1.3.10) Planes y precios desde LicenseHub: si la lectura falla
+  // o no devuelve planes, se usa el fallback estático (sin precios).
+  var remotePlans by remember { mutableStateOf<List<RemotePlan>?>(null) }
+  LaunchedEffect(Unit) {
+    remotePlans = fetchRemotePlans()?.takeIf { it.isNotEmpty() }
+  }
+  val displayPlans = remotePlans?.map { remote ->
+    StockPlusPlan(
+      name = remote.name,
+      duration = formatPlanDuration(remote.durationDays),
+      description = remote.description ?: if (remote.durationDays == null) {
+        "Licencia de uso de Stock+ para siempre, sin renovar, con todas las funciones incluidas."
+      } else {
+        "Licencia de uso de Stock+ por ${remote.durationDays} días, con todas las funciones incluidas."
+      },
+      priceText = formatPlanPrice(remote.priceCup),
+      recommended = remote.durationDays == null,
+    )
+  } ?: stockPlusPlans
+
   Column(
     modifier = modifier.fillMaxSize(),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -102,7 +133,7 @@ fun PlansScreen(
       }
 
       Text("ELIGE EL TIEMPO DE USO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-      stockPlusPlans.forEach { plan ->
+      displayPlans.forEach { plan ->
         Card(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(18.dp),
@@ -128,13 +159,17 @@ fun PlansScreen(
               Text(plan.duration, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
               Text("de uso", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 5.dp))
             }
+            if (plan.priceText != null) {
+              Text("Precio: ${plan.priceText}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
               Text("Todas las funciones de Stock+ incluidas", style = MaterialTheme.typography.bodyMedium)
             }
             Button(
               onClick = {
-                val message = Uri.encode("Hola, deseo información y activar la licencia ${plan.name} (${plan.duration}) de Stock+.")
+                val priceSuffix = plan.priceText?.let { " — $it" } ?: ""
+                val message = Uri.encode("Hola, deseo información y activar la licencia ${plan.name} (${plan.duration}$priceSuffix) de Stock+.")
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5353274074?text=$message")))
               },
               modifier = Modifier.fillMaxWidth(),

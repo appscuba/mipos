@@ -14,7 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -122,5 +124,87 @@ class Phase7SecurityAndAuditTest {
     assertTrue(logs.any { it.action == "USER_CREATED" })
     assertTrue(logs.any { it.action == "USER_SWITCHED" })
     assertTrue(logs.any { it.action == "SESSION_UNLOCKED" })
+  }
+
+  @Test
+  fun `administrador puede editar usuario y el pin queda intacto`() = runBlocking {
+    val owner = db.securityDao().observeUsers(businessId).first().first()
+    val clerkId = securityRepo.createUser(
+      businessId = businessId,
+      fullName = "Marta Cajera",
+      username = "marta",
+      roleCode = "CLERK",
+      pin = "1234",
+      actorUserId = owner.id,
+    )
+
+    securityRepo.updateUser(
+      businessId = businessId,
+      targetUserId = clerkId,
+      fullName = "Marta Vendedora",
+      username = "martav",
+      roleCode = "CLERK",
+      actorUserId = owner.id,
+    )
+    val updated = db.securityDao().getUserById(clerkId)!!
+    assertEquals("Marta Vendedora", updated.fullName)
+    assertEquals("martav", updated.username)
+    // El PIN no se toca al editar: sigue siendo el mismo.
+    assertTrue(PinHasher.verifyPin("1234", updated.pinHash!!))
+
+    // El dependiente no puede editar usuarios.
+    var deniedEdit = false
+    try {
+      securityRepo.updateUser(businessId, clerkId, "Otra", "otra", "CLERK", clerkId)
+    } catch (_: IllegalArgumentException) {
+      deniedEdit = true
+    }
+    assertTrue(deniedEdit)
+
+    // No se puede degradar al último Propietario activo.
+    var deniedDemote = false
+    try {
+      securityRepo.updateUser(businessId, owner.id, owner.fullName, owner.username, "CLERK", owner.id)
+    } catch (_: IllegalArgumentException) {
+      deniedDemote = true
+    }
+    assertTrue(deniedDemote)
+  }
+
+  @Test
+  fun `administrador puede eliminar usuario y quedan reglas de proteccion`() = runBlocking {
+    val owner = db.securityDao().observeUsers(businessId).first().first()
+    val clerkId = securityRepo.createUser(
+      businessId = businessId,
+      fullName = "Marta Cajera",
+      username = "marta",
+      roleCode = "CLERK",
+      pin = "1234",
+      actorUserId = owner.id,
+    )
+
+    // El dependiente no puede eliminar usuarios.
+    var deniedDelete = false
+    try {
+      securityRepo.deleteUser(businessId, clerkId, clerkId)
+    } catch (_: IllegalArgumentException) {
+      deniedDelete = true
+    }
+    assertTrue(deniedDelete)
+
+    // No se puede eliminar el usuario activo en sesión.
+    var deniedSelfDelete = false
+    try {
+      securityRepo.deleteUser(businessId, owner.id, owner.id)
+    } catch (_: IllegalArgumentException) {
+      deniedSelfDelete = true
+    }
+    assertTrue(deniedSelfDelete)
+
+    // Eliminar: el usuario desaparece y queda en la bitácora.
+    securityRepo.deleteUser(businessId, clerkId, owner.id)
+    assertNull(db.securityDao().getUserById(clerkId))
+    val logs = securityRepo.observeAuditLogs(businessId).first()
+    assertTrue(logs.any { it.action == "USER_DELETED" })
   }
 }

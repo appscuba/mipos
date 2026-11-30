@@ -70,6 +70,7 @@ import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.PurchaseLineInput
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -216,8 +217,11 @@ fun PurchaseFormDialog(
         .widthIn(max = 760.dp)
         .heightIn(max = 860.dp),
       shape = MaterialTheme.shapes.large,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 6.dp,
+      // (1.3.10) Mismo fondo navy que «Registrar Gasto Operativo»
+      // (AlertDialog / surfaceContainerHigh): el surface con elevación
+      // tonal aplicaba el tinte ámbar de primary y se veía marrón.
+      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      tonalElevation = 0.dp,
     ) {
       Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         // Header
@@ -356,6 +360,7 @@ fun PurchaseFormDialog(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               activeRates.forEach { rate ->
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = selectedCurrencyCode == rate.currencyCode,
                   onClick = {
                     selectedCurrencyCode = rate.currencyCode
@@ -428,6 +433,7 @@ fun PurchaseFormDialog(
                   FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     availableUnitOptions.forEach { option ->
                       FilterChip(
+                        colors = SelectedGreenChipColors(),
                         selected = selectedUnit.label == option.label,
                         onClick = { selectedUnit = option },
                         label = {
@@ -588,6 +594,7 @@ fun PurchaseFormDialog(
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PURCHASE_PAYMENT_METHODS.forEach { (code, label) ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = paymentMethod == code,
                 onClick = { paymentMethod = code },
                 label = { Text(label) },
@@ -598,6 +605,7 @@ fun PurchaseFormDialog(
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PaymentQuickMode.entries.forEach { mode ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = paymentQuickMode == mode,
                 onClick = {
                   paymentQuickMode = mode

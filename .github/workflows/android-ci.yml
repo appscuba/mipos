@@ -14,6 +14,7 @@ on:
       - fix/freemium-v137-quitar-suite-vigencia
       - fix/freemium-v138-tarjeta-licencia-barra
       - fix/freemium-v139-clave-oculta-actualizacion
+      - fix/freemium-v1310-activacion-planes
   workflow_dispatch:
 
 permissions:

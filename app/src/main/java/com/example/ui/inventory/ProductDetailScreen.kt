@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -194,6 +195,9 @@ fun ProductDetailScreen(
                   }
                 }
 
+                // (1.3.10) Altura flexible (mín. 48 dp): con altura fija
+                // «Ajustar Stock» se partía en dos líneas y la segunda
+                // quedaba recortada en el botón de media anchura.
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -201,7 +205,7 @@ fun ProductDetailScreen(
                   Button(
                     onClick = { showAdjustDialog = true },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("detail_adjust_button"),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("detail_adjust_button"),
                   ) {
                     Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -210,7 +214,7 @@ fun ProductDetailScreen(
                   OutlinedButton(
                     onClick = { showEditDialog = true },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                   ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
