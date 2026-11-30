@@ -480,6 +480,7 @@ private fun CreateUserDialog(
 // (1.3.10) Editar usuario: nombre, identificador y rol, con los datos
 // actuales precargados. El PIN no se toca aquí: se gestiona aparte
 // con «Asignar PIN» / «Cambiar PIN».
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditUserDialog(
   user: UserWithRole,
