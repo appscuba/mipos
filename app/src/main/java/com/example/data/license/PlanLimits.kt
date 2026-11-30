@@ -66,6 +66,51 @@ fun licenseValidityDetail(snapshot: LicenseSnapshot, now: Long = System.currentT
   else "Válida hasta $date · te quedan $days días"
 }
 
+/**
+ * Datos de la tarjeta de licencia de la pantalla de activación, o null si
+ * no hay licencia activa. Permanente: «De por vida» con la barra llena.
+ * Con vencimiento: fecha larga («29 de diciembre de 2026»), días
+ * restantes y la fracción que queda de la vigencia. Si la licencia se
+ * activó antes de la 1.3.8 no hay fecha de activación guardada: la barra
+ * y los días usados quedan en null y la tarjeta muestra solo el texto
+ * hasta la próxima activación.
+ */
+data class LicenseProgress(
+  val expiresText: String,
+  val remainingText: String,
+  val fractionRemaining: Float?,
+  val usedDays: Int?,
+  val remainingDays: Int?,
+)
+
+fun licenseProgress(snapshot: LicenseSnapshot, now: Long = System.currentTimeMillis()): LicenseProgress? {
+  if (snapshot.serverStatus != "active") return null
+  if (snapshot.expiresAt == 0L) {
+    return LicenseProgress(
+      expiresText = "De por vida",
+      remainingText = "De por vida",
+      fractionRemaining = 1f,
+      usedDays = null,
+      remainingDays = null,
+    )
+  }
+  if (snapshot.expiresAt <= now) return null
+  val remainingDays = ((snapshot.expiresAt - now + 86_399_999L) / 86_400_000L).toInt()
+  val date = java.text.SimpleDateFormat(
+    "d 'de' MMMM 'de' yyyy",
+    java.util.Locale("es"),
+  ).format(java.util.Date(snapshot.expiresAt))
+  val remainingText = if (remainingDays == 1) "Te queda 1 día" else "Te quedan $remainingDays días"
+  val activatedAt = snapshot.licenseActivatedAt
+  if (activatedAt <= 0L || activatedAt >= snapshot.expiresAt) {
+    return LicenseProgress("Válida hasta $date", remainingText, null, null, remainingDays)
+  }
+  val totalDays = ((snapshot.expiresAt - activatedAt + 86_399_999L) / 86_400_000L).toInt().coerceAtLeast(1)
+  val usedDays = (totalDays - remainingDays).coerceAtLeast(0)
+  val fraction = (remainingDays.toFloat() / totalDays).coerceIn(0f, 1f)
+  return LicenseProgress("Válida hasta $date", remainingText, fraction, usedDays, remainingDays)
+}
+
 enum class PlanStatus { LICENSED, TRIAL, FREE }
 
 data class LicenseSnapshot(
@@ -75,6 +120,8 @@ data class LicenseSnapshot(
   val expiresAt: Long,
   val lastSuccessfulValidation: Long,
   val firstLaunchAt: Long,
+  /** Cuándo se activó la licencia actual (0 si se activó antes de la 1.3.8). */
+  val licenseActivatedAt: Long = 0L,
 ) {
   fun isUsable(now: Long = System.currentTimeMillis()): Boolean =
     serverStatus == "active" &&

@@ -381,6 +381,7 @@ fun MainAppShell(
               val licenseSnapshot = LicenseSnapshot(
                 prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
                 prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
+                prefs.licenseActivatedAt,
               )
               HomeScreen(
                 workspace = appState.workspace,
@@ -604,6 +605,7 @@ fun MainAppShell(
               val licenseSnapshot = LicenseSnapshot(
                 prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
                 prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
+                prefs.licenseActivatedAt,
               )
               val planSummary = com.example.data.license.planSummary(licenseSnapshot)
               BusinessSettingsScreen(
@@ -618,6 +620,7 @@ fun MainAppShell(
               val licenseSnapshot = LicenseSnapshot(
                 prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
                 prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
+                prefs.licenseActivatedAt,
               )
               PlansScreen(
                 snapshot = licenseSnapshot,
@@ -635,6 +638,7 @@ fun MainAppShell(
                 repository = container.licenseRepository,
                 deviceId = licenseState.deviceId,
                 savedKey = appState.preferences.licenseKey,
+                licenseProgress = com.example.data.license.licenseProgress(licenseState),
                 onActivated = { navController.popBackStack() },
                 modifier = Modifier.fillMaxSize(),
               )

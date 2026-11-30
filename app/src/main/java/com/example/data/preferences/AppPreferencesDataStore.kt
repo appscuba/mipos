@@ -47,6 +47,8 @@ data class UserPreferences(
   val licenseExpiresAt: Long = 0L,
   val lastLicenseValidation: Long = 0L,
   val firstLaunchAt: Long = 0L,
+  /** Cuándo se activó la licencia actual (0 si se activó antes de la 1.3.8). */
+  val licenseActivatedAt: Long = 0L,
 )
 
 class AppPreferencesDataStore(context: Context) {
@@ -92,6 +94,7 @@ class AppPreferencesDataStore(context: Context) {
     val LICENSE_EXPIRES_AT = longPreferencesKey("license_expires_at")
     val LAST_LICENSE_VALIDATION = longPreferencesKey("last_license_validation")
     val FIRST_LAUNCH_AT = longPreferencesKey("first_launch_at")
+    val LICENSE_ACTIVATED_AT = longPreferencesKey("license_activated_at")
   }
 
   val preferencesFlow: Flow<UserPreferences> = dataStore.data.map { prefs ->
@@ -117,6 +120,7 @@ class AppPreferencesDataStore(context: Context) {
       licenseExpiresAt = prefs[Keys.LICENSE_EXPIRES_AT] ?: 0L,
       lastLicenseValidation = prefs[Keys.LAST_LICENSE_VALIDATION] ?: 0L,
       firstLaunchAt = prefs[Keys.FIRST_LAUNCH_AT] ?: 0L,
+      licenseActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L,
     )
   }
 
@@ -203,10 +207,25 @@ class AppPreferencesDataStore(context: Context) {
 
   suspend fun saveLicenseResult(licenseKey: String, status: String, expiresAt: Long, validatedAt: Long) {
     dataStore.edit { prefs ->
+      // Leer ANTES de sobrescribir: la fecha de activación se conserva
+      // solo si esta misma clave ya estaba activa.
+      val previousKey = prefs[Keys.LICENSE_KEY] ?: ""
+      val previousStatus = prefs[Keys.LICENSE_STATUS] ?: ""
+      val previousActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L
       prefs[Keys.LICENSE_KEY] = licenseKey
       prefs[Keys.LICENSE_STATUS] = status
       prefs[Keys.LICENSE_EXPIRES_AT] = expiresAt
       prefs[Keys.LAST_LICENSE_VALIDATION] = validatedAt
+      // La fecha de activación alimenta la barra de vigencia de la
+      // tarjeta de licencia: se guarda la primera vez que la clave se
+      // activa y se conserva en las revalidaciones; al cambiar de clave
+      // o perder la licencia se limpia (0 = sin fecha conocida, la
+      // tarjeta muestra el texto sin barra hasta la próxima activación).
+      prefs[Keys.LICENSE_ACTIVATED_AT] = when {
+        status == "active" && previousKey == licenseKey && previousStatus == "active" && previousActivatedAt > 0L -> previousActivatedAt
+        status == "active" -> validatedAt
+        else -> 0L
+      }
     }
   }
 
@@ -218,6 +237,7 @@ class AppPreferencesDataStore(context: Context) {
       licenseExpiresAt = prefs[Keys.LICENSE_EXPIRES_AT] ?: 0L,
       lastLicenseValidation = prefs[Keys.LAST_LICENSE_VALIDATION] ?: 0L,
       firstLaunchAt = prefs[Keys.FIRST_LAUNCH_AT] ?: 0L,
+      licenseActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L,
     )
   }.first()
 

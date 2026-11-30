@@ -4,12 +4,19 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.license.LicenseErrorCodes
+import com.example.data.license.LicenseProgress
 import com.example.data.license.LicenseRepository
 import com.example.data.license.isValidLicenseKeyFormat
 import kotlinx.coroutines.launch
@@ -37,6 +46,7 @@ fun LicenseActivationScreen(
   repository: LicenseRepository,
   deviceId: String,
   savedKey: String = "",
+  licenseProgress: LicenseProgress? = null,
   onActivated: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -60,7 +70,58 @@ fun LicenseActivationScreen(
 
   Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     Text("Activación de Stock+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-    Text("Comparte primero tu ID único con PedritoTech. Cuando registremos tu compra, activa la licencia introduciendo la clave que te enviamos. El servidor comprobará la clave y el ID.")
+    // Tarjeta de vigencia (1.3.8): en lugar del párrafo, la pantalla muestra
+    // el tiempo que queda de la licencia con barra de progreso. Sin licencia
+    // activa queda una sola línea corta con qué hacer.
+    if (licenseProgress != null) {
+      Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+              imageVector = Icons.Filled.CheckCircle,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.tertiary,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Licencia activa", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          }
+          Text(
+            licenseProgress.expiresText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Text(
+            licenseProgress.remainingText,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.tertiary,
+          )
+          if (licenseProgress.fractionRemaining != null) {
+            LinearProgressIndicator(
+              progress = { licenseProgress.fractionRemaining },
+              modifier = Modifier.fillMaxWidth(),
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+          }
+          if (licenseProgress.usedDays != null && licenseProgress.remainingDays != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+              Text(
+                "Usado: ${licenseProgress.usedDays} ${if (licenseProgress.usedDays == 1) "día" else "días"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              Text(
+                "Restan: ${licenseProgress.remainingDays} ${if (licenseProgress.remainingDays == 1) "día" else "días"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
+    } else {
+      Text("Introduce la clave que te enviamos para activar Stock+ en este equipo.")
+    }
     Card(Modifier.fillMaxWidth()) {
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ID ÚNICO DE INSTALACIÓN", style = MaterialTheme.typography.labelMedium)
