@@ -195,9 +195,9 @@ fun ProductDetailScreen(
                   }
                 }
 
-                // (1.3.10) Altura flexible (mín. 48 dp): con altura fija
-                // «Ajustar Stock» se partía en dos líneas y la segunda
-                // quedaba recortada en el botón de media anchura.
+                // (1.3.13) El botón dice solo «Ajustar»: «Ajustar Stock»
+                // se partía en dos líneas y se veía poco profesional.
+                // (1.3.10) Altura flexible (mín. 48 dp).
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -209,7 +209,7 @@ fun ProductDetailScreen(
                   ) {
                     Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Ajustar Stock")
+                    Text("Ajustar")
                   }
                   OutlinedButton(
                     onClick = { showEditDialog = true },

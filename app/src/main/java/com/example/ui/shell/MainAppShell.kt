@@ -190,6 +190,11 @@ fun MainAppShell(
   LaunchedEffect(Unit) {
     // Solo dispara la comprobación; el resultado llega por el flujo.
     updateChecker.checkIfDue()
+    // (1.3.13) Migra el logotipo guardado antes de la 1.3.11: una URI
+    // content:// vieja se intenta copiar al almacenamiento privado y,
+    // si ya no se puede leer, se limpia para que Inicio no muestre el
+    // círculo vacío. Silencio total si no hay negocio o no hay logo.
+    runCatching { container.businessRepository.migrateStaleBusinessLogo(context) }
   }
   fun openUpdatePage() {
     runCatching {

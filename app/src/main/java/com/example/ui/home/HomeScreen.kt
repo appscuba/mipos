@@ -1,5 +1,6 @@
 package com.example.ui.home
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +52,7 @@ import com.example.core.units.UnitConverter
 import com.example.data.repository.BusinessWorkspaceSnapshot
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
+import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -116,11 +119,15 @@ fun HomeScreen(
         }
       }
 
-      // Business Hero Status Card
+      // Business Hero Status Card (1.3.13): más estrecha y compacta —
+      // menos padding, logo más pequeño y chips en una sola línea cuando
+      // caben. El contenido es el mismo; solo se aprovecha mejor el
+      // espacio.
       Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        modifier = Modifier.testTag("home_business_card"),
       ) {
         Box(
           modifier = Modifier
@@ -133,23 +140,35 @@ fun HomeScreen(
                 ),
               ),
             )
-            .padding(20.dp),
+            .padding(14.dp),
         ) {
-          Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(14.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
               Box(
                 modifier = Modifier
-                  .size(56.dp)
+                  .size(48.dp)
                   .clip(CircleShape)
                   .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
               ) {
-                if (business?.logoUri != null) {
+                // (1.3.13) Solo se muestra la imagen cuando la URI
+                // guardada es una URI interna válida (file:// con el
+                // archivo presente). Una URI content:// vieja (de antes
+                // de la 1.3.11) o un archivo que ya no existe haría que
+                // Coil no mostrara nada y el círculo quedara vacío: en
+                // ese caso se muestra el icono, no un círculo vacío.
+                val showLogo = remember(business?.logoUri) {
+                  business?.logoUri?.let { uriString ->
+                    uriString.startsWith("file://") &&
+                      File(Uri.parse(uriString).path ?: "").exists()
+                  } == true
+                }
+                if (showLogo) {
                   AsyncImage(
-                    model = business.logoUri,
+                    model = business?.logoUri,
                     contentDescription = "Logotipo del negocio",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
@@ -159,7 +178,7 @@ fun HomeScreen(
                     imageVector = Icons.Filled.Storefront,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(24.dp),
                   )
                 }
               }
@@ -184,14 +203,14 @@ fun HomeScreen(
             ) {
               AssistChip(
                 onClick = onOpenSettings,
-                label = { Text("Moneda: $baseCurrency") },
+                label = { Text("Moneda: $baseCurrency", style = MaterialTheme.typography.labelLarge) },
                 leadingIcon = {
                   Icon(Icons.Filled.CurrencyExchange, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
               )
               AssistChip(
                 onClick = onOpenSettings,
-                label = { Text("1 lb = $gramsPerPound g") },
+                label = { Text("1 lb = $gramsPerPound g", style = MaterialTheme.typography.labelLarge) },
                 leadingIcon = {
                   Icon(Icons.Filled.Scale, contentDescription = null, modifier = Modifier.size(16.dp))
                 },

@@ -74,6 +74,23 @@ class BusinessSettingsViewModel(
   fun updateBusinessName(v: String) = _uiState.update { it.copy(businessName = v, statusMessage = null) }
   fun updateBusinessType(v: String) = _uiState.update { it.copy(businessType = v, statusMessage = null) }
   fun updateLogoUri(v: String?) = _uiState.update { it.copy(logoUri = v, statusMessage = null, isError = false) }
+
+  /**
+   * Guarda el logotipo elegido de inmediato en la base local (1.3.13):
+   * antes solo quedaba en memoria hasta pulsar «Guardar» y se perdía
+   * si se salía de Configuración sin guardar.
+   */
+  fun persistLogoUri(uri: String?) {
+    updateLogoUri(uri)
+    val businessId = _uiState.value.businessId
+    if (businessId <= 0L) return
+    viewModelScope.launch {
+      runCatching { businessRepository.updateBusinessLogo(businessId, uri) }
+        .onFailure { error ->
+          _uiState.update { it.copy(statusMessage = error.message ?: "No se pudo guardar el logotipo.", isError = true) }
+        }
+    }
+  }
   fun reportLogoSaveError(message: String) = _uiState.update { it.copy(statusMessage = message, isError = true) }
   fun updatePhone(v: String) = _uiState.update { it.copy(phone = v, statusMessage = null) }
   fun updateEmail(v: String) = _uiState.update { it.copy(email = v, statusMessage = null) }

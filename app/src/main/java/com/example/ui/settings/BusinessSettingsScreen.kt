@@ -109,7 +109,7 @@ fun BusinessSettingsScreen(
     if (uri != null) {
       scope.launch {
         runCatching { PersistentLogoStorage.copyIntoAppStorage(context, uri) }
-          .onSuccess(viewModel::updateLogoUri)
+          .onSuccess(viewModel::persistLogoUri)
           .onFailure { error -> viewModel.reportLogoSaveError(error.message ?: "No se pudo guardar el logotipo.") }
       }
     }
