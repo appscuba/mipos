@@ -11,6 +11,7 @@ on:
       - fix/freemium-v134-conexion-carrito
       - fix/freemium-v135-info-precio-version
       - fix/freemium-v136-licencia-visible
+      - fix/freemium-v137-quitar-suite-vigencia
   workflow_dispatch:
 
 permissions:
