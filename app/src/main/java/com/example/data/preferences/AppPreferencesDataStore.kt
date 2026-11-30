@@ -49,6 +49,9 @@ data class UserPreferences(
   val firstLaunchAt: Long = 0L,
   /** Cuándo se activó la licencia actual (0 si se activó antes de la 1.3.8). */
   val licenseActivatedAt: Long = 0L,
+  /** Última comprobación de nueva versión (0 = nunca) y versión disponible detectada, si la hay. */
+  val lastUpdateCheckAt: Long = 0L,
+  val availableUpdateVersion: String? = null,
 )
 
 class AppPreferencesDataStore(context: Context) {
@@ -95,6 +98,8 @@ class AppPreferencesDataStore(context: Context) {
     val LAST_LICENSE_VALIDATION = longPreferencesKey("last_license_validation")
     val FIRST_LAUNCH_AT = longPreferencesKey("first_launch_at")
     val LICENSE_ACTIVATED_AT = longPreferencesKey("license_activated_at")
+    val UPDATE_LAST_CHECK_AT = longPreferencesKey("update_last_check_at")
+    val UPDATE_AVAILABLE_VERSION = stringPreferencesKey("update_available_version")
   }
 
   val preferencesFlow: Flow<UserPreferences> = dataStore.data.map { prefs ->
@@ -121,6 +126,8 @@ class AppPreferencesDataStore(context: Context) {
       lastLicenseValidation = prefs[Keys.LAST_LICENSE_VALIDATION] ?: 0L,
       firstLaunchAt = prefs[Keys.FIRST_LAUNCH_AT] ?: 0L,
       licenseActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L,
+      lastUpdateCheckAt = prefs[Keys.UPDATE_LAST_CHECK_AT] ?: 0L,
+      availableUpdateVersion = prefs[Keys.UPDATE_AVAILABLE_VERSION],
     )
   }
 
@@ -240,6 +247,19 @@ class AppPreferencesDataStore(context: Context) {
       licenseActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L,
     )
   }.first()
+
+  /**
+   * Guarda el resultado de una comprobación de nueva versión: cuándo se
+   * hizo y qué versión nueva se detectó (null = no hay ninguna más nueva
+   * que la instalada, o no se pudo comprobar).
+   */
+  suspend fun recordUpdateCheck(atEpochMillis: Long, availableVersion: String?) {
+    dataStore.edit { prefs ->
+      prefs[Keys.UPDATE_LAST_CHECK_AT] = atEpochMillis
+      if (availableVersion.isNullOrBlank()) prefs.remove(Keys.UPDATE_AVAILABLE_VERSION)
+      else prefs[Keys.UPDATE_AVAILABLE_VERSION] = availableVersion
+    }
+  }
 
   suspend fun resetAllWorkspaceData() {
     dataStore.edit { prefs ->

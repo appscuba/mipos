@@ -70,7 +70,9 @@ class LicenseProgressTest {
     val progress = licenseProgress(snapshot("active", 0L), now)!!
 
     assertEquals("De por vida", progress.expiresText)
-    assertEquals("De por vida", progress.remainingText)
+    // (1.3.9) «De por vida» sale una sola vez: remainingText es null en
+    // permanente, antes se duplicaba (línea gris + línea verde).
+    assertNull(progress.remainingText)
     assertEquals(1f, progress.fractionRemaining!!, 0.001f)
     assertNull(progress.usedDays)
     assertNull(progress.remainingDays)

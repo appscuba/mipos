@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -34,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.license.LicenseErrorCodes
 import com.example.data.license.LicenseProgress
@@ -54,6 +59,12 @@ fun LicenseActivationScreen(
   val clipboard = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
   var key by remember(savedKey) { mutableStateOf(savedKey) }
+  // (1.3.9) La clave se muestra enmascarada cuando la licencia ya está
+  // activa (o se acaba de validar): que cualquiera vea la pantalla no
+  // debe exponer la clave. Al escribir una clave nueva se muestra en
+  // texto plano para poder verificarla; al validar con éxito se oculta
+  // sola de nuevo.
+  var keyVisible by remember { mutableStateOf(licenseProgress == null) }
   var message by remember { mutableStateOf<String?>(null) }
   var loading by remember { mutableStateOf(false) }
   var currentStatus by remember { mutableStateOf("") }
@@ -90,12 +101,17 @@ fun LicenseActivationScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          Text(
-            licenseProgress.remainingText,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.tertiary,
-          )
+          // Permanente: remainingText es null y «De por vida» sale una
+          // sola vez (en expiresText); con vencimiento sale la fecha en
+          // gris y los días restantes en verde.
+          if (licenseProgress.remainingText != null) {
+            Text(
+              licenseProgress.remainingText,
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+          }
           if (licenseProgress.fractionRemaining != null) {
             LinearProgressIndicator(
               progress = { licenseProgress.fractionRemaining },
@@ -131,12 +147,21 @@ fun LicenseActivationScreen(
     }
     OutlinedTextField(
       value = key,
-      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false; lastCheckDetail = null; activated = false },
+      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false; lastCheckDetail = null; activated = false; keyVisible = true },
       modifier = Modifier.fillMaxWidth(),
       label = { Text("Clave de licencia") },
       placeholder = { Text("Ej. LH-AB12-CD34-EF56") },
       keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
       singleLine = true,
+      visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+      trailingIcon = {
+        IconButton(onClick = { keyVisible = !keyVisible }) {
+          Icon(
+            imageVector = if (keyVisible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+            contentDescription = if (keyVisible) "Ocultar clave" else "Mostrar clave",
+          )
+        }
+      },
     )
     if (currentStatus.isNotBlank()) {
       Text(
@@ -197,7 +222,7 @@ fun LicenseActivationScreen(
             (result.code?.let { " ($it)" } ?: "") +
             (result.message?.let { " — $it" } ?: "")
           when (result.status) {
-            "active" -> { message = "Licencia validada correctamente."; activated = true }
+            "active" -> { message = "Licencia validada correctamente."; activated = true; keyVisible = false }
             "invalid" -> message = result.message ?: "La clave no es válida en este equipo. Revísala."
             "revoked" -> message = result.message ?: "La licencia está revocada."
             "expired" -> message = result.message ?: "La licencia ha vencido. Solicita renovación."
@@ -231,7 +256,7 @@ fun LicenseActivationScreen(
               (result.code?.let { " ($it)" } ?: "") +
               (result.message?.let { " — $it" } ?: "")
             when (result.status) {
-              "active" -> { message = "Licencia activada en este equipo."; activated = true }
+              "active" -> { message = "Licencia activada en este equipo."; activated = true; keyVisible = false }
               "invalid" -> message = result.message ?: "La clave no es válida en este equipo."
               "revoked" -> message = result.message ?: "La licencia está revocada."
               "expired" -> message = result.message ?: "La licencia ha vencido. Solicita renovación."

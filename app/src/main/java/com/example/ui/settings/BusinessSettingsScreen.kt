@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.BuildConfig
+import com.example.data.update.UPDATE_PAGE_URL
 import com.example.ui.theme.ThemeMode
 import com.example.ui.components.SelectedGreenChipColors
 
@@ -83,6 +84,10 @@ fun BusinessSettingsScreen(
   onNavigateToBackups: () -> Unit,
   onActivateLicense: () -> Unit = {},
   planSummary: String = "Prueba gratuita",
+  /** Versión más nueva publicada en pedritotech.cu; null si no hay ninguna. */
+  availableUpdateVersion: String? = null,
+  checkingForUpdates: Boolean = false,
+  onCheckForUpdates: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -112,6 +117,55 @@ fun BusinessSettingsScreen(
           Text("Plan de Stock+", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
           Text(planSummary, style = MaterialTheme.typography.bodyMedium)
           Button(onClick = onActivateLicense) { Text("Activar licencia") }
+        }
+      }
+
+      // Actualizaciones (1.3.9): la app comprueba sola al arrancar si
+      // pedritotech.cu publicó una versión más nueva (una vez al día);
+      // aquí también se puede buscar a mano. La descarga se hace desde
+      // la web, nunca desde dentro de la app.
+      Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+      ) {
+        Column(
+          modifier = Modifier.padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Text("Actualizaciones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          if (availableUpdateVersion != null) {
+            Text(
+              "Nueva versión $availableUpdateVersion disponible",
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Bold,
+              color = MaterialTheme.colorScheme.tertiary,
+            )
+            Text(
+              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = { openExternalUri(context, UPDATE_PAGE_URL) }) { Text("Ver descarga") }
+          } else {
+            Text(
+              "La app comprueba si hay versiones nuevas al arrancar (una vez al día). También puedes buscar ahora:",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          OutlinedButton(
+            onClick = onCheckForUpdates,
+            enabled = !checkingForUpdates,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            if (checkingForUpdates) {
+              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+              Spacer(Modifier.width(8.dp))
+              Text("Buscando…")
+            } else {
+              Text("Buscar actualizaciones")
+            }
+          }
         }
       }
 

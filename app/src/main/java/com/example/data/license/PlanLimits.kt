@@ -77,7 +77,8 @@ fun licenseValidityDetail(snapshot: LicenseSnapshot, now: Long = System.currentT
  */
 data class LicenseProgress(
   val expiresText: String,
-  val remainingText: String,
+  /** Texto verde de días restantes; null en permanente (la tarjeta muestra «De por vida» una sola vez). */
+  val remainingText: String?,
   val fractionRemaining: Float?,
   val usedDays: Int?,
   val remainingDays: Int?,
@@ -88,7 +89,9 @@ fun licenseProgress(snapshot: LicenseSnapshot, now: Long = System.currentTimeMil
   if (snapshot.expiresAt == 0L) {
     return LicenseProgress(
       expiresText = "De por vida",
-      remainingText = "De por vida",
+      // (1.3.9) Antes remainingText también era «De por vida» y la
+      // tarjeta lo mostraba duplicado (línea gris + línea verde).
+      remainingText = null,
       fractionRemaining = 1f,
       usedDays = null,
       remainingDays = null,
