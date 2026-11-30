@@ -10,6 +10,7 @@ on:
       - fix/freemium-v133-visual-licencia
       - fix/freemium-v134-conexion-carrito
       - fix/freemium-v135-info-precio-version
+      - fix/freemium-v136-licencia-visible
   workflow_dispatch:
 
 permissions:
