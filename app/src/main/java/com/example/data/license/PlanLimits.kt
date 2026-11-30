@@ -33,7 +33,7 @@ fun planSummary(snapshot: LicenseSnapshot, now: Long = System.currentTimeMillis(
       java.util.Locale.getDefault(),
     ).format(java.util.Date(snapshot.expiresAt))
 
-  FREE_ACCESS_MODE -> "Acceso completo gratuito — todas las funciones desbloqueadas"
+  PlanLimits.FREE_ACCESS_MODE -> "Acceso completo gratuito — todas las funciones desbloqueadas"
   else -> when (snapshot.plan(now)) {
     PlanStatus.LICENSED ->
       if (snapshot.expiresAt == 0L) "Licencia activa — de por vida"
