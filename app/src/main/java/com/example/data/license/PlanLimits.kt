@@ -19,6 +19,34 @@ object PlanLimits {
   const val WHATSAPP_NUMBER = "5353274074"
 }
 
+/**
+ * Texto del plan que se muestra en Configuración. Una licencia activa real
+ * siempre se muestra como tal, también con FREE_ACCESS_MODE: si no, una
+ * activación correcta no se distingue de no tener licencia y parece que la
+ * app «no se activa» aunque el servidor haya respondido válida.
+ */
+fun planSummary(snapshot: LicenseSnapshot, now: Long = System.currentTimeMillis()): String = when {
+  snapshot.serverStatus == "active" && (snapshot.expiresAt == 0L || snapshot.expiresAt > now) ->
+    if (snapshot.expiresAt == 0L) "Licencia activa — de por vida"
+    else "Licencia activa — válida hasta " + java.text.SimpleDateFormat(
+      "dd/MM/yyyy",
+      java.util.Locale.getDefault(),
+    ).format(java.util.Date(snapshot.expiresAt))
+
+  PlanLimits.FREE_ACCESS_MODE -> "Acceso completo gratuito — todas las funciones desbloqueadas"
+  else -> when (snapshot.plan(now)) {
+    PlanStatus.LICENSED ->
+      if (snapshot.expiresAt == 0L) "Licencia activa — de por vida"
+      else "Licencia activa — válida hasta " + java.text.SimpleDateFormat(
+        "dd/MM/yyyy",
+        java.util.Locale.getDefault(),
+      ).format(java.util.Date(snapshot.expiresAt))
+
+    PlanStatus.TRIAL -> "Prueba gratuita — te quedan ${snapshot.trialDaysRemaining(now)} días"
+    PlanStatus.FREE -> "Plan gratuito — 30 productos · 100 ventas/mes · 10 clientes"
+  }
+}
+
 enum class PlanStatus { LICENSED, TRIAL, FREE }
 
 data class LicenseSnapshot(

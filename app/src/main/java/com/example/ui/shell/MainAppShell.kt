@@ -600,15 +600,7 @@ fun MainAppShell(
                 prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
                 prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
               )
-              val plan = licenseSnapshot.plan()
-              val planSummary = if (com.example.data.license.PlanLimits.FREE_ACCESS_MODE) {
-                "Acceso completo gratuito — todas las funciones desbloqueadas"
-              } else when (plan) {
-                PlanStatus.LICENSED -> if (prefs.licenseExpiresAt == 0L) "Licencia activa — de por vida" else
-                  "Licencia activa — válida hasta " + java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(java.util.Date(prefs.licenseExpiresAt))
-                PlanStatus.TRIAL -> "Prueba gratuita — te quedan ${licenseSnapshot.trialDaysRemaining()} días"
-                PlanStatus.FREE -> "Plan gratuito — 30 productos · 100 ventas/mes · 10 clientes"
-              }
+              val planSummary = com.example.data.license.planSummary(licenseSnapshot)
               BusinessSettingsScreen(
                 viewModel = settingsVm,
                 onNavigateToBackups = { navController.navigate(AppDestination.Backups) },

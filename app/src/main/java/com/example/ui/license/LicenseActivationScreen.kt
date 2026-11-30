@@ -49,6 +49,10 @@ fun LicenseActivationScreen(
   var currentStatus by remember { mutableStateOf("") }
   var currentCode by remember { mutableStateOf<String?>(null) }
   var currentActivationAttempted by remember { mutableStateOf(false) }
+  // La activación correcta se queda visible en esta pantalla: antes la app
+  // volvía sola a Configuración y esa pantalla dice siempre lo mismo, así
+  // que una validación correcta parecía que no había activado nada.
+  var activated by remember { mutableStateOf(false) }
   // Diagnóstico visible: qué ID se envió y qué respondió exactamente el
   // servidor en la última comprobación, para no tener que adivinar si una
   // licencia falla (ID distinto, clave atada a otro equipo, sin internet…).
@@ -66,7 +70,7 @@ fun LicenseActivationScreen(
     }
     OutlinedTextField(
       value = key,
-      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false; lastCheckDetail = null },
+      onValueChange = { key = it.uppercase(); message = null; currentCode = null; currentActivationAttempted = false; lastCheckDetail = null; activated = false },
       modifier = Modifier.fillMaxWidth(),
       label = { Text("Clave de licencia") },
       placeholder = { Text("Ej. LH-AB12-CD34-EF56") },
@@ -105,13 +109,23 @@ fun LicenseActivationScreen(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    if (message != null) Text(message!!, color = MaterialTheme.colorScheme.error)
+    if (message != null) Text(
+      message!!,
+      color = if (activated) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+    )
+    if (activated) {
+      Button(
+        onClick = onActivated,
+        modifier = Modifier.fillMaxWidth(),
+      ) { Text("Volver") }
+    }
     Button(
       onClick = {
         loading = true
         message = null
         currentCode = null
         currentActivationAttempted = false
+        activated = false
         scope.launch {
           val result = repository.requestApproval(key)
           loading = false
@@ -122,7 +136,7 @@ fun LicenseActivationScreen(
             (result.code?.let { " ($it)" } ?: "") +
             (result.message?.let { " — $it" } ?: "")
           when (result.status) {
-            "active" -> { message = "Licencia validada correctamente."; onActivated() }
+            "active" -> { message = "Licencia validada correctamente."; activated = true }
             "invalid" -> message = result.message ?: "La clave no es válida en este equipo. Revísala."
             "revoked" -> message = result.message ?: "La licencia está revocada."
             "expired" -> message = result.message ?: "La licencia ha vencido. Solicita renovación."
@@ -156,7 +170,7 @@ fun LicenseActivationScreen(
               (result.code?.let { " ($it)" } ?: "") +
               (result.message?.let { " — $it" } ?: "")
             when (result.status) {
-              "active" -> { message = "Licencia activada en este equipo."; onActivated() }
+              "active" -> { message = "Licencia activada en este equipo."; activated = true }
               "invalid" -> message = result.message ?: "La clave no es válida en este equipo."
               "revoked" -> message = result.message ?: "La licencia está revocada."
               "expired" -> message = result.message ?: "La licencia ha vencido. Solicita renovación."
