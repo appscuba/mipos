@@ -27,7 +27,9 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -57,6 +59,9 @@ fun HomeScreen(
   modifier: Modifier = Modifier,
   /** Vigencia de la licencia activa («De por vida» o fecha + días restantes); null si no hay licencia validada, y entonces no se muestra ninguna tarjeta. */
   licenseValidity: String? = null,
+  /** Versión más nueva publicada en pedritotech.cu; null si no hay ninguna. */
+  updateAvailable: String? = null,
+  onOpenUpdatePage: () -> Unit = {},
 ) {
   val business = workspace.business
   val settings = workspace.settings
@@ -269,6 +274,40 @@ fun HomeScreen(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+          }
+        }
+      }
+
+      // Nueva versión disponible (1.3.9): solo se muestra cuando
+      // pedritotech.cu publicó una versión más nueva que la instalada.
+      if (updateAvailable != null) {
+        Card(
+          shape = MaterialTheme.shapes.medium,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(
+                imageVector = Icons.Filled.SystemUpdate,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+              )
+              Spacer(Modifier.width(8.dp))
+              Text(
+                "Nueva versión $updateAvailable disponible",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+              )
+            }
+            Text(
+              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            Button(onClick = onOpenUpdatePage) { Text("Ver descarga") }
           }
         }
       }

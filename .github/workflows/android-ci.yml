@@ -13,6 +13,7 @@ on:
       - fix/freemium-v136-licencia-visible
       - fix/freemium-v137-quitar-suite-vigencia
       - fix/freemium-v138-tarjeta-licencia-barra
+      - fix/freemium-v139-clave-oculta-actualizacion
   workflow_dispatch:
 
 permissions:

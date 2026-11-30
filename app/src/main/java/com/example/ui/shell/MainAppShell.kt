@@ -56,11 +56,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,6 +83,8 @@ import androidx.navigation.toRoute
 import com.example.AppContainer
 import com.example.data.license.LicenseSnapshot
 import com.example.data.license.PlanStatus
+import com.example.data.update.AppUpdateChecker
+import com.example.data.update.UPDATE_PAGE_URL
 import com.example.ui.license.LicenseActivationScreen
 import com.example.ui.license.LicenseRequiredScreen
 import com.example.ui.license.PlansScreen
@@ -151,6 +160,26 @@ fun MainAppShell(
   val currentDestination = navBackStackEntry?.destination
   val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
   val scope = rememberCoroutineScope()
+  val context = LocalContext.current
+  // (1.3.9) Aviso de nueva versión: la app comprueba sola al arrancar
+  // si pedritotech.cu publicó una versión más nueva (como mucho una
+  // vez cada 24 h, en segundo plano y sin bloquear el inicio). Sin
+  // internet o si la página no se lee, silencio total.
+  val updateChecker = remember { AppUpdateChecker(container.preferences) }
+  var availableUpdate by remember { mutableStateOf<String?>(null) }
+  var checkingForUpdates by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    availableUpdate = updateChecker.checkIfDue()
+  }
+  fun openUpdatePage() {
+    runCatching {
+      context.startActivity(
+        Intent(Intent.ACTION_VIEW, Uri.parse(UPDATE_PAGE_URL)).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        },
+      )
+    }
+  }
   val currentUserIdProvider: () -> Long? = { appState.activeSession.user?.id }
   val activeSession = appState.activeSession
 
@@ -387,6 +416,8 @@ fun MainAppShell(
                 workspace = appState.workspace,
                 onOpenSettings = { navigateFromDrawer(AppDestination.BusinessSettings) },
                 licenseValidity = com.example.data.license.licenseValidityDetail(licenseSnapshot),
+                updateAvailable = availableUpdate,
+                onOpenUpdatePage = { openUpdatePage() },
               )
             }
             composable<AppDestination.History> {
@@ -613,6 +644,15 @@ fun MainAppShell(
                 onNavigateToBackups = { navController.navigate(AppDestination.Backups) },
                 onActivateLicense = { navController.navigate(AppDestination.LicenseActivation) },
                 planSummary = planSummary,
+                availableUpdateVersion = availableUpdate,
+                checkingForUpdates = checkingForUpdates,
+                onCheckForUpdates = {
+                  scope.launch {
+                    checkingForUpdates = true
+                    availableUpdate = updateChecker.checkNow()
+                    checkingForUpdates = false
+                  }
+                },
               )
             }
             composable<AppDestination.Plans> {

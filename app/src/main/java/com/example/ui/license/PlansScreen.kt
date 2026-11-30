@@ -33,33 +33,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.license.LicenseSnapshot
 
+// (1.3.9) Lo que se compra es solo la licencia de uso de la
+// aplicación y su tiempo de uso: todos los planes incluyen TODAS las
+// funciones de Stock+ y solo se diferencian por la duración (las
+// duraciones que existen en LicenseHub son Mensual —30 días— y
+// permanente). Por eso aquí ya no se listan funciones por plan.
 private data class StockPlusPlan(
   val name: String,
-  val monthlyPrice: Int,
+  val duration: String,
   val description: String,
-  val features: List<String>,
   val recommended: Boolean = false,
 )
 
 private val stockPlusPlans = listOf(
   StockPlusPlan(
-    name = "Básico",
-    monthlyPrice = 120,
-    description = "Para pequeños negocios que necesitan organizar sus operaciones.",
-    features = listOf("Inventario y productos", "Ventas y punto de venta", "Control básico de caja", "Hasta 30 productos y 100 ventas/mes"),
+    name = "Mensual",
+    duration = "30 días",
+    description = "Licencia de uso de Stock+ por 30 días, con todas las funciones incluidas.",
   ),
   StockPlusPlan(
-    name = "Premium",
-    monthlyPrice = 220,
-    description = "Para negocios en crecimiento que necesitan más control.",
-    features = listOf("Todo lo del plan Básico", "Compras y proveedores", "Gastos, salarios y transporte", "Reportes y ganancias", "Clientes y cuentas por cobrar"),
+    name = "Permanente",
+    duration = "De por vida",
+    description = "Licencia de uso de Stock+ para siempre, sin renovar, con todas las funciones incluidas.",
     recommended = true,
-  ),
-  StockPlusPlan(
-    name = "Max",
-    monthlyPrice = 300,
-    description = "Para negocios que quieren aprovechar todas las herramientas.",
-    features = listOf("Todo lo del plan Premium", "Funciones avanzadas de gestión", "Respaldos y herramientas adicionales", "Prioridad en soporte"),
   ),
 )
 
@@ -97,7 +93,7 @@ fun PlansScreen(
       ) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("Planes de Stock+", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-          Text("Elige el plan que acompaña el crecimiento de tu negocio.", style = MaterialTheme.typography.bodyMedium)
+          Text("Todos los planes incluyen todas las funciones de Stock+: lo que cambia es el tiempo de uso.", style = MaterialTheme.typography.bodyMedium)
           Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.75f)) {
             Text(statusText, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelLarge)
           }
@@ -105,9 +101,8 @@ fun PlansScreen(
         }
       }
 
-      Text("COMPARA LOS PLANES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+      Text("ELIGE EL TIEMPO DE USO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
       stockPlusPlans.forEach { plan ->
-        val annualTotal = (plan.monthlyPrice * 12 * 0.8).toInt()
         Card(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(18.dp),
@@ -130,19 +125,16 @@ fun PlansScreen(
             }
             Text(plan.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              Text("${plan.monthlyPrice} CUP", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-              Text("CUP / mes", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 5.dp))
+              Text(plan.duration, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+              Text("de uso", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 5.dp))
             }
-            Text("Anual: $annualTotal CUP (20% de descuento)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            plan.features.forEach { feature ->
-              Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(feature, style = MaterialTheme.typography.bodyMedium)
-              }
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              androidx.compose.material3.Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Text("Todas las funciones de Stock+ incluidas", style = MaterialTheme.typography.bodyMedium)
             }
             Button(
               onClick = {
-                val message = Uri.encode("Hola, deseo información y activar el plan ${plan.name} de Stock+ (${plan.monthlyPrice} CUP mensual o $annualTotal CUP anual).")
+                val message = Uri.encode("Hola, deseo información y activar la licencia ${plan.name} (${plan.duration}) de Stock+.")
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/5353274074?text=$message")))
               },
               modifier = Modifier.fillMaxWidth(),
