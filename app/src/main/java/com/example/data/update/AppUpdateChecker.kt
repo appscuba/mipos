@@ -55,6 +55,28 @@ fun compareVersions(a: String, b: String): Int {
 fun isNewerVersion(publishedVersion: String, currentVersion: String): Boolean =
   compareVersions(publishedVersion, currentVersion) > 0
 
+/**
+ * Resultado de una comprobación MANUAL de actualizaciones (1.3.10):
+ * la comprobación manual muestra SIEMPRE el resultado, a diferencia de
+ * la automática al arrancar, que solo avisa cuando hay versión nueva.
+ */
+sealed interface UpdateCheckResult {
+  /** Hay una versión más nueva publicada. */
+  data class Available(val version: String) : UpdateCheckResult
+  /** La instalada es la última publicada. */
+  data class UpToDate(val version: String) : UpdateCheckResult
+  /** No se pudo comprobar (sin internet o página ilegible). */
+  data object Unavailable : UpdateCheckResult
+}
+
+/** Clasifica el resultado de una comprobación a partir de la versión publicada. */
+fun evaluateUpdateCheck(publishedVersion: String?, currentVersion: String): UpdateCheckResult =
+  when {
+    publishedVersion == null -> UpdateCheckResult.Unavailable
+    isNewerVersion(publishedVersion, currentVersion) -> UpdateCheckResult.Available(publishedVersion)
+    else -> UpdateCheckResult.UpToDate(currentVersion)
+  }
+
 class AppUpdateChecker(
   private val preferences: AppPreferencesDataStore,
   private val fetcher: suspend (String) -> String = ::defaultFetchPage,
@@ -96,6 +118,24 @@ class AppUpdateChecker(
     currentVersion: String = BuildConfig.VERSION_NAME,
     now: Long = System.currentTimeMillis(),
   ): String? = checkForUpdate(currentVersion, now)
+
+  /**
+   * Comprobación manual con resultado completo (1.3.10): consulta
+   * siempre y devuelve si hay versión nueva, si está al día o si no se
+   * pudo comprobar, para que la pantalla muestre el resultado en los
+   * dos casos. Nunca lanza excepciones.
+   */
+  suspend fun checkNowDetailed(
+    currentVersion: String = BuildConfig.VERSION_NAME,
+    now: Long = System.currentTimeMillis(),
+  ): UpdateCheckResult {
+    val published = runCatching { parsePublishedVersion(fetcher(UPDATE_PAGE_URL)) }.getOrNull()
+    val result = evaluateUpdateCheck(published, currentVersion)
+    if (result != UpdateCheckResult.Unavailable) {
+      preferences.recordUpdateCheck(now, (result as? UpdateCheckResult.Available)?.version)
+    }
+    return result
+  }
 }
 
 /**

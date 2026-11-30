@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.ThemeMode
+import com.example.ui.components.SelectedGreenChipColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -224,6 +225,7 @@ fun SetupScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.themeMode == ThemeMode.DARK,
                 onClick = { viewModel.selectThemeMode(ThemeMode.DARK) },
                 label = { Text("Oscuro") },
@@ -231,6 +233,7 @@ fun SetupScreen(
                 modifier = Modifier.testTag("setup_theme_dark"),
               )
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = state.themeMode == ThemeMode.LIGHT,
                 onClick = { viewModel.selectThemeMode(ThemeMode.LIGHT) },
                 label = { Text("Claro") },
@@ -354,6 +357,7 @@ fun SetupScreen(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               CURRENCY_PRESETS.forEach { code ->
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = state.primaryCurrency == code,
                   onClick = { viewModel.updatePrimaryCurrency(code) },
                   label = { Text(code) },

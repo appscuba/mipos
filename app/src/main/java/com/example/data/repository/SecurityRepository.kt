@@ -180,6 +180,87 @@ class SecurityRepository(
     }
   }
 
+  /**
+   * (1.3.10) Editar un usuario: nombre, identificador y rol. El PIN no
+   * se toca aquí (se gestiona aparte con «Asignar PIN» / «Cambiar
+   * PIN»). Solo administrador/propietario (USERS_MANAGE). No se puede
+   * degradar al último Propietario activo.
+   */
+  suspend fun updateUser(
+    businessId: Long,
+    targetUserId: Long,
+    fullName: String,
+    username: String,
+    roleCode: String,
+    actorUserId: Long? = null,
+  ) {
+    requirePermission(actorUserId, AppPermissions.USERS_MANAGE)
+    val cleanName = fullName.trim()
+    val cleanUser = username.trim().lowercase()
+    require(cleanName.isNotEmpty()) { "El nombre completo es obligatorio." }
+    require(cleanUser.length >= 3) { "El usuario debe tener al menos 3 caracteres." }
+
+    db.withTransaction {
+      val target = securityDao.getUserById(targetUserId) ?: error("Usuario no encontrado.")
+      val role = securityDao.getRoleByCode(roleCode) ?: error("Rol '$roleCode' no encontrado.")
+      val duplicate = securityDao.getUserByUsername(businessId, cleanUser)
+      require(duplicate == null || duplicate.id == targetUserId) {
+        "Ya existe un usuario con el identificador '$cleanUser'."
+      }
+      val ownerRole = securityDao.getRoleByCode("OWNER")
+      if (ownerRole != null && target.roleId == ownerRole.id && role.id != ownerRole.id) {
+        val activeOwners = securityDao.countActiveUsersByRole(businessId, ownerRole.id)
+        require(activeOwners > 1) { "Debe permanecer al menos un Propietario activo." }
+      }
+      val oldName = target.fullName
+      securityDao.updateUser(target.copy(fullName = cleanName, username = cleanUser, roleId = role.id))
+      securityDao.insertAuditLog(
+        AuditLogEntity(
+          businessId = businessId,
+          userId = actorUserId,
+          action = "USER_UPDATED",
+          entityType = "USER",
+          entityId = targetUserId,
+          details = "Usuario '$oldName' actualizado a '$cleanName' (@$cleanUser, rol ${role.name})",
+        ),
+      )
+    }
+  }
+
+  /**
+   * (1.3.10) Eliminar un usuario. Solo administrador/propietario
+   * (USERS_MANAGE). No se puede eliminar el usuario activo en sesión
+   * ni al último Propietario activo. El historial (ventas, bitácora)
+   * guarda solo el ID numérico, así que no se rompe al borrar la fila.
+   */
+  suspend fun deleteUser(
+    businessId: Long,
+    targetUserId: Long,
+    actorUserId: Long? = null,
+  ) {
+    requirePermission(actorUserId, AppPermissions.USERS_MANAGE)
+    db.withTransaction {
+      val target = securityDao.getUserById(targetUserId) ?: error("Usuario no encontrado.")
+      require(targetUserId != actorUserId) { "No puedes eliminar el usuario activo en sesión." }
+      val ownerRole = securityDao.getRoleByCode("OWNER")
+      if (ownerRole != null && target.roleId == ownerRole.id && target.isActive) {
+        val activeOwners = securityDao.countActiveUsersByRole(businessId, ownerRole.id)
+        require(activeOwners > 1) { "Debe permanecer al menos un Propietario activo." }
+      }
+      securityDao.deleteUserById(targetUserId)
+      securityDao.insertAuditLog(
+        AuditLogEntity(
+          businessId = businessId,
+          userId = actorUserId,
+          action = "USER_DELETED",
+          entityType = "USER",
+          entityId = targetUserId,
+          details = "Usuario '${target.fullName}' (@${target.username}) eliminado",
+        ),
+      )
+    }
+  }
+
   suspend fun updateUserPin(
     businessId: Long,
     targetUserId: Long,

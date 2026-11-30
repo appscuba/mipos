@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +75,9 @@ fun LicenseActivationScreen(
   // volvía sola a Configuración y esa pantalla dice siempre lo mismo, así
   // que una validación correcta parecía que no había activado nada.
   var activated by remember { mutableStateOf(false) }
+  // (1.3.10) Con licencia activa los detalles quedan ocultos y solo se
+  // muestran si el usuario pulsa «Ver detalles de activación».
+  var showDetails by remember { mutableStateOf(false) }
   // Diagnóstico visible: qué ID se envió y qué respondió exactamente el
   // servidor en la última comprobación, para no tener que adivinar si una
   // licencia falla (ID distinto, clave atada a otro equipo, sin internet…).
@@ -138,6 +142,24 @@ fun LicenseActivationScreen(
     } else {
       Text("Introduce la clave que te enviamos para activar Stock+ en este equipo.")
     }
+    // (1.3.10) Con licencia activa la pantalla muestra SOLO la tarjeta
+    // de vigencia: el ID, la clave, los mensajes y el diagnóstico quedan
+    // ocultos y se muestran solo si el usuario los despliega, para poder
+    // validar otra licencia desde ahí. Sin licencia activa, la pantalla
+    // se muestra completa como siempre.
+    val isLicenseActive = licenseProgress != null || activated
+    val showDetailsSection = shouldShowActivationDetails(isLicenseActive, showDetails)
+    if (isLicenseActive && !showDetails) {
+      TextButton(onClick = { showDetails = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Ver detalles de activación")
+      }
+    }
+    if (showDetailsSection) {
+      if (isLicenseActive) {
+        TextButton(onClick = { showDetails = false }, modifier = Modifier.fillMaxWidth()) {
+          Text("Ocultar detalles")
+        }
+      }
     Card(Modifier.fillMaxWidth()) {
       Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("ID ÚNICO DE INSTALACIÓN", style = MaterialTheme.typography.labelMedium)
@@ -276,5 +298,15 @@ fun LicenseActivationScreen(
       },
       modifier = Modifier.fillMaxWidth(),
     ) { Text("Enviar datos por WhatsApp") }
+    }
   }
 }
+
+/**
+ * (1.3.10) Visibilidad de la sección de activación: con licencia activa
+ * la pantalla muestra solo la tarjeta de vigencia y los detalles (ID,
+ * clave, mensajes, diagnóstico) quedan ocultos hasta que el usuario los
+ * despliega. Sin licencia activa la pantalla se muestra completa.
+ */
+fun shouldShowActivationDetails(isLicenseActive: Boolean, detailsExpanded: Boolean): Boolean =
+  !isLicenseActive || detailsExpanded

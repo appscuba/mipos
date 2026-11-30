@@ -70,6 +70,7 @@ import com.example.core.money.MoneyMath
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.SalePaymentInput
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -120,8 +121,11 @@ fun PosCheckoutDialog(
         .widthIn(max = 720.dp)
         .heightIn(max = 860.dp),
       shape = MaterialTheme.shapes.large,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 6.dp,
+      // (1.3.10) Mismo fondo navy que «Registrar Gasto Operativo»
+      // (AlertDialog / surfaceContainerHigh): el surface con elevación
+      // tonal aplicaba el tinte ámbar de primary y se veía marrón.
+      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      tonalElevation = 0.dp,
     ) {
       Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Row(
@@ -412,6 +416,7 @@ fun PosCartCheckoutContent(
         ) {
           CheckoutPaymentMode.entries.forEach { mode ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = paymentMode == mode,
               onClick = {
                 paymentMode = mode
@@ -430,6 +435,7 @@ fun PosCartCheckoutContent(
           ) {
             state.customers.take(5).forEach { c ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = false,
                 onClick = { onSelectCustomer(c.id) },
                 label = { Text("Fiar: ${c.name}", maxLines = 1, softWrap = false) },
@@ -505,6 +511,7 @@ fun PosCartCheckoutContent(
               FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MIXED_METHOD_OPTIONS.forEach { (code, label) ->
                   FilterChip(
+                    colors = SelectedGreenChipColors(),
                     selected = mixedMethod == code,
                     onClick = {
                       mixedMethod = code
@@ -529,6 +536,7 @@ fun PosCartCheckoutContent(
                 }
                 rates.forEach { r ->
                   FilterChip(
+                    colors = SelectedGreenChipColors(),
                     selected = mixedCurrency == r.currencyCode,
                     onClick = { mixedCurrency = r.currencyCode },
                     label = { Text("${r.currencyCode} (${MoneyMath.formatQuantity(r.rateToBase)})") },

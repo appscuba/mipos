@@ -1,5 +1,8 @@
 package com.example.data.update
 
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.preferences.AppPreferencesDataStore
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,5 +63,52 @@ class AppUpdateCheckerTest {
     assertTrue(compareVersions("2.0.0", "1.9.9") > 0)
     assertEquals(0, compareVersions("1.3.9", "1.3.9"))
     assertTrue(compareVersions("1.3.8", "1.3.9") < 0)
+  }
+
+  // (1.3.10) La búsqueda manual muestra SIEMPRE el resultado: nueva
+  // versión, al día o no se pudo comprobar.
+
+  @Test
+  fun evaluateUpdateCheckDistinguishesAvailableUpToDateAndUnavailable() {
+    assertEquals(UpdateCheckResult.Available("1.3.10"), evaluateUpdateCheck("1.3.10", "1.3.9"))
+    assertEquals(UpdateCheckResult.UpToDate("1.3.9"), evaluateUpdateCheck("1.3.9", "1.3.9"))
+    assertEquals(UpdateCheckResult.UpToDate("1.3.9"), evaluateUpdateCheck("1.3.8", "1.3.9"))
+    assertEquals(UpdateCheckResult.Unavailable, evaluateUpdateCheck(null, "1.3.9"))
+  }
+
+  @Test
+  fun checkNowDetailedReturnsAvailableWhenNewerVersionPublished() = runBlocking {
+    val checker = AppUpdateChecker(
+      AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+      fetcher = { samplePage.replace("v1.3.9", "v1.3.10") },
+    )
+    assertEquals(
+      UpdateCheckResult.Available("1.3.10"),
+      checker.checkNowDetailed(currentVersion = "1.3.9"),
+    )
+  }
+
+  @Test
+  fun checkNowDetailedReturnsUpToDateWhenSameVersionPublished() = runBlocking {
+    val checker = AppUpdateChecker(
+      AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+      fetcher = { samplePage },
+    )
+    assertEquals(
+      UpdateCheckResult.UpToDate("1.3.9"),
+      checker.checkNowDetailed(currentVersion = "1.3.9"),
+    )
+  }
+
+  @Test
+  fun checkNowDetailedReturnsUnavailableWhenPageCannotBeRead() = runBlocking {
+    val checker = AppUpdateChecker(
+      AppPreferencesDataStore(ApplicationProvider.getApplicationContext()),
+      fetcher = { throw java.io.IOException("sin internet") },
+    )
+    assertEquals(
+      UpdateCheckResult.Unavailable,
+      checker.checkNowDetailed(currentVersion = "1.3.9"),
+    )
   }
 }

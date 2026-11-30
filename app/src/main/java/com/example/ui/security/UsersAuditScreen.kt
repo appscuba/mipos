@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -84,6 +88,9 @@ fun UsersAuditScreen(
   var showCreateDialog by remember { mutableStateOf(false) }
   var editingPinTarget by remember { mutableStateOf<UserWithRole?>(null) }
   var switchingTarget by remember { mutableStateOf<UserWithRole?>(null) }
+  // (1.3.10) Editar y eliminar usuarios (solo administrador/propietario).
+  var editingUserTarget by remember { mutableStateOf<UserWithRole?>(null) }
+  var deletingUserTarget by remember { mutableStateOf<UserWithRole?>(null) }
 
   LaunchedEffect(state.feedbackMessage) {
     val msg = state.feedbackMessage
@@ -215,6 +222,10 @@ fun UsersAuditScreen(
                 }
               }
 
+              // (1.3.10) Altura flexible (mín. 48 dp): con altura fija el
+              // texto de dos líneas («Cambiar a este usuario») se
+              // recortaba en el botón de media anchura. Mismo patrón que
+              // en las tarjetas de producto («Ajustar Stock») y en Caja.
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!isCurrent && item.user.isActive) {
                   OutlinedButton(
@@ -225,7 +236,7 @@ fun UsersAuditScreen(
                         switchingTarget = item
                       }
                     },
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("user_switch_btn_${item.user.username}"),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("user_switch_btn_${item.user.username}"),
                   ) {
                     Icon(Icons.Filled.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -235,11 +246,38 @@ fun UsersAuditScreen(
                 if (canManageUsers || isCurrent) {
                   OutlinedButton(
                     onClick = { editingPinTarget = item },
-                    modifier = Modifier.weight(1f).height(48.dp).testTag("user_pin_btn_${item.user.username}"),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("user_pin_btn_${item.user.username}"),
                   ) {
                     Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(if (item.user.pinHash.isNullOrBlank()) "Asignar PIN" else "Cambiar PIN")
+                  }
+                }
+              }
+
+              // (1.3.10) Editar y eliminar: solo visibles para el
+              // administrador/propietario (canManageUsers). Eliminar no
+              // aparece para el usuario activo en sesión.
+              if (canManageUsers) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  OutlinedButton(
+                    onClick = { editingUserTarget = item },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("user_edit_btn_${item.user.username}"),
+                  ) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Editar")
+                  }
+                  if (!isCurrent) {
+                    OutlinedButton(
+                      onClick = { deletingUserTarget = item },
+                      colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                      modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("user_delete_btn_${item.user.username}"),
+                    ) {
+                      Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                      Spacer(Modifier.width(6.dp))
+                      Text("Eliminar")
+                    }
                   }
                 }
               }
@@ -314,6 +352,43 @@ fun UsersAuditScreen(
         }
       },
       onDismiss = { switchingTarget = null },
+    )
+  }
+
+  editingUserTarget?.let { target ->
+    EditUserDialog(
+      user = target,
+      roles = state.roles,
+      isSaving = state.isSaving,
+      onSave = { fullName, username, roleCode ->
+        viewModel.updateUser(target.user.id, fullName, username, roleCode) {
+          editingUserTarget = null
+        }
+      },
+      onDismiss = { editingUserTarget = null },
+    )
+  }
+
+  deletingUserTarget?.let { target ->
+    AlertDialog(
+      onDismissRequest = { deletingUserTarget = null },
+      title = { Text("Eliminar usuario") },
+      text = {
+        Text("¿Eliminar a ${target.user.fullName} (@${target.user.username})? Esta acción no se puede deshacer.")
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            viewModel.deleteUser(target.user.id) { deletingUserTarget = null }
+          },
+          enabled = !state.isSaving,
+          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+          modifier = Modifier.testTag("user_delete_confirm_button"),
+        ) { Text("Eliminar") }
+      },
+      dismissButton = {
+        TextButton(onClick = { deletingUserTarget = null }) { Text("Cancelar") }
+      },
     )
   }
 }
@@ -394,6 +469,88 @@ private fun CreateUserDialog(
         modifier = Modifier.minimumInteractiveComponentSize().testTag("user_save_button"),
       ) {
         Text("Crear Usuario")
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) { Text("Cancelar") }
+    },
+  )
+}
+
+// (1.3.10) Editar usuario: nombre, identificador y rol, con los datos
+// actuales precargados. El PIN no se toca aquí: se gestiona aparte
+// con «Asignar PIN» / «Cambiar PIN».
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditUserDialog(
+  user: UserWithRole,
+  roles: List<RoleEntity>,
+  isSaving: Boolean,
+  onSave: (fullName: String, username: String, roleCode: String) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  var fullName by remember { mutableStateOf(user.user.fullName) }
+  var username by remember { mutableStateOf(user.user.username) }
+  var roleCode by remember { mutableStateOf(user.role?.code ?: "CLERK") }
+  var error by remember { mutableStateOf<String?>(null) }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Editar ${user.user.fullName}") },
+    text = {
+      Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        OutlinedTextField(
+          value = fullName,
+          onValueChange = { fullName = it },
+          label = { Text("Nombre completo *") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("edit_user_fullname_input"),
+        )
+        OutlinedTextField(
+          value = username,
+          onValueChange = { username = it },
+          label = { Text("Usuario (min. 3 letras) *") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth().testTag("edit_user_username_input"),
+        )
+        Text("Rol asignado", style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          roles.forEach { role ->
+            FilterChip(
+              colors = SelectedGreenChipColors(),
+              selected = roleCode == role.code,
+              onClick = { roleCode = role.code },
+              label = { Text(role.name) },
+              modifier = Modifier.testTag("edit_user_role_chip_${role.code}"),
+            )
+          }
+        }
+        Text(
+          "El PIN se gestiona aparte, con «Asignar PIN» / «Cambiar PIN».",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (error != null) {
+          Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = {
+          when {
+            fullName.trim().isEmpty() -> error = "El nombre completo es obligatorio."
+            username.trim().length < 3 -> error = "El usuario debe tener al menos 3 caracteres."
+            else -> onSave(fullName, username, roleCode)
+          }
+        },
+        enabled = !isSaving,
+        modifier = Modifier.minimumInteractiveComponentSize().testTag("edit_user_save_button"),
+      ) {
+        Text("Guardar cambios")
       }
     },
     dismissButton = {

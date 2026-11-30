@@ -60,6 +60,7 @@ import com.example.data.repository.PresentationDraft
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.SaveProductRequest
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -165,8 +166,13 @@ fun ProductFormDialog(
         .widthIn(max = 600.dp)
         .imePadding(),
       shape = MaterialTheme.shapes.large,
-      color = MaterialTheme.colorScheme.surface,
-      tonalElevation = 6.dp,
+      // (1.3.10) Fondo azul oscuro como «Registrar Gasto Operativo»:
+      // ese diálogo es un AlertDialog (surfaceContainerHigh) y el
+      // surface con elevación tonal 6.dp aplicaba el tinte ámbar de
+      // primary y dejaba el fondo gris cálido/marronoso. Sin elevación
+      // tonal el fondo queda navy puro (SlateSurface).
+      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+      tonalElevation = 0.dp,
     ) {
       Column(
         modifier = Modifier
@@ -228,6 +234,7 @@ fun ProductFormDialog(
             ) {
               categories.forEach { cat ->
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = selectedCategoryId == cat.id,
                   onClick = { selectedCategoryId = cat.id },
                   label = { Text(cat.name) },
@@ -243,6 +250,7 @@ fun ProductFormDialog(
           ) {
             ProductModality.entries.forEach { entry ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = modality == entry,
                 onClick = {
                   if (!isEditing && modality != entry) {
@@ -283,6 +291,7 @@ fun ProductFormDialog(
                 "GRAM" to "Gramo",
               ).forEach { (code, label) ->
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = defaultSaleUnit == code,
                   onClick = { defaultSaleUnit = code },
                   label = { Text(label) },
@@ -455,6 +464,7 @@ fun ProductFormDialog(
             ) {
               initialOptions.forEach { opt ->
                 FilterChip(
+                  colors = SelectedGreenChipColors(),
                   selected = initialUnitOption == opt,
                   onClick = { initialUnitOption = opt },
                   label = { Text(opt) },

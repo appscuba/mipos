@@ -32,6 +32,7 @@ import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.StockAdjustmentMode
 import com.example.data.repository.StockAdjustmentRequest
+import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
 private data class UnitOption(
@@ -96,6 +97,7 @@ fun StockAdjustmentDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           StockAdjustmentMode.entries.forEach { entry ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = mode == entry,
               onClick = { mode = entry },
               label = { Text(entry.label) },
@@ -107,6 +109,7 @@ fun StockAdjustmentDialog(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           unitOptions.forEach { option ->
             FilterChip(
+              colors = SelectedGreenChipColors(),
               selected = selectedUnit == option,
               onClick = { selectedUnit = option },
               label = { Text(option.label) },
@@ -118,6 +121,7 @@ fun StockAdjustmentDialog(
           FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             UnitConverter.WEIGHT_PRESET_FRACTIONS.forEach { (label, fraction) ->
               FilterChip(
+                colors = SelectedGreenChipColors(),
                 selected = parsedQty?.compareTo(fraction) == 0,
                 onClick = {
                   quantityText = MoneyMath.formatQuantity(fraction)
