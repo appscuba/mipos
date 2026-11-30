@@ -82,7 +82,6 @@ class Phase8BackupAndRestoreTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.00"),
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -107,7 +106,7 @@ class Phase8BackupAndRestoreTest {
         avgCostPerSaleUnit = BigDecimal("400.00"),
         initialStockEnteredQty = BigDecimal("10"),
         initialStockUnitLabel = "lb",
-        initialStockFactorToBase = BigDecimal("500"),
+        initialStockFactorToBase = BigDecimal("453.59237"),
       ),
     )
 
@@ -116,7 +115,7 @@ class Phase8BackupAndRestoreTest {
       ConfirmSaleRequest(
         businessId = businessId,
         payments = listOf(SalePaymentInput("CASH", "CUP", BigDecimal("275.00"), BigDecimal.ONE)),
-        lines = listOf(SaleLineInput(arrozId, "Arroz Respaldo", "lb", BigDecimal("0.5"), BigDecimal("500"))),
+        lines = listOf(SaleLineInput(arrozId, "Arroz Respaldo", "lb", BigDecimal("0.5"), BigDecimal("453.59237"))),
       ),
     )
 
@@ -155,7 +154,6 @@ class Phase8BackupAndRestoreTest {
       email = "",
       address = "",
       primaryCurrency = "CUP",
-      gramsPerPound = BigDecimal("500"),
       allowNegativeStock = false,
     )
     inventoryRepo.saveProduct(
@@ -188,7 +186,7 @@ class Phase8BackupAndRestoreTest {
     val products = inventoryRepo.observeInventoryOverview(restoredBiz.id).first().items
     assertEquals(1, products.size)
     assertEquals("Arroz Respaldo", products.single().product.name)
-    assertEquals(0, BigDecimal("4750").compareTo(products.single().product.stockBaseQty))
+    assertEquals(0, BigDecimal("4309.1275").compareTo(products.single().product.stockBaseQty))
   }
 
   @Test

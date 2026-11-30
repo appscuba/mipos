@@ -64,7 +64,6 @@ class Phase3PurchaseAndCostTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.00"),
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -107,7 +106,7 @@ class Phase3PurchaseAndCostTest {
             productName = "Arroz",
             unitLabel = "lb",
             enteredQuantity = BigDecimal("10"),
-            conversionFactorToBase = BigDecimal("500"),
+            conversionFactorToBase = BigDecimal("453.59237"),
             unitPriceOriginal = BigDecimal("400.00"),
           ),
         ),
@@ -115,10 +114,10 @@ class Phase3PurchaseAndCostTest {
     )
 
     var arroz = db.inventoryDao().getProductById(arrozId)!!
-    assertEquals(0, BigDecimal("5000").compareTo(arroz.stockBaseQty))
+    assertEquals(0, BigDecimal("4535.9237").compareTo(arroz.stockBaseQty))
     assertEquals(0, BigDecimal("400").compareTo(arroz.avgCostPerSaleUnit))
 
-    // Compra 2: 10 libras a 500 CUP = 5,000 CUP -> Total 20 lb (10,000 g), costo promedio = 450 CUP/lb
+    // Compra 2: 10 libras a 500 CUP = 5,000 CUP -> Total 20 lb (9 071,8474 g), costo promedio = 450 CUP/lb
     purchaseRepo.confirmPurchase(
       ConfirmPurchaseRequest(
         businessId = businessId,
@@ -134,7 +133,7 @@ class Phase3PurchaseAndCostTest {
             productName = "Arroz",
             unitLabel = "lb",
             enteredQuantity = BigDecimal("10"),
-            conversionFactorToBase = BigDecimal("500"),
+            conversionFactorToBase = BigDecimal("453.59237"),
             unitPriceOriginal = BigDecimal("500.00"),
           ),
         ),
@@ -142,7 +141,7 @@ class Phase3PurchaseAndCostTest {
     )
 
     arroz = db.inventoryDao().getProductById(arrozId)!!
-    assertEquals(0, BigDecimal("10000").compareTo(arroz.stockBaseQty))
+    assertEquals(0, BigDecimal("9071.8474").compareTo(arroz.stockBaseQty))
     assertEquals(0, BigDecimal("450").compareTo(arroz.avgCostPerSaleUnit))
   }
 

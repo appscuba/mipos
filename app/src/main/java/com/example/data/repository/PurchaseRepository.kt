@@ -231,8 +231,8 @@ class PurchaseRepository(private val db: AppDatabase) {
     )
 
     return db.withTransaction {
-      val settings = businessConfigDao.getSettings(request.businessId)
-      val gramsPerPound = settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND
+      // (1.3.12) La equivalencia de la libra es fija e internacional.
+      val gramsPerPound = UnitConverter.GRAMS_PER_POUND
       val now = System.currentTimeMillis()
 
       val purchaseId = purchaseDao.insertPurchase(

@@ -37,7 +37,6 @@ data class InitialBusinessSetupRequest(
   val primaryCurrency: String,
   val secondaryCurrencyCode: String?,
   val secondaryCurrencyRate: BigDecimal?,
-  val gramsPerPound: BigDecimal,
   val allowNegativeStock: Boolean,
 )
 
@@ -108,7 +107,8 @@ class BusinessRepository(
           @Suppress("UNCHECKED_CAST")
           val suppliers = values[7] as List<SupplierEntity>
 
-          val gramsPerPound = settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND
+          // (1.3.12) La equivalencia de la libra es fija e internacional.
+          val gramsPerPound = UnitConverter.GRAMS_PER_POUND
           var lowCount = 0
           var outCount = 0
           var invValue = MoneyMath.ZERO
@@ -190,7 +190,8 @@ class BusinessRepository(
       businessConfigDao.insertOrUpdateSettings(
         (existingSettings ?: AppSettingsEntity(businessId = businessId)).copy(
           languageCode = "es",
-          gramsPerPound = request.gramsPerPound,
+          // (1.3.12) Equivalencia fija internacional, no configurable.
+          gramsPerPound = UnitConverter.GRAMS_PER_POUND,
           allowNegativeStock = request.allowNegativeStock,
           updatedAt = System.currentTimeMillis(),
         ),
@@ -310,7 +311,7 @@ class BusinessRepository(
           action = "BUSINESS_CONFIGURED",
           entityType = "BUSINESS",
           entityId = businessId,
-          details = "Negocio '${request.businessName.trim()}' configurado ($baseCode, 1 lb = ${request.gramsPerPound.stripTrailingZeros().toPlainString()} g)",
+          details = "Negocio '${request.businessName.trim()}' configurado ($baseCode, 1 lb = ${UnitConverter.GRAMS_PER_POUND.stripTrailingZeros().toPlainString()} g)",
         ),
       )
 
@@ -330,7 +331,6 @@ class BusinessRepository(
     email: String,
     address: String,
     primaryCurrency: String,
-    gramsPerPound: BigDecimal,
     allowNegativeStock: Boolean,
   ) {
     db.withTransaction {
@@ -354,7 +354,8 @@ class BusinessRepository(
         ?: AppSettingsEntity(businessId = businessId)
       businessConfigDao.insertOrUpdateSettings(
         currentSettings.copy(
-          gramsPerPound = gramsPerPound,
+          // (1.3.12) Equivalencia fija internacional, no configurable.
+          gramsPerPound = UnitConverter.GRAMS_PER_POUND,
           allowNegativeStock = allowNegativeStock,
           updatedAt = System.currentTimeMillis(),
         ),
@@ -384,7 +385,7 @@ class BusinessRepository(
           action = "SETTINGS_UPDATED",
           entityType = "BUSINESS",
           entityId = businessId,
-          details = "Configuración actualizada: $businessName | $normalizedBase | 1 lb = ${gramsPerPound.stripTrailingZeros().toPlainString()} g",
+          details = "Configuración actualizada: $businessName | $normalizedBase | 1 lb = ${UnitConverter.GRAMS_PER_POUND.stripTrailingZeros().toPlainString()} g",
         ),
       )
     }

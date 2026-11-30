@@ -39,7 +39,7 @@ data class PurchasesUiState(
   val suppliers: List<SupplierEntity> = emptyList(),
   val exchangeRates: List<ExchangeRateEntity> = emptyList(),
   val primaryCurrency: String = "CUP",
-  val gramsPerPound: BigDecimal = UnitConverter.DEFAULT_GRAMS_PER_POUND,
+  val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
   val searchQuery: String = "",
   val statusFilter: PurchaseStatusFilter = PurchaseStatusFilter.ALL,
   val totalConfirmedBase: BigDecimal = MoneyMath.ZERO,

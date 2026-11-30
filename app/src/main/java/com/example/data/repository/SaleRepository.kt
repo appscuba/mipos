@@ -169,7 +169,8 @@ class SaleRepository(private val db: AppDatabase) {
       val business = businessConfigDao.getBusinessById(request.businessId)
         ?: error("Negocio no encontrado.")
       val settings = businessConfigDao.getSettings(request.businessId)
-      val gramsPerPound = settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND
+      // (1.3.12) La equivalencia de la libra es fija e internacional.
+      val gramsPerPound = UnitConverter.GRAMS_PER_POUND
       val allowNegative = settings?.allowNegativeStock ?: false
       val now = System.currentTimeMillis()
 

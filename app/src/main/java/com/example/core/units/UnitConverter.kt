@@ -6,10 +6,14 @@ import java.math.RoundingMode
 
 /**
  * Pure domain conversion engine for weight (internal base: grams) and packaged units.
- * Default equivalence is 1 pound = 500 grams, configurable per business.
+ * La equivalencia de la libra es FIJA e internacional (1.3.12): 1 libra
+ * (avoirdupois) = 453,59237 g exactos. Ya no es configurable por negocio:
+ * el ajuste «Gramos por 1 libra» se quitó de Configuración y de la
+ * configuración inicial, y ningún cálculo lee ya un valor guardado.
  */
 object UnitConverter {
-  val DEFAULT_GRAMS_PER_POUND: BigDecimal = BigDecimal("500.0000")
+  /** Gramos de 1 libra, valor internacional fijo (453,59237 g exactos). */
+  val GRAMS_PER_POUND: BigDecimal = BigDecimal("453.59237")
   val GRAMS_PER_KILOGRAM: BigDecimal = BigDecimal("1000.0000")
 
   val QUARTER_POUND: BigDecimal = BigDecimal("0.25")
@@ -30,7 +34,7 @@ object UnitConverter {
 
   fun poundsToGrams(
     pounds: BigDecimal,
-    gramsPerPound: BigDecimal = DEFAULT_GRAMS_PER_POUND,
+    gramsPerPound: BigDecimal = GRAMS_PER_POUND,
   ): BigDecimal {
     require(pounds >= BigDecimal.ZERO) { "Weight cannot be negative" }
     require(gramsPerPound > BigDecimal.ZERO) { "Equivalence must be positive" }
@@ -40,7 +44,7 @@ object UnitConverter {
 
   fun gramsToPounds(
     grams: BigDecimal,
-    gramsPerPound: BigDecimal = DEFAULT_GRAMS_PER_POUND,
+    gramsPerPound: BigDecimal = GRAMS_PER_POUND,
   ): BigDecimal {
     require(grams >= BigDecimal.ZERO) { "Grams cannot be negative" }
     require(gramsPerPound > BigDecimal.ZERO) { "Equivalence must be positive" }
@@ -95,7 +99,7 @@ object UnitConverter {
    */
   fun formatWeightStock(
     grams: BigDecimal,
-    gramsPerPound: BigDecimal = DEFAULT_GRAMS_PER_POUND,
+    gramsPerPound: BigDecimal = GRAMS_PER_POUND,
   ): String {
     val safeGrams = if (grams < BigDecimal.ZERO) BigDecimal.ZERO else grams
     val lb = gramsToPounds(safeGrams, gramsPerPound)

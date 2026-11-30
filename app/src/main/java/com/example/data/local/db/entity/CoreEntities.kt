@@ -118,7 +118,13 @@ data class AppSettingsEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
   val businessId: Long,
   val languageCode: String = "es",
-  val gramsPerPound: BigDecimal = BigDecimal("500.0000"),
+  /**
+   * Columna histórica (1.3.12): la equivalencia de la libra ya no es
+   * configurable y ningún cálculo lee este valor; se conserva la columna
+   * para no romper la base local ni los respaldos. Siempre se escribe
+   * con el valor internacional fijo (UnitConverter.GRAMS_PER_POUND).
+   */
+  val gramsPerPound: BigDecimal = BigDecimal("453.59237"),
   val allowNegativeStock: Boolean = false,
   val defaultLowStockUnits: BigDecimal = BigDecimal("5.0000"),
   val defaultLowStockGrams: BigDecimal = BigDecimal("1000.0000"),

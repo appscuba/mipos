@@ -4,7 +4,6 @@ import com.example.core.cost.CostEngine
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.AppDatabase
-import com.example.data.local.db.entity.AppSettingsEntity
 import com.example.data.local.db.entity.BusinessEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
@@ -98,7 +97,6 @@ class ReportsRepository(private val db: AppDatabase) {
     financeDao.observeExpenseCategoriesForReport(businessId),
   ) { values ->
     val business = values[0] as BusinessEntity?
-    val settings = values[1] as AppSettingsEntity?
     @Suppress("UNCHECKED_CAST")
     val validSales = values[2] as List<SaleEntity>
     @Suppress("UNCHECKED_CAST")
@@ -174,7 +172,8 @@ class ReportsRepository(private val db: AppDatabase) {
       .filter { it.movementType == "OWNER_WITHDRAWAL" }
       .fold(MoneyMath.ZERO) { acc, m -> MoneyMath.add(acc, m.signedAmountBase.abs()) }
 
-    val gramsPerPound = settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND
+    // (1.3.12) La equivalencia de la libra es fija e internacional.
+    val gramsPerPound = UnitConverter.GRAMS_PER_POUND
     val inventoryValue = products.fold(MoneyMath.ZERO) { acc, p ->
       MoneyMath.add(acc, InventoryRepository.computeProductInventoryValue(p, gramsPerPound))
     }

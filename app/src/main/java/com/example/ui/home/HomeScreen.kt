@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.core.money.MoneyMath
+import com.example.core.units.UnitConverter
 import com.example.data.repository.BusinessWorkspaceSnapshot
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
@@ -61,9 +62,9 @@ fun HomeScreen(
   onOpenUpdatePage: () -> Unit = {},
 ) {
   val business = workspace.business
-  val settings = workspace.settings
   val baseCurrency = business?.primaryCurrency ?: "CUP"
-  val gramsPerPound = settings?.gramsPerPound?.let { MoneyMath.formatQuantity(it) } ?: "500"
+  // (1.3.12) Equivalencia fija internacional; el chip es solo informativo.
+  val gramsPerPound = MoneyMath.formatQuantity(UnitConverter.GRAMS_PER_POUND)
 
   Box(
     modifier = modifier.fillMaxSize(),
@@ -77,6 +78,44 @@ fun HomeScreen(
         .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      // Nueva versión disponible (1.3.9, persistente desde la 1.3.12):
+      // va PRIMERO para que se vea nada más abrir Inicio, sin tener que
+      // bajar. Mientras pedritotech.cu publique una versión más nueva
+      // que la instalada, la tarjeta queda fija aquí; desaparece solo
+      // cuando la app ya está actualizada. Sin opción de descartarla.
+      if (updateAvailable != null) {
+        Card(
+          shape = MaterialTheme.shapes.medium,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+          modifier = Modifier.testTag("home_update_available_card"),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(
+                imageVector = Icons.Filled.SystemUpdate,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+              )
+              Spacer(Modifier.width(8.dp))
+              Text(
+                "Nueva versión $updateAvailable disponible",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+              )
+            }
+            Text(
+              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            Button(onClick = onOpenUpdatePage) { Text("Ver descarga") }
+          }
+        }
+      }
+
       // Business Hero Status Card
       Card(
         shape = MaterialTheme.shapes.large,
@@ -240,40 +279,6 @@ fun HomeScreen(
                 )
               }
             }
-          }
-        }
-      }
-
-      // Nueva versión disponible (1.3.9): solo se muestra cuando
-      // pedritotech.cu publicó una versión más nueva que la instalada.
-      if (updateAvailable != null) {
-        Card(
-          shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                imageVector = Icons.Filled.SystemUpdate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-              )
-              Spacer(Modifier.width(8.dp))
-              Text(
-                "Nueva versión $updateAvailable disponible",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-              )
-            }
-            Text(
-              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
-            Button(onClick = onOpenUpdatePage) { Text("Ver descarga") }
           }
         }
       }

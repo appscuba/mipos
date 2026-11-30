@@ -73,7 +73,6 @@ class Phase6ReportsAndCurrenciesTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.00"),
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -100,7 +99,7 @@ class Phase6ReportsAndCurrenciesTest {
         avgCostPerSaleUnit = BigDecimal("400.00"),
         initialStockEnteredQty = BigDecimal("10"),
         initialStockUnitLabel = "lb",
-        initialStockFactorToBase = BigDecimal("500"),
+        initialStockFactorToBase = BigDecimal("453.59237"),
       ),
     )
 
@@ -109,7 +108,7 @@ class Phase6ReportsAndCurrenciesTest {
       ConfirmSaleRequest(
         businessId = businessId,
         payments = listOf(SalePaymentInput("CASH", "CUP", BigDecimal("1100.00"), BigDecimal.ONE)),
-        lines = listOf(SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("2"), BigDecimal("500"))),
+        lines = listOf(SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("2"), BigDecimal("453.59237"))),
       ),
     )
 

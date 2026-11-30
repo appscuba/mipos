@@ -32,7 +32,6 @@ data class SetupUiState(
   val phone: String = "",
   val email: String = "",
   val address: String = "",
-  val gramsPerPoundInput: String = "500",
   val allowNegativeStock: Boolean = false,
   val themeMode: ThemeMode = ThemeMode.DARK,
   val errorMessage: String? = null,
@@ -62,7 +61,6 @@ class SetupViewModel(
   fun updatePhone(value: String) = _uiState.update { it.copy(phone = value) }
   fun updateEmail(value: String) = _uiState.update { it.copy(email = value) }
   fun updateAddress(value: String) = _uiState.update { it.copy(address = value) }
-  fun updateGramsPerPound(value: String) = _uiState.update { it.copy(gramsPerPoundInput = value, errorMessage = null) }
   fun updateAllowNegativeStock(allowed: Boolean) = _uiState.update { it.copy(allowNegativeStock = allowed) }
 
   fun selectThemeMode(mode: ThemeMode) {
@@ -148,11 +146,6 @@ class SetupViewModel(
       _uiState.update { it.copy(errorMessage = "La moneda principal debe tener al menos 3 letras (ej. CUP).") }
       return
     }
-    val gramsPerPound = MoneyMath.parseDecimalOrNull(state.gramsPerPoundInput)
-    if (gramsPerPound == null || gramsPerPound <= BigDecimal.ZERO) {
-      _uiState.update { it.copy(errorMessage = "La equivalencia de gramos por libra debe ser mayor que cero.") }
-      return
-    }
     val secRate = if (state.enableSecondaryCurrency) {
       val parsed = MoneyMath.parseDecimalOrNull(state.secondaryCurrencyRate)
       if (parsed == null || parsed <= BigDecimal.ZERO) {
@@ -176,7 +169,6 @@ class SetupViewModel(
             primaryCurrency = baseCurrency,
             secondaryCurrencyCode = if (state.enableSecondaryCurrency) state.secondaryCurrencyCode else null,
             secondaryCurrencyRate = secRate,
-            gramsPerPound = gramsPerPound,
             allowNegativeStock = state.allowNegativeStock,
           ),
         )

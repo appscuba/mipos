@@ -108,10 +108,12 @@ class InventoryRepository(private val db: AppDatabase) {
     inventoryDao.observeActivePresentationsForBusiness(businessId),
     businessConfigDao.observeSettings(businessId),
     businessConfigDao.observeActiveBusiness(),
-  ) { products, categories, presentations, settings, business ->
+  ) { products, categories, presentations, _, business ->
     val categoryMap = categories.associateBy { it.id }
     val presentationsByProduct = presentations.groupBy { it.productId }
-    val gramsPerPound = settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND
+    // (1.3.12) La equivalencia de la libra es fija e internacional:
+    // ningún cálculo lee ya un valor guardado.
+    val gramsPerPound = UnitConverter.GRAMS_PER_POUND
     val currency = business?.primaryCurrency ?: "CUP"
 
     val items = products.map { product ->

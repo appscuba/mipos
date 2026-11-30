@@ -57,7 +57,6 @@ class Phase1DatabaseAndSetupTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.0000"),
-        gramsPerPound = BigDecimal("500.0000"),
         allowNegativeStock = false,
       ),
     )
@@ -67,7 +66,8 @@ class Phase1DatabaseAndSetupTest {
     assertNotNull(snapshot.business)
     assertEquals("Mercado Central", snapshot.business?.name)
     assertEquals("CUP", snapshot.business?.primaryCurrency)
-    assertEquals(0, BigDecimal("500.0000").compareTo(snapshot.settings?.gramsPerPound))
+    // (1.3.12) La equivalencia guardada es siempre la internacional fija.
+    assertEquals(0, BigDecimal("453.59237").compareTo(snapshot.settings?.gramsPerPound))
     assertEquals(2, snapshot.exchangeRates.size)
     assertEquals(5, snapshot.categoriesCount)
     // The setup seeds the complete expense catalog, including operating costs
@@ -94,7 +94,7 @@ class Phase1DatabaseAndSetupTest {
   }
 
   @Test
-  fun `actualizar configuracion modifica equivalencia y registra auditoria`() = runBlocking {
+  fun `actualizar configuracion mantiene la equivalencia internacional y registra auditoria`() = runBlocking {
     val businessId = repository.completeInitialSetup(
       InitialBusinessSetupRequest(
         businessName = "Café Habana",
@@ -106,7 +106,6 @@ class Phase1DatabaseAndSetupTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = null,
         secondaryCurrencyRate = null,
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -120,13 +119,14 @@ class Phase1DatabaseAndSetupTest {
       email = "",
       address = "Obispo 25",
       primaryCurrency = "CUP",
-      gramsPerPound = BigDecimal("454"),
       allowNegativeStock = true,
     )
 
     val snapshot = repository.observeWorkspaceSnapshot().first()
     assertEquals("Café Habana Express", snapshot.business?.name)
-    assertEquals(0, BigDecimal("454").compareTo(snapshot.settings?.gramsPerPound))
+    // (1.3.12) Actualizar la configuración no cambia la equivalencia:
+    // siempre es la internacional fija.
+    assertEquals(0, BigDecimal("453.59237").compareTo(snapshot.settings?.gramsPerPound))
     assertEquals(true, snapshot.settings?.allowNegativeStock)
 
     val logs = db.securityDao().observeRecentAuditLogs(businessId).first()

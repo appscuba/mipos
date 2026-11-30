@@ -3,7 +3,6 @@ package com.example.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.core.money.MoneyMath
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BusinessRepository
 import com.example.ui.theme.ThemeMode
@@ -13,7 +12,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.math.BigDecimal
 
 data class BusinessSettingsUiState(
   val businessId: Long = 0L,
@@ -24,7 +22,6 @@ data class BusinessSettingsUiState(
   val email: String = "",
   val address: String = "",
   val primaryCurrency: String = "CUP",
-  val gramsPerPoundInput: String = "500",
   val allowNegativeStock: Boolean = false,
   val themeMode: ThemeMode = ThemeMode.DARK,
   val isSaving: Boolean = false,
@@ -63,7 +60,6 @@ class BusinessSettingsViewModel(
               email = b.email,
               address = b.address,
               primaryCurrency = b.primaryCurrency,
-              gramsPerPoundInput = s?.gramsPerPound?.stripTrailingZeros()?.toPlainString() ?: "500",
               allowNegativeStock = s?.allowNegativeStock ?: false,
               themeMode = prefs.themeMode,
             )
@@ -83,7 +79,6 @@ class BusinessSettingsViewModel(
   fun updateEmail(v: String) = _uiState.update { it.copy(email = v, statusMessage = null) }
   fun updateAddress(v: String) = _uiState.update { it.copy(address = v, statusMessage = null) }
   fun updatePrimaryCurrency(v: String) = _uiState.update { it.copy(primaryCurrency = v.uppercase(), statusMessage = null) }
-  fun updateGramsPerPound(v: String) = _uiState.update { it.copy(gramsPerPoundInput = v, statusMessage = null) }
   fun updateAllowNegativeStock(v: Boolean) = _uiState.update { it.copy(allowNegativeStock = v, statusMessage = null) }
 
   fun setThemeMode(mode: ThemeMode) {
@@ -95,11 +90,6 @@ class BusinessSettingsViewModel(
     if (current.businessId <= 0L) return
     if (current.businessName.isBlank()) {
       _uiState.update { it.copy(statusMessage = "El nombre del negocio no puede estar vacío.", isError = true) }
-      return
-    }
-    val grams = MoneyMath.parseDecimalOrNull(current.gramsPerPoundInput)
-    if (grams == null || grams <= BigDecimal.ZERO) {
-      _uiState.update { it.copy(statusMessage = "Ingresa gramos por libra válidos (> 0).", isError = true) }
       return
     }
     _uiState.update { it.copy(isSaving = true, statusMessage = null, isError = false) }
@@ -114,7 +104,6 @@ class BusinessSettingsViewModel(
           email = current.email,
           address = current.address,
           primaryCurrency = current.primaryCurrency,
-          gramsPerPound = grams,
           allowNegativeStock = current.allowNegativeStock,
         )
         _uiState.update {

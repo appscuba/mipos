@@ -440,18 +440,8 @@ fun SetupScreen(
               Text("Unidades e Inventario", style = MaterialTheme.typography.titleMedium)
             }
 
-            OutlinedTextField(
-              value = state.gramsPerPoundInput,
-              onValueChange = viewModel::updateGramsPerPound,
-              label = { Text("Equivalencia: gramos por 1 libra") },
-              supportingText = { Text("Por defecto 1 libra = 500 g (¼ lb=125g, ½ lb=250g)") },
-              singleLine = true,
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-              modifier = Modifier
-                .fillMaxWidth()
-                .testTag("setup_grams_per_pound_input"),
-            )
-
+            // (1.3.12) La equivalencia de la libra es fija e internacional
+            // (1 lb = 453,59237 g) y ya no se configura aquí.
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,

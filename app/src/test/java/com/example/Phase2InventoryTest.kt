@@ -57,7 +57,6 @@ class Phase2InventoryTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.00"),
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -69,7 +68,7 @@ class Phase2InventoryTest {
   }
 
   @Test
-  fun `producto por peso registra 10 lb como 5000 g descuenta 250 g y 0_35 lb y conserva equivalencia historica`() = runBlocking {
+  fun `producto por peso registra 10 lb como 4535,9237 g descuenta 250 g y 0_35 lb y conserva equivalencia historica`() = runBlocking {
     val arrozId = inventoryRepo.saveProduct(
       SaveProductRequest(
         businessId = businessId,
@@ -82,15 +81,15 @@ class Phase2InventoryTest {
         avgCostPerSaleUnit = BigDecimal("400.00"),
         initialStockEnteredQty = BigDecimal("10"),
         initialStockUnitLabel = "lb",
-        initialStockFactorToBase = BigDecimal("500"),
+        initialStockFactorToBase = BigDecimal("453.59237"),
         lowStockThresholdBase = BigDecimal("1000"),
       ),
     )
 
     var arroz = db.inventoryDao().getProductById(arrozId)!!
-    assertEquals(0, BigDecimal("5000").compareTo(arroz.stockBaseQty))
+    assertEquals(0, BigDecimal("4535.9237").compareTo(arroz.stockBaseQty))
 
-    // Descuento directo de 250 gramos -> quedan 4,750 g
+    // Descuento directo de 250 gramos -> quedan 4 285,9237 g
     inventoryRepo.recordStockAdjustment(
       StockAdjustmentRequest(
         businessId = businessId,
@@ -103,9 +102,9 @@ class Phase2InventoryTest {
       ),
     )
     arroz = db.inventoryDao().getProductById(arrozId)!!
-    assertEquals(0, BigDecimal("4750").compareTo(arroz.stockBaseQty))
+    assertEquals(0, BigDecimal("4285.9237").compareTo(arroz.stockBaseQty))
 
-    // Descuento de 0.35 libras (175 g) -> quedan 4,575 g
+    // Descuento de 0.35 libras (158,7573 g) -> quedan 4 127,1664 g
     inventoryRepo.recordStockAdjustment(
       StockAdjustmentRequest(
         businessId = businessId,
@@ -113,14 +112,16 @@ class Phase2InventoryTest {
         mode = StockAdjustmentMode.SUBTRACT,
         enteredQuantity = BigDecimal("0.35"),
         unitLabel = "lb",
-        conversionFactorToBase = BigDecimal("500"),
+        conversionFactorToBase = BigDecimal("453.59237"),
         reason = "Prueba 0.35 lb",
       ),
     )
     arroz = db.inventoryDao().getProductById(arrozId)!!
-    assertEquals(0, BigDecimal("4575").compareTo(arroz.stockBaseQty))
+    assertEquals(0, BigDecimal("4127.1664").compareTo(arroz.stockBaseQty))
 
-    // Cambiar equivalencia global a 454 g/lb NO altera la equivalencia histórica guardada en el kárdex
+    // (1.3.12) Actualizar la configuración del negocio NO altera la
+    // equivalencia histórica guardada en el kárdex: cada movimiento
+    // registra la equivalencia que se aplicó en su momento.
     businessRepo.updateBusinessSettings(
       businessId = businessId,
       businessName = "Almacén Prueba",
@@ -130,14 +131,13 @@ class Phase2InventoryTest {
       email = "",
       address = "",
       primaryCurrency = "CUP",
-      gramsPerPound = BigDecimal("454"),
       allowNegativeStock = false,
     )
 
     val movements = inventoryRepo.observeProductMovements(arrozId).first()
     assertEquals(3, movements.size)
     val initialMovement = movements.last()
-    assertEquals(0, BigDecimal("500").compareTo(initialMovement.appliedEquivalence))
+    assertEquals(0, BigDecimal("453.5924").compareTo(initialMovement.appliedEquivalence))
   }
 
   @Test
@@ -243,7 +243,7 @@ class Phase2InventoryTest {
         avgCostPerSaleUnit = BigDecimal("400.00"),
         initialStockEnteredQty = BigDecimal("2.5"),
         initialStockUnitLabel = "lb",
-        initialStockFactorToBase = BigDecimal("500"),
+        initialStockFactorToBase = BigDecimal("453.59237"),
       ),
     )
 

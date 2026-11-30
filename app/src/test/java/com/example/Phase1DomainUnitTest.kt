@@ -9,19 +9,28 @@ import java.math.BigDecimal
 class Phase1DomainUnitTest {
 
   @Test
-  fun `10 libras equivalen a 5000 gramos con equivalencia por defecto`() {
+  fun `10 libras equivalen a 4535,9237 gramos con el valor internacional fijo`() {
     val grams = UnitConverter.poundsToGrams(BigDecimal("10"))
-    assertEquals(0, BigDecimal("5000.0000").compareTo(grams))
+    assertEquals(0, BigDecimal("4535.9237").compareTo(grams))
+  }
+
+  @Test
+  fun `la libra usa el valor internacional fijo de 453,59237 gramos`() {
+    assertEquals(0, BigDecimal("453.59237").compareTo(UnitConverter.GRAMS_PER_POUND))
+    // 1 lb con la escala de cantidad (4) = 453,5924 g.
+    assertEquals(0, BigDecimal("453.5924").compareTo(UnitConverter.poundsToGrams(BigDecimal.ONE)))
+    // Ida y vuelta: 453,59237 g = 1 lb exacta.
+    assertEquals(0, BigDecimal.ONE.compareTo(UnitConverter.gramsToPounds(BigDecimal("453.59237"))))
   }
 
   @Test
   fun `fracciones y decimales de libra convierten exactamente a gramos`() {
-    assertEquals(0, BigDecimal("125").compareTo(UnitConverter.poundsToGrams(UnitConverter.QUARTER_POUND)))
-    assertEquals(0, BigDecimal("250").compareTo(UnitConverter.poundsToGrams(UnitConverter.HALF_POUND)))
-    assertEquals(0, BigDecimal("375").compareTo(UnitConverter.poundsToGrams(UnitConverter.THREE_QUARTER_POUND)))
-    assertEquals(0, BigDecimal("175").compareTo(UnitConverter.poundsToGrams(BigDecimal("0.35"))))
-    assertEquals(0, BigDecimal("750").compareTo(UnitConverter.poundsToGrams(UnitConverter.ONE_AND_HALF_POUNDS)))
-    assertEquals(0, BigDecimal("1000").compareTo(UnitConverter.poundsToGrams(UnitConverter.TWO_POUNDS)))
+    assertEquals(0, BigDecimal("113.3981").compareTo(UnitConverter.poundsToGrams(UnitConverter.QUARTER_POUND)))
+    assertEquals(0, BigDecimal("226.7962").compareTo(UnitConverter.poundsToGrams(UnitConverter.HALF_POUND)))
+    assertEquals(0, BigDecimal("340.1943").compareTo(UnitConverter.poundsToGrams(UnitConverter.THREE_QUARTER_POUND)))
+    assertEquals(0, BigDecimal("158.7573").compareTo(UnitConverter.poundsToGrams(BigDecimal("0.35"))))
+    assertEquals(0, BigDecimal("680.3886").compareTo(UnitConverter.poundsToGrams(UnitConverter.ONE_AND_HALF_POUNDS)))
+    assertEquals(0, BigDecimal("907.1847").compareTo(UnitConverter.poundsToGrams(UnitConverter.TWO_POUNDS)))
   }
 
   @Test

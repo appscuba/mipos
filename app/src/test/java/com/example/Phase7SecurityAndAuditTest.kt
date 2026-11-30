@@ -58,7 +58,6 @@ class Phase7SecurityAndAuditTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = null,
         secondaryCurrencyRate = null,
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )

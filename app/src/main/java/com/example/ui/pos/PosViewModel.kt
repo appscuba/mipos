@@ -84,7 +84,7 @@ data class PosUiState(
   val customers: List<CustomerEntity> = emptyList(),
   val exchangeRates: List<ExchangeRateEntity> = emptyList(),
   val primaryCurrency: String = "CUP",
-  val gramsPerPound: BigDecimal = UnitConverter.DEFAULT_GRAMS_PER_POUND,
+  val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
   val allowNegativeStock: Boolean = false,
   val searchQuery: String = "",
   val selectedCategoryId: Long? = null,

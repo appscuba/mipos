@@ -111,4 +111,40 @@ class AppUpdateCheckerTest {
       checker.checkNowDetailed(currentVersion = "1.3.9"),
     )
   }
+
+  // (1.3.12) Aviso persistente en Inicio: si la página no se puede leer,
+  // una versión nueva YA conocida no se esconde por un fallo de red.
+
+  @Test
+  fun checkForUpdateFallsBackToStoredVersionWhenPageCannotBeRead() = runBlocking {
+    val preferences = AppPreferencesDataStore(ApplicationProvider.getApplicationContext())
+    preferences.recordUpdateCheck(System.currentTimeMillis(), "1.3.13")
+    val checker = AppUpdateChecker(
+      preferences,
+      fetcher = { throw java.io.IOException("sin internet") },
+    )
+    assertEquals("1.3.13", checker.checkForUpdate(currentVersion = "1.3.12"))
+  }
+
+  @Test
+  fun checkForUpdateFallsBackToStoredVersionWhenPageHasNoDownloadLine() = runBlocking {
+    val preferences = AppPreferencesDataStore(ApplicationProvider.getApplicationContext())
+    preferences.recordUpdateCheck(System.currentTimeMillis(), "1.3.13")
+    val checker = AppUpdateChecker(
+      preferences,
+      fetcher = { "<html><body><p>Sin enlace de descarga</p></body></html>" },
+    )
+    assertEquals("1.3.13", checker.checkForUpdate(currentVersion = "1.3.12"))
+  }
+
+  @Test
+  fun checkForUpdateReturnsNullWhenStoredVersionIsNotNewerAndPageCannotBeRead() = runBlocking {
+    val preferences = AppPreferencesDataStore(ApplicationProvider.getApplicationContext())
+    preferences.recordUpdateCheck(System.currentTimeMillis(), "1.3.12")
+    val checker = AppUpdateChecker(
+      preferences,
+      fetcher = { throw java.io.IOException("sin internet") },
+    )
+    assertNull(checker.checkForUpdate(currentVersion = "1.3.12"))
+  }
 }

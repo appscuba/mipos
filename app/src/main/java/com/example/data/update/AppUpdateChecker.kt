@@ -85,13 +85,20 @@ class AppUpdateChecker(
    * Comprueba si hay versión nueva. Devuelve la versión publicada si es
    * más nueva que la instalada, o null en cualquier otro caso (misma
    * versión, sin internet, página ilegible). Nunca lanza excepciones.
+   *
+   * (1.3.12) Si la página no se puede leer, NO se esconde una versión
+   * nueva ya conocida: se devuelve la guardada en DataStore (si sigue
+   * siendo más nueva que la instalada), para que el aviso de Inicio no
+   * desaparezca por un fallo transitorio de red.
    */
   suspend fun checkForUpdate(
     currentVersion: String = BuildConfig.VERSION_NAME,
     now: Long = System.currentTimeMillis(),
   ): String? {
+    val storedAvailable = preferences.preferencesFlow.first().availableUpdateVersion
+      ?.takeIf { isNewerVersion(it, currentVersion) }
     val published = runCatching { parsePublishedVersion(fetcher(UPDATE_PAGE_URL)) }.getOrNull()
-      ?: return null
+      ?: return storedAvailable
     val available = if (isNewerVersion(published, currentVersion)) published else null
     preferences.recordUpdateCheck(now, available)
     return available

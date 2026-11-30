@@ -86,11 +86,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.AppContainer
+import com.example.BuildConfig
 import com.example.data.license.LicenseSnapshot
 import com.example.data.license.PlanStatus
 import com.example.data.update.AppUpdateChecker
 import com.example.data.update.UPDATE_PAGE_URL
 import com.example.data.update.UpdateCheckResult
+import com.example.data.update.isNewerVersion
 import com.example.ui.license.LicenseActivationScreen
 import com.example.ui.license.LicenseRequiredScreen
 import com.example.ui.license.PlansScreen
@@ -172,14 +174,22 @@ fun MainAppShell(
   // vez cada 24 h, en segundo plano y sin bloquear el inicio). Sin
   // internet o si la página no se lee, silencio total.
   val updateChecker = remember { AppUpdateChecker(container.preferences) }
-  var availableUpdate by remember { mutableStateOf<String?>(null) }
+  // (1.3.12) La versión disponible se lee del valor persistido en
+  // DataStore (flujo en vivo de appState.preferences), no de un estado
+  // en memoria: la tarjeta de Inicio sobrevive a recrear la pantalla,
+  // a cerrar y reabrir la app, y a un fallo transitorio de red. Solo
+  // desaparece cuando la instalada ya es la publicada (el valor
+  // guardado se limpia al comprobar que no hay nada más nuevo).
+  val availableUpdate = appState.preferences.availableUpdateVersion
+    ?.takeIf { isNewerVersion(it, BuildConfig.VERSION_NAME) }
   var checkingForUpdates by remember { mutableStateOf(false) }
   // (1.3.10) Resultado de la última búsqueda manual: la automática
   // solo avisa cuando hay versión nueva; la manual muestra siempre el
   // resultado (nueva / al día / no se pudo comprobar).
   var manualUpdateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
   LaunchedEffect(Unit) {
-    availableUpdate = updateChecker.checkIfDue()
+    // Solo dispara la comprobación; el resultado llega por el flujo.
+    updateChecker.checkIfDue()
   }
   fun openUpdatePage() {
     runCatching {
@@ -681,10 +691,9 @@ fun MainAppShell(
                   scope.launch {
                     checkingForUpdates = true
                     manualUpdateResult = null
+                    // checkNowDetailed ya guarda el resultado en DataStore;
+                    // la tarjeta se actualiza sola por el flujo.
                     val result = updateChecker.checkNowDetailed()
-                    if (result is UpdateCheckResult.Available) {
-                      availableUpdate = result.version
-                    }
                     manualUpdateResult = result
                     checkingForUpdates = false
                   }

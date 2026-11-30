@@ -65,7 +65,6 @@ class Phase5FinanceAndCashTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.00"),
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -90,7 +89,7 @@ class Phase5FinanceAndCashTest {
         avgCostPerSaleUnit = BigDecimal("400.00"),
         initialStockEnteredQty = BigDecimal("20"),
         initialStockUnitLabel = "lb",
-        initialStockFactorToBase = BigDecimal("500"),
+        initialStockFactorToBase = BigDecimal("453.59237"),
       ),
     )
     val customerId = financeRepo.saveCustomer(businessId = businessId, name = "Elena Torres", phone = "555-0001")
@@ -103,7 +102,7 @@ class Phase5FinanceAndCashTest {
       ConfirmSaleRequest(
         businessId = businessId,
         payments = listOf(SalePaymentInput("CASH", "CUP", BigDecimal("275.00"), BigDecimal.ONE)),
-        lines = listOf(SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("0.5"), BigDecimal("500"))),
+        lines = listOf(SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("0.5"), BigDecimal("453.59237"))),
       ),
     )
 
@@ -112,7 +111,7 @@ class Phase5FinanceAndCashTest {
       ConfirmSaleRequest(
         businessId = businessId,
         payments = listOf(SalePaymentInput("TRANSFER", "CUP", BigDecimal("550.00"), BigDecimal.ONE, isPhysicalCash = false)),
-        lines = listOf(SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("1"), BigDecimal("500"))),
+        lines = listOf(SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("1"), BigDecimal("453.59237"))),
       ),
     )
 
@@ -123,7 +122,7 @@ class Phase5FinanceAndCashTest {
         customerId = customerId,
         payments = emptyList(),
         lines = listOf(
-          SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("2"), BigDecimal("500"), overrideUnitSalePriceBase = BigDecimal("500.00")),
+          SaleLineInput(arrozId, "Arroz", "lb", BigDecimal("2"), BigDecimal("453.59237"), overrideUnitSalePriceBase = BigDecimal("500.00")),
         ),
       ),
     )

@@ -45,7 +45,7 @@ data class InventoryUiState(
   val filteredItems: List<ProductWithDetails> = emptyList(),
   val categories: List<CategoryEntity> = emptyList(),
   val productCountsByCategory: Map<Long, Int> = emptyMap(),
-  val gramsPerPound: BigDecimal = UnitConverter.DEFAULT_GRAMS_PER_POUND,
+  val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
   val primaryCurrency: String = "CUP",
   val totalInventoryValueBase: BigDecimal = MoneyMath.ZERO,
   val lowStockCount: Int = 0,
@@ -77,7 +77,7 @@ class InventoryViewModel(
         InventoryOverview(
           items = emptyList(),
           categories = emptyList(),
-          gramsPerPound = UnitConverter.DEFAULT_GRAMS_PER_POUND,
+          gramsPerPound = UnitConverter.GRAMS_PER_POUND,
           primaryCurrency = "CUP",
           totalInventoryValueBase = MoneyMath.ZERO,
           lowStockCount = 0,

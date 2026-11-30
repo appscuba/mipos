@@ -25,7 +25,7 @@ data class ProductDetailUiState(
   val detail: ProductWithDetails? = null,
   val movements: List<InventoryMovementEntity> = emptyList(),
   val categories: List<CategoryEntity> = emptyList(),
-  val gramsPerPound: BigDecimal = UnitConverter.DEFAULT_GRAMS_PER_POUND,
+  val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
   val primaryCurrency: String = "CUP",
   val feedbackMessage: String? = null,
   val isError: Boolean = false,
@@ -53,7 +53,8 @@ class ProductDetailViewModel(
       detail = detail,
       movements = movements,
       categories = cats,
-      gramsPerPound = workspace.settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND,
+      // (1.3.12) La equivalencia de la libra es fija e internacional.
+      gramsPerPound = UnitConverter.GRAMS_PER_POUND,
       primaryCurrency = workspace.business?.primaryCurrency ?: "CUP",
       feedbackMessage = msg?.first,
       isError = msg?.second ?: false,

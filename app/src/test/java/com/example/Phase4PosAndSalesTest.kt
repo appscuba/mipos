@@ -72,7 +72,6 @@ class Phase4PosAndSalesTest {
         primaryCurrency = "CUP",
         secondaryCurrencyCode = "USD",
         secondaryCurrencyRate = BigDecimal("320.00"),
-        gramsPerPound = BigDecimal("500"),
         allowNegativeStock = false,
       ),
     )
@@ -99,7 +98,7 @@ class Phase4PosAndSalesTest {
         avgCostPerSaleUnit = BigDecimal("400.00"),
         initialStockEnteredQty = BigDecimal("10"),
         initialStockUnitLabel = "lb",
-        initialStockFactorToBase = BigDecimal("500"),
+        initialStockFactorToBase = BigDecimal("453.59237"),
       ),
     )
 
@@ -121,7 +120,7 @@ class Phase4PosAndSalesTest {
             productName = "Arroz",
             unitLabel = "lb",
             enteredQuantity = BigDecimal("0.5"),
-            conversionFactorToBase = BigDecimal("500"),
+            conversionFactorToBase = BigDecimal("453.59237"),
           ),
         ),
       ),
@@ -146,7 +145,7 @@ class Phase4PosAndSalesTest {
             productName = "Arroz",
             unitLabel = "lb",
             enteredQuantity = BigDecimal("0.5"),
-            conversionFactorToBase = BigDecimal("500"),
+            conversionFactorToBase = BigDecimal("453.59237"),
           ),
         ),
       ),
@@ -158,9 +157,9 @@ class Phase4PosAndSalesTest {
     assertEquals(0, BigDecimal("200.00").compareTo(sale.totalCostOfGoodsBase))
     assertEquals(0, BigDecimal("75.00").compareTo(sale.grossProfitBase))
 
-    // 5000 g - 250 g = 4750 g
+    // 4535,9237 g - 226,7962 g = 4309,1275 g
     var arroz = db.inventoryDao().getProductById(arrozId)!!
-    assertEquals(0, BigDecimal("4750").compareTo(arroz.stockBaseQty))
+    assertEquals(0, BigDecimal("4309.1275").compareTo(arroz.stockBaseQty))
 
     // Si luego entra una compra más cara que cambia avgCostPerSaleUnit, la venta pasada conserva su costo histórico
     purchaseRepo.confirmPurchase(
@@ -176,7 +175,7 @@ class Phase4PosAndSalesTest {
             productName = "Arroz",
             unitLabel = "lb",
             enteredQuantity = BigDecimal("10"),
-            conversionFactorToBase = BigDecimal("500"),
+            conversionFactorToBase = BigDecimal("453.59237"),
             unitPriceOriginal = BigDecimal("600.00"),
           ),
         ),
