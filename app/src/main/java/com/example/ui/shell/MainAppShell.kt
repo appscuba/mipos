@@ -377,10 +377,15 @@ fun MainAppShell(
             modifier = Modifier.weight(1f).fillMaxSize(),
           ) {
             composable<AppDestination.Home> {
+              val prefs = appState.preferences
+              val licenseSnapshot = LicenseSnapshot(
+                prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
+                prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
+              )
               HomeScreen(
                 workspace = appState.workspace,
                 onOpenSettings = { navigateFromDrawer(AppDestination.BusinessSettings) },
-                onOpenMenu = { scope.launch { drawerState.open() } },
+                licenseValidity = com.example.data.license.licenseValidityDetail(licenseSnapshot),
               )
             }
             composable<AppDestination.History> {
