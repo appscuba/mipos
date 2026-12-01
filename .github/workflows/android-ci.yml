@@ -1,0 +1,94 @@
+name: Android build and tests
+
+on:
+  push:
+    branches:
+      - feature/stockplus-licensing-freemium
+      - fix/freemium-icono-eltoque-dinero
+      - fix/freemium-licencia-licensehub
+      - fix/freemium-licencia-activacion
+      - fix/freemium-v133-visual-licencia
+      - fix/freemium-v134-conexion-carrito
+      - fix/freemium-v135-info-precio-version
+      - fix/freemium-v136-licencia-visible
+      - fix/freemium-v137-quitar-suite-vigencia
+      - fix/freemium-v138-tarjeta-licencia-barra
+      - fix/freemium-v139-clave-oculta-actualizacion
+      - fix/package-name-pedritotech
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # El keystore de depuración está commiteado a propósito: es la clave
+      # pública estándar de depuración (android/androiddebugkey/android) y
+      # TODOS los builds de CI deben firmar con ella. Si cada run generara
+      # uno nuevo, cambiarían la firma, el ANDROID_ID y el ID de
+      # instalación, y las licencias atadas a un ID dejarían de validar
+      # (además de impedir instalar encima sin desinstalar). NO es la
+      # clave de release: esa nunca se commitea.
+      - name: Generate Android debug keystore if missing
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
+          fi
+
+      - name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testDebugUnitTest --stacktrace
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockplus-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Assemble debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockplus-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+# Nota: los tests Robolectric descargan el artefacto android-all desde
+# Maven Central en cada run; si esa descarga falla (429 o red), el fallo
+# es de infraestructura y basta con reintentar el run con un nuevo push.
