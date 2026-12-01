@@ -73,7 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import cu.pedritotech.stockplus.BuildConfig
+import com.example.BuildConfig
 import com.example.core.common.PersistentLogoStorage
 import com.example.data.update.UPDATE_PAGE_URL
 import com.example.data.update.UpdateCheckResult
