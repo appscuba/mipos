@@ -1,5 +1,7 @@
 name: Android build and tests
 
+# Reintento 2026-12-01: el run anterior falló al resolver el plugin de Kotlin
+# de forma transitoria (sin cambios de código); este push lo vuelve a lanzar.
 on:
   push:
     branches:
@@ -18,6 +20,7 @@ on:
       - fix/freemium-v1311-inicio-logo-auditoria
       - fix/freemium-v1312-medidas-aviso-inicio
       - fix/freemium-v1313-tarjeta-ajustar-logo
+      - fix/freemium-v1314-nombre-paquete
   workflow_dispatch:
 
 permissions:
