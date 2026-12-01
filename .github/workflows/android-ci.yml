@@ -1,5 +1,7 @@
 name: Android build and tests
 
+# Reintento 2026-12-01: el run anterior falló al resolver el plugin de Kotlin
+# de forma transitoria (sin cambios de código); este push lo vuelve a lanzar.
 on:
   push:
     branches:
