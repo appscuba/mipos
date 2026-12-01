@@ -77,7 +77,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
-import com.example.R
+import cu.pedritotech.stockplus.R
 import com.example.core.common.PersistentLogoStorage
 import com.example.ui.theme.ThemeMode
 import com.example.ui.components.SelectedGreenChipColors

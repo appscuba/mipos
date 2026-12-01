@@ -18,6 +18,7 @@ on:
       - fix/freemium-v1311-inicio-logo-auditoria
       - fix/freemium-v1312-medidas-aviso-inicio
       - fix/freemium-v1313-tarjeta-ajustar-logo
+      - fix/freemium-v1314-nombre-paquete
   workflow_dispatch:
 
 permissions:

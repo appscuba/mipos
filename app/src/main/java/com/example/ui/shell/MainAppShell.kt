@@ -86,7 +86,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.AppContainer
-import com.example.BuildConfig
+import cu.pedritotech.stockplus.BuildConfig
 import com.example.data.license.LicenseSnapshot
 import com.example.data.license.PlanStatus
 import com.example.data.update.AppUpdateChecker

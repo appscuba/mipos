@@ -1,6 +1,6 @@
 package com.example.data.update
 
-import com.example.BuildConfig
+import cu.pedritotech.stockplus.BuildConfig
 import com.example.data.preferences.AppPreferencesDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first

@@ -1,6 +1,6 @@
 package com.example.data.license
 
-import com.example.BuildConfig
+import cu.pedritotech.stockplus.BuildConfig
 import com.example.data.preferences.AppPreferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
