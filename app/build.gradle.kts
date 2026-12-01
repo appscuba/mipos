@@ -11,6 +11,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    // Nombre de paquete con el dominio de PedritoTech.
     applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
