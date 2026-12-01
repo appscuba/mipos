@@ -1,7 +1,6 @@
 package com.example
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import cu.pedritotech.stockplus.BuildConfig
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
