@@ -1,6 +1,7 @@
 package com.example.data.repository
 
 import androidx.room.withTransaction
+import com.example.core.common.ProductPhotoStorage
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.AppDatabase
@@ -59,6 +60,12 @@ data class SaveProductRequest(
   val trackInventory: Boolean = true,
   val presentations: List<PresentationDraft> = emptyList(),
   val userId: Long? = null,
+  /** Ruta temporal de la foto (ver [ProductPhotoStorage.saveTempPhoto]) o ruta ya guardada; null = sin cambio. */
+  val imagePath: String? = null,
+  /** true = quitar la foto actual del producto. */
+  val removeImage: Boolean = false,
+  /** Código de barras del producto (vacío = sin código). */
+  val barcode: String = "",
   /** Precio mayorista por unidad de venta (null = sin mayorista). */
   val wholesalePricePerSaleUnit: BigDecimal? = null,
   /** Cantidad mínima en unidades de venta para el precio mayorista. */
@@ -101,9 +108,16 @@ data class InventoryOverview(
   val totalInventoryValueBase: BigDecimal,
   val lowStockCount: Int,
   val outOfStockCount: Int,
+  /** (1.3.17) Umbral de stock bajo por defecto para productos nuevos (gramos y unidades). */
+  val defaultLowStockGrams: BigDecimal = BigDecimal.ZERO,
+  val defaultLowStockUnits: BigDecimal = BigDecimal.ZERO,
 )
 
-class InventoryRepository(private val db: AppDatabase) {
+class InventoryRepository(
+  private val db: AppDatabase,
+  /** Directorio de fotos de producto (null en tests que no usan fotos). */
+  private val photosDir: java.io.File? = null,
+) {
   private val inventoryDao = db.inventoryDao()
   private val businessConfigDao = db.businessConfigDao()
   private val securityDao = db.securityDao()
@@ -114,7 +128,7 @@ class InventoryRepository(private val db: AppDatabase) {
     inventoryDao.observeActivePresentationsForBusiness(businessId),
     businessConfigDao.observeSettings(businessId),
     businessConfigDao.observeActiveBusiness(),
-  ) { products, categories, presentations, _, business ->
+  ) { products, categories, presentations, settings, business ->
     val categoryMap = categories.associateBy { it.id }
     val presentationsByProduct = presentations.groupBy { it.productId }
     // (1.3.12) La equivalencia de la libra es fija e internacional:
@@ -147,6 +161,8 @@ class InventoryRepository(private val db: AppDatabase) {
       totalInventoryValueBase = totalValue,
       lowStockCount = lowCount,
       outOfStockCount = outCount,
+      defaultLowStockGrams = settings?.defaultLowStockGrams ?: BigDecimal.ZERO,
+      defaultLowStockUnits = settings?.defaultLowStockUnits ?: BigDecimal.ZERO,
     )
   }
 
@@ -318,6 +334,8 @@ class InventoryRepository(private val db: AppDatabase) {
             wholesalePricePerSaleUnit = request.wholesalePricePerSaleUnit?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
             wholesaleMinSaleUnits = request.wholesaleMinSaleUnits?.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
             usdReferencePrice = request.usdReferencePrice?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            imagePath = null,
+            barcode = request.barcode.trim(),
           ),
         )
 
@@ -369,10 +387,17 @@ class InventoryRepository(private val db: AppDatabase) {
           ),
         )
 
+        // (1.3.17) La foto se mueve a su nombre final cuando ya existe el id.
+        val finalImagePath = resolveProductPhoto(request, currentImagePath = null, productId = productId)
+        if (finalImagePath != null) {
+          inventoryDao.updateProductImagePath(productId, finalImagePath, now)
+        }
+
         productId
       } else {
         val current = inventoryDao.getProductById(request.productId)
           ?: error("Producto no encontrado.")
+        val finalImagePath = resolveProductPhoto(request, current.imagePath, request.productId)
         inventoryDao.updateProduct(
           current.copy(
             categoryId = request.categoryId,
@@ -389,6 +414,8 @@ class InventoryRepository(private val db: AppDatabase) {
             wholesalePricePerSaleUnit = request.wholesalePricePerSaleUnit?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
             wholesaleMinSaleUnits = request.wholesaleMinSaleUnits?.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
             usdReferencePrice = request.usdReferencePrice?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            imagePath = finalImagePath,
+            barcode = request.barcode.trim(),
           ),
         )
 
@@ -578,6 +605,7 @@ class InventoryRepository(private val db: AppDatabase) {
     db.withTransaction {
       val product = inventoryDao.getProductById(productId) ?: return@withTransaction
       inventoryDao.deactivateProduct(productId, System.currentTimeMillis())
+      ProductPhotoStorage.deletePhoto(product.imagePath)
       securityDao.insertAuditLog(
         AuditLogEntity(
           businessId = businessId,
@@ -589,6 +617,39 @@ class InventoryRepository(private val db: AppDatabase) {
         ),
       )
     }
+  }
+
+  /** (1.3.17) Busca un producto activo por su código de barras (escaneo en el POS). */
+  suspend fun getProductByBarcode(businessId: Long, barcode: String): ProductWithDetails? {
+    val clean = barcode.trim()
+    if (clean.isEmpty()) return null
+    val product = inventoryDao.getProductByBarcode(businessId, clean) ?: return null
+    val category = product.categoryId?.let { inventoryDao.getCategoryById(it) }
+    val presentations = inventoryDao.getPresentationsForProduct(product.id)
+    return ProductWithDetails(product, category, presentations)
+  }
+
+  /**
+   * (1.3.17) Resuelve la foto final de un producto al guardar: quita la
+   * foto anterior si se pidió, mueve el temporal a `product_<id>.jpg` si
+   * hay foto nueva, o deja la actual si no cambió nada.
+   */
+  private fun resolveProductPhoto(
+    request: SaveProductRequest,
+    currentImagePath: String?,
+    productId: Long,
+  ): String? {
+    if (request.removeImage) {
+      ProductPhotoStorage.deletePhoto(currentImagePath)
+      return null
+    }
+    val path = request.imagePath
+    if (path.isNullOrBlank()) return currentImagePath
+    if (ProductPhotoStorage.isTempPhoto(path)) {
+      val dir = photosDir ?: return path
+      return ProductPhotoStorage.finalizePhoto(dir, path, productId)
+    }
+    return path
   }
 
   companion object {

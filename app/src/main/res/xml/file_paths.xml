@@ -4,4 +4,6 @@
     <cache-path name="pdf" path="pdf/" />
     <!-- Archivos Excel generados por la app (reportes) para compartir. -->
     <cache-path name="xlsx" path="xlsx/" />
+    <!-- (1.3.17) Foto del producto recién tomada con la cámara, antes de copiarla a almacenamiento interno. -->
+    <cache-path name="images" path="images/" />
 </paths>

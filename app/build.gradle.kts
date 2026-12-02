@@ -14,8 +14,8 @@ android {
     applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
-    versionCode = 21
-    versionName = "1.3.16"
+    versionCode = 22
+    versionName = "1.3.17"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -137,6 +137,9 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.androidx.workmanager)
+  // (1.3.17) Escaneo de códigos de barras 100% offline (ZXing embebido,
+  // sin Play Services ni ML Kit) para el POS y el formulario de producto.
+  implementation(libs.zxing.android.embedded)
   implementation(libs.kotlinx.serialization.json)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)

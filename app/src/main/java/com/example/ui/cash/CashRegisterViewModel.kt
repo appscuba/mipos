@@ -3,6 +3,7 @@ package com.example.ui.cash
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
@@ -27,6 +28,8 @@ data class CashRegisterUiState(
   val sessionsHistory: List<CashSessionEntity> = emptyList(),
   val openSessionMovements: List<CashMovementEntity> = emptyList(),
   val exchangeRates: List<ExchangeRateEntity> = emptyList(),
+  /** (1.3.17) Arqueos guardados, por id de sesión (el más reciente de cada una). */
+  val cashCountsBySession: Map<Long, CashCountEntity> = emptyMap(),
   val isSaving: Boolean = false,
   val feedbackMessage: String? = null,
 )
@@ -73,12 +76,24 @@ class CashRegisterViewModel(
     }
   }
 
+  /** (1.3.17) Arqueos recientes del negocio, para mostrarlos en el historial. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private val cashCountsFlow = baseFlow.flatMapLatest { bundle ->
+    val bizId = bundle?.businessId
+    if (bizId == null || bizId <= 0L) {
+      flowOf(emptyList())
+    } else {
+      financeRepository.observeRecentCashCounts(bizId)
+    }
+  }
+
   val uiState: StateFlow<CashRegisterUiState> = combine(
     baseFlow,
     movementsFlow,
+    cashCountsFlow,
     isSaving,
     feedbackMessage,
-  ) { bundle, movements, saving, msg ->
+  ) { bundle, movements, counts, saving, msg ->
     if (bundle == null) {
       CashRegisterUiState(isSaving = saving, feedbackMessage = msg)
     } else {
@@ -89,6 +104,9 @@ class CashRegisterViewModel(
         sessionsHistory = bundle.sessions.filter { it.status == "CLOSED" },
         openSessionMovements = movements,
         exchangeRates = bundle.rates,
+        cashCountsBySession = counts
+          .groupBy { it.cashSessionId }
+          .mapValues { (_, list) -> list.maxByOrNull { it.createdAt }!! },
         isSaving = saving,
         feedbackMessage = msg,
       )
@@ -178,6 +196,45 @@ class CashRegisterViewModel(
         )
         val diff = closed.differenceBase ?: BigDecimal.ZERO
         feedbackMessage.value = "Caja cerrada • Diferencia: $diff ${uiState.value.primaryCurrency}"
+        onSuccess()
+      } catch (e: Exception) {
+        feedbackMessage.value = e.message ?: "No se pudo cerrar la caja."
+      } finally {
+        isSaving.value = false
+      }
+    }
+  }
+
+  /**
+   * (1.3.17) Cierra la caja con el arqueo de billetes: el total contado
+   * se calcula desde el conteo por denominación y el registro del
+   * arqueo queda guardado junto al cierre.
+   */
+  fun closeSessionWithCashCount(
+    sessionId: Long,
+    counts: Map<Int, Int>,
+    notes: String,
+    onSuccess: () -> Unit,
+  ) {
+    val bizId = uiState.value.businessId
+    if (bizId <= 0L) return
+    viewModelScope.launch {
+      isSaving.value = true
+      try {
+        val closed = financeRepository.closeCashSessionWithCount(
+          businessId = bizId,
+          sessionId = sessionId,
+          counts = counts,
+          notes = notes,
+          userId = currentUserIdProvider(),
+        )
+        val diff = closed.differenceBase ?: BigDecimal.ZERO
+        val diffText = when {
+          diff > BigDecimal.ZERO -> "Sobrante: $diff ${uiState.value.primaryCurrency}"
+          diff < BigDecimal.ZERO -> "Faltante: ${diff.abs()} ${uiState.value.primaryCurrency}"
+          else -> "Sin diferencia"
+        }
+        feedbackMessage.value = "Caja cerrada con arqueo • $diffText"
         onSuccess()
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "No se pudo cerrar la caja."

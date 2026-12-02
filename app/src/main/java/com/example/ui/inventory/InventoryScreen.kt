@@ -1,6 +1,5 @@
 package com.example.ui.inventory
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -61,6 +59,7 @@ import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.ProductPhotoThumb
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
@@ -296,6 +295,8 @@ fun InventoryScreen(
       gramsPerPound = state.gramsPerPound,
       primaryCurrency = state.primaryCurrency,
       eltoqueUsdRate = state.eltoqueUsdRate,
+      defaultLowStockGrams = state.defaultLowStockGrams,
+      defaultLowStockUnits = state.defaultLowStockUnits,
       onSave = { req ->
         viewModel.saveProduct(req) {
           showProductDialog = false
@@ -391,11 +392,11 @@ private fun ProductInventoryCard(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           modifier = Modifier.weight(1f),
         ) {
-          Box(
-            modifier = Modifier
-              .size(10.dp)
-              .clip(CircleShape)
-              .background(parseHexColor(item.category?.colorHex ?: "#FFA510")),
+          // (1.3.17) Miniatura de la foto del producto (o icono de la modalidad).
+          ProductPhotoThumb(
+            imagePath = product.imagePath,
+            isWeight = isWeight,
+            size = 48.dp,
           )
           Column {
             Text(product.name, style = MaterialTheme.typography.titleMedium)

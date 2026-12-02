@@ -53,6 +53,9 @@ data class InventoryUiState(
   val totalInventoryValueBase: BigDecimal = MoneyMath.ZERO,
   val lowStockCount: Int = 0,
   val outOfStockCount: Int = 0,
+  /** (1.3.17) Umbral de stock bajo por defecto para productos nuevos. */
+  val defaultLowStockGrams: BigDecimal = BigDecimal.ZERO,
+  val defaultLowStockUnits: BigDecimal = BigDecimal.ZERO,
   val feedbackMessage: String? = null,
   val isError: Boolean = false,
 )
@@ -104,7 +107,8 @@ class InventoryViewModel(
     val filtered = overview.items.filter { item ->
       val matchesSearch = q.isEmpty() ||
         item.product.name.lowercase().contains(q) ||
-        item.product.sku.lowercase().contains(q)
+        item.product.sku.lowercase().contains(q) ||
+        item.product.barcode.lowercase().contains(q)
       val matchesCategory = currentFilters.selectedCategoryId == null ||
         item.product.categoryId == currentFilters.selectedCategoryId
       val matchesModality = currentFilters.selectedModality == null ||
@@ -139,6 +143,8 @@ class InventoryViewModel(
       totalInventoryValueBase = overview.totalInventoryValueBase,
       lowStockCount = overview.lowStockCount,
       outOfStockCount = overview.outOfStockCount,
+      defaultLowStockGrams = overview.defaultLowStockGrams,
+      defaultLowStockUnits = overview.defaultLowStockUnits,
       feedbackMessage = msg?.first,
       isError = msg?.second ?: false,
     )

@@ -51,6 +51,7 @@ data class CategoryEntity(
     Index(value = ["categoryId"]),
     Index(value = ["businessId", "sku"]),
     Index(value = ["businessId", "name"]),
+    Index(value = ["businessId", "barcode"]),
   ],
 )
 data class ProductEntity(
@@ -81,6 +82,10 @@ data class ProductEntity(
   val wholesaleMinSaleUnits: BigDecimal? = null,
   /** Precio de referencia en USD por unidad de venta (1.3.15). */
   val usdReferencePrice: BigDecimal? = null,
+  /** Ruta en almacenamiento interno de la app a la foto del producto (1.3.17). null = sin foto. */
+  val imagePath: String? = null,
+  /** Código de barras del producto (1.3.17). Vacío = sin código. */
+  val barcode: String = "",
 )
 
 @Entity(

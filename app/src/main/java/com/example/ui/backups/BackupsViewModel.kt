@@ -24,6 +24,8 @@ data class BackupsUiState(
   val businessId: Long = 0L,
   val businessName: String = "Stock+",
   val lastBackupTimestamp: Long = 0L,
+  /** (1.3.17) Fecha de la última copia automática diaria (0 = aún ninguna). */
+  val lastAutoBackupTimestamp: Long = 0L,
   val pendingRestoreBytes: ByteArray? = null,
   val pendingEnvelope: BackupFileEnvelope? = null,
   val lastRestoreSummary: RestoreSummary? = null,
@@ -68,6 +70,7 @@ class BackupsViewModel(
       businessId = bizId,
       businessName = workspace.business?.name ?: "Stock+",
       lastBackupTimestamp = prefs.lastBackupTimestamp,
+      lastAutoBackupTimestamp = prefs.lastAutoBackupTimestamp,
       pendingRestoreBytes = pendingBytes,
       pendingEnvelope = envelope,
       lastRestoreSummary = summary,

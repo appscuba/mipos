@@ -24,6 +24,8 @@ data class UserPreferences(
   val activeBusinessId: Long = 0L,
   val activeUserId: Long = 0L,
   val lastBackupTimestamp: Long = 0L,
+  /** (1.3.17) Última copia de seguridad automática diaria (0 = nunca). */
+  val lastAutoBackupTimestamp: Long = 0L,
   val ratesAutoUpdateEnabled: Boolean = false,
   val lastRatesSyncAt: Long = 0L,
   val lastRatesSyncSource: String? = null,
@@ -84,6 +86,8 @@ class AppPreferencesDataStore(context: Context) {
     val ACTIVE_BUSINESS_ID = longPreferencesKey("active_business_id")
     val ACTIVE_USER_ID = longPreferencesKey("active_user_id")
     val LAST_BACKUP_TIMESTAMP = longPreferencesKey("last_backup_timestamp")
+    /** (1.3.17) Última copia de seguridad automática diaria. */
+    val LAST_AUTO_BACKUP_TIMESTAMP = longPreferencesKey("last_auto_backup_timestamp")
     val RATES_AUTO_UPDATE_ENABLED = booleanPreferencesKey("rates_auto_update_enabled")
     val RATES_LAST_SYNC_AT = longPreferencesKey("rates_last_sync_at")
     val RATES_LAST_SYNC_SOURCE = stringPreferencesKey("rates_last_sync_source")
@@ -111,6 +115,7 @@ class AppPreferencesDataStore(context: Context) {
       activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 0L,
       activeUserId = prefs[Keys.ACTIVE_USER_ID] ?: 0L,
       lastBackupTimestamp = prefs[Keys.LAST_BACKUP_TIMESTAMP] ?: 0L,
+      lastAutoBackupTimestamp = prefs[Keys.LAST_AUTO_BACKUP_TIMESTAMP] ?: 0L,
       ratesAutoUpdateEnabled = prefs[Keys.RATES_AUTO_UPDATE_ENABLED] ?: false,
       lastRatesSyncAt = prefs[Keys.RATES_LAST_SYNC_AT] ?: 0L,
       lastRatesSyncSource = prefs[Keys.RATES_LAST_SYNC_SOURCE],
@@ -149,6 +154,11 @@ class AppPreferencesDataStore(context: Context) {
 
   suspend fun updateLastBackupTimestamp(timestamp: Long) {
     dataStore.edit { prefs -> prefs[Keys.LAST_BACKUP_TIMESTAMP] = timestamp }
+  }
+
+  /** (1.3.17) Registra la última copia de seguridad automática diaria. */
+  suspend fun updateLastAutoBackupTimestamp(timestamp: Long) {
+    dataStore.edit { prefs -> prefs[Keys.LAST_AUTO_BACKUP_TIMESTAMP] = timestamp }
   }
 
   suspend fun setRatesAutoUpdateEnabled(enabled: Boolean) {

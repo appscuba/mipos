@@ -1,6 +1,11 @@
 package com.example.ui.inventory
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,6 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,15 +53,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import coil.compose.AsyncImage
+import com.example.core.common.ProductPhotoStorage
 import com.example.core.money.MoneyMath
 import com.example.core.pricing.ElToquePrice
 import com.example.core.units.UnitConverter
@@ -62,7 +79,12 @@ import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.SaveProductRequest
 import com.example.ui.components.SelectedGreenChipColors
+import com.google.zxing.BarcodeFormat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import java.io.File
 import java.math.BigDecimal
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,14 +96,104 @@ fun ProductFormDialog(
   editingItem: ProductWithDetails? = null,
   /** Tasa USD actual de elTOQUE (referencia del último sync), o null si no hay. */
   eltoqueUsdRate: BigDecimal? = null,
+  /** (1.3.17) Umbral de stock bajo por defecto para productos nuevos. */
+  defaultLowStockGrams: BigDecimal = BigDecimal.ZERO,
+  defaultLowStockUnits: BigDecimal = BigDecimal.ZERO,
   onSave: (SaveProductRequest) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   val isEditing = editingItem != null
   val initialModality = editingItem?.let { ProductModality.fromCode(it.product.modality) } ?: ProductModality.WEIGHT
 
+  fun defaultLowStockFor(modality: ProductModality): BigDecimal =
+    if (modality == ProductModality.WEIGHT) defaultLowStockGrams else defaultLowStockUnits
+
   var name by remember { mutableStateOf(editingItem?.product?.name.orEmpty()) }
   var sku by remember { mutableStateOf(editingItem?.product?.sku.orEmpty()) }
+  // (1.3.17) Código de barras (manual o escaneado con la cámara).
+  var barcode by remember { mutableStateOf(editingItem?.product?.barcode.orEmpty()) }
+  // (1.3.17) Foto: ruta temporal recién copiada o ruta ya guardada; null = sin foto.
+  var photoPath by remember { mutableStateOf(editingItem?.product?.imagePath) }
+  var removePhoto by remember { mutableStateOf(false) }
+  var errorText by remember { mutableStateOf<String?>(null) }
+
+  fun copyPhoto(uri: android.net.Uri) {
+    scope.launch {
+      try {
+        photoPath = ProductPhotoStorage.saveTempPhoto(context, uri)
+        removePhoto = false
+        errorText = null
+      } catch (e: Exception) {
+        errorText = e.message ?: "No se pudo leer la imagen."
+      }
+    }
+  }
+
+  // (1.3.17) Cámara y escáner necesitan el permiso; si no está dado se
+  // pide y, al concederlo, se lanza la acción que lo pidió.
+  var pendingCameraAction by remember { mutableStateOf<String?>(null) }
+  var pendingCameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
+  val takePictureLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.TakePicture(),
+  ) { success ->
+    if (success) pendingCameraUri?.let { copyPhoto(it) }
+  }
+  val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+    result.contents?.let { barcode = it }
+  }
+  val scanOptions = remember {
+    ScanOptions().apply {
+      setPrompt("Escanea el código de barras del producto")
+      setBeepEnabled(false)
+      setOrientationLocked(false)
+      setDesiredBarcodeFormats(
+        listOf(
+          BarcodeFormat.EAN_13.name,
+          BarcodeFormat.EAN_8.name,
+          BarcodeFormat.UPC_A.name,
+          BarcodeFormat.UPC_E.name,
+          BarcodeFormat.CODE_128.name,
+          BarcodeFormat.CODE_39.name,
+          BarcodeFormat.ITF.name,
+        ),
+      )
+    }
+  }
+  fun launchCameraPhoto() {
+    val imagesDir = File(context.cacheDir, "images").apply { mkdirs() }
+    val file = File(imagesDir, "product_photo_${System.currentTimeMillis()}.jpg")
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    pendingCameraUri = uri
+    takePictureLauncher.launch(uri)
+  }
+  val cameraPermissionLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.RequestPermission(),
+  ) { granted ->
+    if (granted) {
+      when (pendingCameraAction) {
+        "photo" -> launchCameraPhoto()
+        "scan" -> scanLauncher.launch(scanOptions)
+      }
+    } else {
+      errorText = "Sin permiso de cámara no se puede tomar la foto ni escanear."
+    }
+    pendingCameraAction = null
+  }
+  fun withCamera(action: String, run: () -> Unit) {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+      PackageManager.PERMISSION_GRANTED
+    ) {
+      run()
+    } else {
+      pendingCameraAction = action
+      cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+  }
+  val galleryLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.GetContent(),
+  ) { uri -> uri?.let { copyPhoto(it) } }
   var selectedCategoryId by remember { mutableStateOf(editingItem?.product?.categoryId ?: categories.firstOrNull()?.id) }
   var modality by remember { mutableStateOf(initialModality) }
   var defaultSaleUnit by remember {
@@ -116,7 +228,11 @@ fun ProductFormDialog(
     mutableStateOf(
       editingItem?.product?.lowStockThresholdBase?.let {
         if (it > BigDecimal.ZERO) MoneyMath.formatQuantity(it) else ""
-      }.orEmpty(),
+      } ?: run {
+        // (1.3.17) Producto nuevo: umbral por defecto de Ajustes.
+        val def = defaultLowStockFor(initialModality)
+        if (def > BigDecimal.ZERO) MoneyMath.formatQuantity(def) else ""
+      },
     )
   }
   var trackInventory by remember { mutableStateOf(editingItem?.product?.trackInventory ?: true) }
@@ -149,7 +265,6 @@ fun ProductFormDialog(
   var presPriceText by remember { mutableStateOf("") }
   // (1.3.15) Unidad en la que se teclea la equivalencia del saco/paquete.
   var presUnitOption by remember { mutableStateOf(if (initialModality == ProductModality.WEIGHT) "kg" else "u") }
-  var errorText by remember { mutableStateOf<String?>(null) }
 
   val saleUnitLabel = when {
     modality != ProductModality.WEIGHT -> "unidad"
@@ -243,6 +358,100 @@ fun ProductFormDialog(
             modifier = Modifier.fillMaxWidth(),
           )
 
+          // (1.3.17) Código de barras: manual o escaneado con la cámara.
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            OutlinedTextField(
+              value = barcode,
+              onValueChange = { barcode = it },
+              label = { Text("Código de barras", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+              placeholder = { Text("Ej. 8500123456789") },
+              singleLine = true,
+              modifier = Modifier.weight(1f).testTag("product_barcode_input"),
+            )
+            IconButton(
+              onClick = { withCamera("scan") { scanLauncher.launch(scanOptions) } },
+              modifier = Modifier.minimumInteractiveComponentSize().testTag("product_barcode_scan_button"),
+            ) {
+              Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear código de barras")
+            }
+          }
+
+          // (1.3.17) Foto del producto: cámara o galería. Se guarda
+          // reducida en el teléfono y se ve en inventario y en la venta.
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Foto del producto (opcional)", style = MaterialTheme.typography.labelLarge)
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (photoPath != null) {
+                AsyncImage(
+                  model = File(photoPath!!),
+                  contentDescription = "Foto del producto",
+                  contentScale = ContentScale.Crop,
+                  modifier = Modifier
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .testTag("product_photo_preview"),
+                )
+              } else {
+                Surface(
+                  color = MaterialTheme.colorScheme.surfaceVariant,
+                  shape = RoundedCornerShape(10.dp),
+                  modifier = Modifier.size(96.dp),
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                      Icons.Filled.PhotoCamera,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.size(32.dp),
+                    )
+                  }
+                }
+              }
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  OutlinedButton(
+                    onClick = { withCamera("photo") { launchCameraPhoto() } },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(44.dp).testTag("product_photo_camera_button"),
+                  ) {
+                    Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cámara")
+                  }
+                  OutlinedButton(
+                    onClick = { galleryLauncher.launch("image/*") },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.height(44.dp).testTag("product_photo_gallery_button"),
+                  ) {
+                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Galería")
+                  }
+                }
+                if (photoPath != null) {
+                  TextButton(
+                    onClick = {
+                      photoPath = null
+                      removePhoto = true
+                    },
+                    modifier = Modifier.height(40.dp).testTag("product_photo_remove_button"),
+                  ) {
+                    Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Quitar foto")
+                  }
+                }
+              }
+            }
+          }
+
           if (categories.isNotEmpty()) {
             Text("Categoría", style = MaterialTheme.typography.labelLarge)
             FlowRow(
@@ -278,7 +487,10 @@ fun ProductFormDialog(
                     presQtyText = ""
                     presPriceText = ""
                     presUnitOption = if (entry == ProductModality.WEIGHT) "kg" else "u"
-                    lowStockText = ""
+                    // (1.3.17) Al cambiar de modalidad, el umbral vuelve al
+                    // valor por defecto de esa modalidad.
+                    val def = defaultLowStockFor(entry)
+                    lowStockText = if (def > BigDecimal.ZERO) MoneyMath.formatQuantity(def) else ""
                     modality = entry
                     if (entry == ProductModality.WEIGHT) {
                       defaultSaleUnit = "POUND"
@@ -776,6 +988,9 @@ fun ProductFormDialog(
                   wholesalePricePerSaleUnit = wholesalePrice,
                   wholesaleMinSaleUnits = wholesaleMin,
                   usdReferencePrice = usdRef,
+                  imagePath = photoPath,
+                  removeImage = removePhoto,
+                  barcode = barcode.trim(),
                 ),
               )
             },

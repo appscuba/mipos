@@ -657,6 +657,40 @@ private fun CustomerDetailDialog(
                       else -> MaterialTheme.colorScheme.tertiary
                     },
                   )
+                  // (1.3.17) Historial de abonos de esta deuda: fecha, monto y método.
+                  val payments = detail.debtPayments[debt.id].orEmpty()
+                  if (payments.isNotEmpty()) {
+                    HorizontalDivider()
+                    Text("Historial de abonos (${payments.size})", style = MaterialTheme.typography.labelMedium)
+                    payments.forEach { payment ->
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                      ) {
+                        Text(
+                          text = dateFmt.format(Date(payment.paymentDate)),
+                          style = MaterialTheme.typography.bodySmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                          text = MoneyMath.format(payment.convertedAmountBase, primaryCurrency),
+                          style = MonoMetricMedium,
+                          color = MaterialTheme.colorScheme.tertiary,
+                        )
+                        Text(
+                          text = when (payment.paymentMethod) {
+                            "CASH" -> "Efectivo"
+                            "TRANSFER" -> "Transferencia"
+                            "USD" -> "USD"
+                            else -> payment.paymentMethod
+                          },
+                          style = MaterialTheme.typography.bodySmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    }
+                  }
                   if (!isAnnulled) {
                     FlowRow(
                       modifier = Modifier.fillMaxWidth(),

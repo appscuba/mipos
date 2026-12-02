@@ -2,9 +2,11 @@ package com.example.data.repository
 
 import androidx.room.withTransaction
 import com.example.core.cost.CostEngine
+import com.example.core.money.CashCount
 import com.example.core.money.MoneyMath
 import com.example.data.local.db.AppDatabase
 import com.example.data.local.db.entity.AuditLogEntity
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.CustomerEntity
@@ -13,8 +15,11 @@ import com.example.data.local.db.entity.ExpenseCategoryEntity
 import com.example.data.local.db.entity.ExpenseEntity
 import com.example.data.local.db.entity.PaymentEntity
 import com.example.data.local.db.entity.SaleEntity
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -52,6 +57,8 @@ data class CustomerDetailSnapshot(
   val customer: CustomerEntity?,
   val sales: List<SaleEntity>,
   val debts: List<DebtEntity>,
+  /** (1.3.17) Historial de abonos por deuda (id de deuda → pagos, fecha y monto). */
+  val debtPayments: Map<Long, List<PaymentEntity>> = emptyMap(),
 )
 
 class FinanceRepository(private val db: AppDatabase) {
@@ -171,17 +178,40 @@ class FinanceRepository(private val db: AppDatabase) {
   fun observeCustomers(businessId: Long): Flow<List<CustomerEntity>> =
     financeDao.observeActiveCustomers(businessId)
 
-  fun observeCustomerDetail(businessId: Long, customerId: Long): Flow<CustomerDetailSnapshot> = combine(
-    financeDao.observeCustomerById(customerId),
-    financeDao.observeSalesForCustomer(customerId),
-    financeDao.observeDebtsForCustomer(businessId, customerId),
-  ) { customer, sales, debts ->
-    CustomerDetailSnapshot(
-      customer = customer,
-      sales = sales,
-      debts = debts,
-    )
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun observeCustomerDetail(businessId: Long, customerId: Long): Flow<CustomerDetailSnapshot> {
+    val base = combine(
+      financeDao.observeCustomerById(customerId),
+      financeDao.observeSalesForCustomer(customerId),
+      financeDao.observeDebtsForCustomer(businessId, customerId),
+    ) { customer, sales, debts -> Triple(customer, sales, debts) }
+    return base.flatMapLatest { (customer, sales, debts) ->
+      if (debts.isEmpty()) {
+        flowOf(CustomerDetailSnapshot(customer, sales, debts, emptyMap()))
+      } else {
+        combine(debts.map { financeDao.observePaymentsForDebt(it.id) }) { paymentsLists ->
+          CustomerDetailSnapshot(
+            customer = customer,
+            sales = sales,
+            debts = debts,
+            debtPayments = debts.map { it.id }.zip(paymentsLists).toMap(),
+          )
+        }
+      }
+    }
   }
+
+  /** (1.3.17) Historial de abonos de una deuda (fecha y monto). */
+  fun observeDebtPayments(debtId: Long): Flow<List<PaymentEntity>> =
+    financeDao.observePaymentsForDebt(debtId)
+
+  /** (1.3.17) Arqueos guardados de una sesión de caja. */
+  fun observeCashCountsForSession(sessionId: Long): Flow<List<CashCountEntity>> =
+    financeDao.observeCashCountsForSession(sessionId)
+
+  /** (1.3.17) Arqueos recientes del negocio (para el historial de caja). */
+  fun observeRecentCashCounts(businessId: Long, limit: Int = 50): Flow<List<CashCountEntity>> =
+    financeDao.observeRecentCashCounts(businessId, limit)
 
   // --- Expense Categories ---
 
@@ -509,40 +539,91 @@ class FinanceRepository(private val db: AppDatabase) {
   ): CashSessionEntity {
     require(countedCashBase >= BigDecimal.ZERO) { "El efectivo contado no puede ser negativo." }
     val normalizedCounted = countedCashBase.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
-    val now = System.currentTimeMillis()
 
     return db.withTransaction {
-      val session = financeDao.getCashSessionById(sessionId) ?: error("Sesión de caja no encontrada.")
-      require(session.status == "OPEN") { "Esta sesión de caja ya se encuentra cerrada." }
+      closeSessionInternal(businessId, sessionId, normalizedCounted, notes, userId, counts = null)
+    }
+  }
 
-      val recomputedExpected = computeExpectedCash(session)
-      val difference = MoneyMath.subtract(normalizedCounted, recomputedExpected)
+  /**
+   * (1.3.17) Cierra la caja con el arqueo de billetes: el total contado
+   * se calcula desde el conteo por denominación y el registro del
+   * arqueo se guarda en la misma transacción que el cierre, para que
+   * nunca queden el uno sin el otro.
+   */
+  suspend fun closeCashSessionWithCount(
+    businessId: Long,
+    sessionId: Long,
+    counts: Map<Int, Int>,
+    notes: String = "",
+    userId: Long? = null,
+  ): CashSessionEntity {
+    val counted = CashCount.total(counts)
+    require(counted >= BigDecimal.ZERO) { "El efectivo contado no puede ser negativo." }
 
-      val closed = session.copy(
-        closedByUserId = userId,
-        closedAt = now,
-        expectedCashBase = recomputedExpected,
-        countedCashBase = normalizedCounted,
-        differenceBase = difference,
-        status = "CLOSED",
-        notes = notes.trim().ifBlank { session.notes },
-      )
-      financeDao.updateCashSession(closed)
+    return db.withTransaction {
+      closeSessionInternal(businessId, sessionId, counted, notes, userId, counts = counts)
+    }
+  }
 
-      securityDao.insertAuditLog(
-        AuditLogEntity(
+  private suspend fun closeSessionInternal(
+    businessId: Long,
+    sessionId: Long,
+    countedCashBase: BigDecimal,
+    notes: String,
+    userId: Long?,
+    counts: Map<Int, Int>?,
+  ): CashSessionEntity {
+    val normalizedCounted = countedCashBase.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
+    val now = System.currentTimeMillis()
+
+    val session = financeDao.getCashSessionById(sessionId) ?: error("Sesión de caja no encontrada.")
+    require(session.status == "OPEN") { "Esta sesión de caja ya se encuentra cerrada." }
+
+    val recomputedExpected = computeExpectedCash(session)
+    val difference = MoneyMath.subtract(normalizedCounted, recomputedExpected)
+
+    val closed = session.copy(
+      closedByUserId = userId,
+      closedAt = now,
+      expectedCashBase = recomputedExpected,
+      countedCashBase = normalizedCounted,
+      differenceBase = difference,
+      status = "CLOSED",
+      notes = notes.trim().ifBlank { session.notes },
+    )
+    financeDao.updateCashSession(closed)
+
+    if (counts != null) {
+      financeDao.insertCashCount(
+        CashCountEntity(
           businessId = businessId,
+          cashSessionId = sessionId,
           userId = userId,
-          action = "CASH_SESSION_CLOSED",
-          entityType = "CASH_SESSION",
-          entityId = sessionId,
-          details = "Cierre de caja #$sessionId: Esperado $recomputedExpected | Contado $normalizedCounted | Diferencia $difference",
-          timestamp = now,
+          countsText = CashCount.serialize(counts),
+          countedTotalBase = normalizedCounted,
+          expectedTotalBase = recomputedExpected,
+          differenceBase = difference,
+          notes = notes.trim(),
+          createdAt = now,
         ),
       )
-
-      closed
     }
+
+    securityDao.insertAuditLog(
+      AuditLogEntity(
+        businessId = businessId,
+        userId = userId,
+        action = "CASH_SESSION_CLOSED",
+        entityType = "CASH_SESSION",
+        entityId = sessionId,
+        details = "Cierre de caja #$sessionId: Esperado $recomputedExpected | Contado $normalizedCounted | Diferencia $difference" +
+          if (counts != null) " | Arqueo por billetes guardado" else "",
+        timestamp = now,
+      ),
+    )
+
+    return closed
   }
 
   // --- Customers & Receivable Debt Collections ---

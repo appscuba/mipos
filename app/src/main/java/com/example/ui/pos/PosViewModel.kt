@@ -156,7 +156,8 @@ class PosViewModel(
         val matchesCat = d.selectedCategoryId == null || item.product.categoryId == d.selectedCategoryId
         val matchesQuery = q.isEmpty() ||
           item.product.name.lowercase().contains(q) ||
-          item.product.sku.lowercase().contains(q)
+          item.product.sku.lowercase().contains(q) ||
+          item.product.barcode.lowercase().contains(q)
         matchesCat && matchesQuery
       }
 
@@ -197,6 +198,30 @@ class PosViewModel(
 
   fun updateSearch(query: String) {
     draft.update { it.copy(searchQuery = query) }
+  }
+
+  /**
+   * (1.3.17) Busca un producto por el código escaneado con la cámara y
+   * lo devuelve para abrir el selector de cantidad. Si no existe, avisa
+   * con el snackbar en vez de abrir nada.
+   */
+  fun findProductByBarcode(code: String, onFound: (ProductWithDetails) -> Unit) {
+    val bizId = uiState.value.businessId
+    val clean = code.trim()
+    if (bizId <= 0L || clean.isEmpty()) return
+    viewModelScope.launch {
+      val found = inventoryRepository.getProductByBarcode(bizId, clean)
+      if (found == null) {
+        draft.update { it.copy(feedbackMessage = "No hay ningún producto con el código $clean.") }
+      } else {
+        onFound(found)
+      }
+    }
+  }
+
+  /** (1.3.17) Aviso cuando el usuario niega el permiso de cámara para escanear. */
+  fun notifyCameraDenied() {
+    draft.update { it.copy(feedbackMessage = "Sin permiso de cámara no se puede escanear.") }
   }
 
   fun selectCategory(categoryId: Long?) {

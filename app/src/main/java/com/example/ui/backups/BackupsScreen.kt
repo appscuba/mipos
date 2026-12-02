@@ -136,6 +136,17 @@ fun BackupsScreen(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.testTag("backups_last_timestamp"),
               )
+              // (1.3.17) Copia automática diaria: se guarda sola cada día
+              // en el teléfono (máx. 3 recientes) y se muestra su fecha.
+              Text(
+                text = "Última copia automática: " + if (state.lastAutoBackupTimestamp > 0L) {
+                  dateFmt.format(Date(state.lastAutoBackupTimestamp))
+                } else {
+                  "Aún no realizada — se crea sola una vez al día"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("backups_last_auto_timestamp"),
+              )
               Text(
                 text = "Respaldo integral 100% de toda la app: usuarios, roles y PIN, inventario (productos, categorías, presentaciones, movimientos y ajustes), ventas, compras, clientes, proveedores, deudas, cajas y movimientos, gastos, tasas de cambio, auditoría, apariencia y configuración, protegidos con AES-256-GCM y SHA-256.",
                 style = MaterialTheme.typography.bodySmall,

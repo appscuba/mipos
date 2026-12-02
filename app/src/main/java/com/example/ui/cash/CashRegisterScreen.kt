@@ -44,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -60,7 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.core.money.CashCount
 import com.example.core.money.MoneyMath
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
@@ -200,7 +203,12 @@ fun CashRegisterScreen(
             Text("Cierres Anteriores (${state.sessionsHistory.size})", style = MaterialTheme.typography.titleMedium)
           }
           items(state.sessionsHistory, key = { it.id }) { closed ->
-            ClosedSessionCard(session = closed, primaryCurrency = state.primaryCurrency, dateFmt = dateFmt)
+            ClosedSessionCard(
+              session = closed,
+              primaryCurrency = state.primaryCurrency,
+              dateFmt = dateFmt,
+              cashCount = state.cashCountsBySession[closed.id],
+            )
           }
         }
       }
@@ -213,9 +221,15 @@ fun CashRegisterScreen(
       session = currentOpen,
       primaryCurrency = state.primaryCurrency,
       isSaving = state.isSaving,
-      onConfirm = { counted, notes ->
-        viewModel.closeSession(currentOpen.id, counted, notes) {
-          showCloseDialog = false
+      onConfirm = { counted, counts, notes ->
+        if (counts != null) {
+          viewModel.closeSessionWithCashCount(currentOpen.id, counts, notes) {
+            showCloseDialog = false
+          }
+        } else {
+          viewModel.closeSession(currentOpen.id, counted, notes) {
+            showCloseDialog = false
+          }
         }
       },
       onDismiss = { showCloseDialog = false },
@@ -411,6 +425,7 @@ private fun ClosedSessionCard(
   session: CashSessionEntity,
   primaryCurrency: String,
   dateFmt: SimpleDateFormat,
+  cashCount: CashCountEntity? = null,
 ) {
   val diff = session.differenceBase ?: MoneyMath.ZERO
   Card(
@@ -443,6 +458,21 @@ private fun ClosedSessionCard(
           else -> MaterialTheme.colorScheme.primary
         },
       )
+      // (1.3.17) Arqueo guardado: billetes contados en el cierre.
+      if (cashCount != null) {
+        val parts = CashCount.parse(cashCount.countsText)
+          .filter { it.value > 0 }
+          .entries
+          .sortedByDescending { it.key }
+          .joinToString(" • ") { (denom, qty) -> "$qty × $$denom" }
+        if (parts.isNotEmpty()) {
+          Text(
+            text = "Arqueo: $parts",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
     }
   }
 }
@@ -452,14 +482,19 @@ private fun CloseCashDialog(
   session: CashSessionEntity,
   primaryCurrency: String,
   isSaving: Boolean,
-  onConfirm: (countedCashBase: BigDecimal, notes: String) -> Unit,
+  onConfirm: (countedCashBase: BigDecimal, counts: Map<Int, Int>?, notes: String) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  // (1.3.17) Arqueo: conteo de billetes CUP por denominación. Cuando está
+  // activo, el total contado sale del conteo; si se apaga, se teclea a mano.
+  var useBillCount by remember { mutableStateOf(true) }
+  var counts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
   var countedText by remember { mutableStateOf(MoneyMath.formatQuantity(session.expectedCashBase)) }
   var notes by remember { mutableStateOf("") }
   var error by remember { mutableStateOf<String?>(null) }
 
-  val counted = MoneyMath.parseMoneyOrNull(countedText)
+  val billTotal = CashCount.total(counts)
+  val counted = if (useBillCount) billTotal else MoneyMath.parseMoneyOrNull(countedText)
   val difference = counted?.let { MoneyMath.subtract(it, session.expectedCashBase) }
 
   AlertDialog(
@@ -475,17 +510,78 @@ private fun CloseCashDialog(
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
         )
-        OutlinedTextField(
-          value = countedText,
-          onValueChange = { countedText = it },
-          label = { Text("Efectivo físico contado ($primaryCurrency) *") },
-          singleLine = true,
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-          modifier = Modifier.fillMaxWidth().testTag("cash_counted_input"),
-        )
-        if (difference != null) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text("Contar billetes por denominación", style = MaterialTheme.typography.bodyMedium)
+          Switch(
+            checked = useBillCount,
+            onCheckedChange = { useBillCount = it },
+            modifier = Modifier.minimumInteractiveComponentSize().testTag("cash_count_toggle"),
+          )
+        }
+        if (useBillCount) {
           Text(
-            text = "Diferencia: ${MoneyMath.format(difference, primaryCurrency)}",
+            text = "Cuenta cuántos billetes de cada valor hay en la caja. El total se calcula solo.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          CashCount.DENOMINATIONS_CUP.forEach { denom ->
+            val qty = counts[denom] ?: 0
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Billete de $$denom",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+              )
+              OutlinedTextField(
+                value = if (qty > 0) qty.toString() else "",
+                onValueChange = { raw ->
+                  val parsed = raw.filter { it.isDigit() }.toIntOrNull() ?: 0
+                  counts = if (parsed > 0) counts + (denom to parsed) else counts - denom
+                },
+                placeholder = { Text("0") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(84.dp).testTag("cash_count_denom_$denom"),
+              )
+              Text(
+                text = MoneyMath.format(MoneyMath.multiply(BigDecimal(denom), BigDecimal(qty)), primaryCurrency),
+                style = MonoMetricMedium,
+                modifier = Modifier.width(110.dp),
+              )
+            }
+          }
+          Text(
+            text = "Total contado: ${MoneyMath.format(billTotal, primaryCurrency)}",
+            style = MonoMetricMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("cash_count_bill_total"),
+          )
+        } else {
+          OutlinedTextField(
+            value = countedText,
+            onValueChange = { countedText = it },
+            label = { Text("Efectivo físico contado ($primaryCurrency) *") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth().testTag("cash_counted_input"),
+          )
+        }
+        if (difference != null) {
+          val diffLabel = when {
+            difference.compareTo(BigDecimal.ZERO) == 0 -> "Diferencia: ${MoneyMath.format(difference, primaryCurrency)}"
+            difference < BigDecimal.ZERO -> "Faltante: ${MoneyMath.format(difference.abs(), primaryCurrency)}"
+            else -> "Sobrante: ${MoneyMath.format(difference, primaryCurrency)}"
+          }
+          Text(
+            text = diffLabel,
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
             color = when {
@@ -514,7 +610,7 @@ private fun CloseCashDialog(
           if (counted == null || counted < BigDecimal.ZERO) {
             error = "Ingresa un monto contado válido (>= 0)."
           } else {
-            onConfirm(counted, notes)
+            onConfirm(counted, if (useBillCount) counts else null, notes)
           }
         },
         enabled = !isSaving,

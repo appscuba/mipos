@@ -53,11 +53,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import com.example.core.common.ProductPhotoStorage
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CategoryEntity
@@ -66,6 +70,7 @@ import com.example.data.repository.ProductModality
 import com.example.ui.components.SelectedGreenChipColors
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
+import java.io.File
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -163,6 +168,19 @@ fun ProductDetailScreen(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
+                // (1.3.17) Foto del producto en grande, si la tiene.
+                if (ProductPhotoStorage.exists(product.imagePath)) {
+                  AsyncImage(
+                    model = File(product.imagePath!!),
+                    contentDescription = "Foto del producto",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .height(220.dp)
+                      .clip(RoundedCornerShape(14.dp))
+                      .testTag("detail_product_photo"),
+                  )
+                }
                 Text(
                   text = product.name,
                   style = MaterialTheme.typography.headlineSmall,

@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +42,7 @@ import com.example.core.pricing.WholesalePricing
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.ProductPhotoThumb
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
@@ -168,7 +170,20 @@ fun PosItemSelectorDialog(
   }
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(product.name) },
+    title = {
+      // (1.3.17) Foto del producto junto al nombre, si la tiene.
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        ProductPhotoThumb(
+          imagePath = product.imagePath,
+          isWeight = isWeight,
+          size = 48.dp,
+        )
+        Text(product.name)
+      }
+    },
     text = {
       Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),

@@ -9,6 +9,7 @@ import com.example.data.local.db.AppDatabase
 import com.example.data.local.db.entity.AppSettingsEntity
 import com.example.data.local.db.entity.AuditLogEntity
 import com.example.data.local.db.entity.BusinessEntity
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.CategoryEntity
@@ -73,11 +74,14 @@ data class FullBackupPayload(
   val expenses: List<ExpenseDto>,
   val cashSessions: List<CashSessionDto>,
   val cashMovements: List<CashMovementDto>,
+  val cashCounts: List<CashCountDto> = emptyList(),
   val inventoryMovements: List<InventoryMovementDto>,
   val inventoryAdjustments: List<InventoryAdjustmentDto>,
   val auditLogs: List<AuditLogDto>,
   val preferences: WorkspacePreferencesDto? = null,
   val businessLogosBase64: Map<Long, String> = emptyMap(),
+  /** (1.3.17) Fotos de producto por id de producto (base64, máx. 1.5 MB cada una). */
+  val productPhotosBase64: Map<Long, String> = emptyMap(),
 )
 
 @Serializable data class BusinessDto(val id: Long, val name: String, val businessType: String, val logoUri: String?, val phone: String, val email: String, val address: String, val taxId: String, val primaryCurrency: String, val isActive: Boolean, val createdAt: Long, val updatedAt: Long)
@@ -88,7 +92,7 @@ data class FullBackupPayload(
 @Serializable data class AppSettingsDto(val id: Long, val businessId: Long, val languageCode: String, val gramsPerPound: String, val allowNegativeStock: Boolean, val defaultLowStockUnits: String, val defaultLowStockGrams: String, val defaultCostMethod: String, val enabledPaymentMethods: String, val backupReminderIntervalDays: Int, val updatedAt: Long)
 @Serializable data class ExchangeRateDto(val id: Long, val businessId: Long, val currencyCode: String, val currencyName: String, val symbol: String, val rateToBase: String, val isBaseCurrency: Boolean, val isActive: Boolean, val updatedAt: Long)
 @Serializable data class CategoryDto(val id: Long, val businessId: Long, val name: String, val description: String, val colorHex: String, val isActive: Boolean)
-@Serializable data class ProductDto(val id: Long, val businessId: Long, val categoryId: Long?, val name: String, val sku: String, val modality: String, val baseUnit: String, val stockBaseQty: String, val avgCostPerSaleUnit: String, val salePrice: String, val defaultSaleUnit: String, val lowStockThresholdBase: String, val trackInventory: Boolean, val isActive: Boolean, val createdAt: Long, val updatedAt: Long)
+@Serializable data class ProductDto(val id: Long, val businessId: Long, val categoryId: Long?, val name: String, val sku: String, val modality: String, val baseUnit: String, val stockBaseQty: String, val avgCostPerSaleUnit: String, val salePrice: String, val defaultSaleUnit: String, val lowStockThresholdBase: String, val trackInventory: Boolean, val isActive: Boolean, val createdAt: Long, val updatedAt: Long, val wholesalePricePerSaleUnit: String? = null, val wholesaleMinSaleUnits: String? = null, val usdReferencePrice: String? = null, val imagePath: String? = null, val barcode: String = "")
 @Serializable data class ProductPresentationDto(val id: Long, val productId: Long, val name: String, val baseUnitsPerPresentation: String, val salePrice: String?, val isBuyPresentation: Boolean, val isSellPresentation: Boolean, val isActive: Boolean)
 @Serializable data class SupplierDto(val id: Long, val businessId: Long, val name: String, val phone: String, val address: String, val notes: String, val balanceOwedBase: String, val isActive: Boolean, val createdAt: Long)
 @Serializable data class PurchaseDto(val id: Long, val businessId: Long, val supplierId: Long?, val userId: Long?, val invoiceNumber: String, val purchaseDate: Long, val currencyCode: String, val exchangeRateToBase: String, val subtotalOriginal: String, val discountOriginal: String, val transportCostOriginal: String, val extraExpensesOriginal: String, val totalOriginal: String, val totalConvertedBase: String, val paidAmountBase: String, val pendingDebtBase: String, val paymentMethod: String, val status: String, val notes: String, val createdAt: Long)
@@ -102,6 +106,7 @@ data class FullBackupPayload(
 @Serializable data class ExpenseDto(val id: Long, val businessId: Long, val expenseCategoryId: Long, val userId: Long?, val cashSessionId: Long?, val description: String, val currencyCode: String, val originalAmount: String, val exchangeRateToBase: String, val convertedAmountBase: String, val paymentMethod: String, val paidFromCashDrawer: Boolean, val expenseDate: Long, val status: String, val createdAt: Long)
 @Serializable data class CashSessionDto(val id: Long, val businessId: Long, val openedByUserId: Long?, val closedByUserId: Long?, val openedAt: Long, val closedAt: Long?, val openingCashBase: String, val expectedCashBase: String, val countedCashBase: String?, val differenceBase: String?, val totalCashSalesBase: String, val totalTransferSalesBase: String, val totalCashInflowsBase: String, val totalCashExpensesBase: String, val totalOwnerWithdrawalsBase: String, val status: String, val notes: String)
 @Serializable data class CashMovementDto(val id: Long, val businessId: Long, val cashSessionId: Long, val userId: Long?, val movementType: String, val affectsPhysicalCash: Boolean, val currencyCode: String, val originalAmount: String, val exchangeRateToBase: String, val signedAmountBase: String, val description: String, val referenceType: String?, val referenceId: Long?, val timestamp: Long)
+@Serializable data class CashCountDto(val id: Long, val businessId: Long, val cashSessionId: Long, val userId: Long?, val countsText: String, val countedTotalBase: String, val expectedTotalBase: String, val differenceBase: String, val notes: String, val createdAt: Long)
 @Serializable data class InventoryMovementDto(val id: Long, val businessId: Long, val productId: Long, val userId: Long?, val movementType: String, val quantityBaseDelta: String, val stockAfterBase: String, val enteredQuantity: String, val enteredUnitLabel: String, val appliedEquivalence: String, val unitCostSnapshot: String, val referenceType: String, val referenceId: Long?, val note: String, val timestamp: Long)
 @Serializable data class InventoryAdjustmentDto(val id: Long, val businessId: Long, val productId: Long, val userId: Long?, val previousStockBase: String, val newStockBase: String, val deltaBase: String, val reason: String, val timestamp: Long)
 @Serializable data class AuditLogDto(val id: Long, val businessId: Long, val userId: Long?, val action: String, val entityType: String, val entityId: Long?, val details: String, val timestamp: Long)
@@ -224,8 +229,13 @@ class BackupRepository(
       if (localRestoredUri != null) dto.copy(logoUri = localRestoredUri).toEntity() else dto.toEntity()
     }
 
+    // (1.3.17) Las fotos de producto se restauran a su archivo antes de
+    // insertar los productos, para no dejar rutas rotas.
+    val restoredProducts = restoreProductPhotos(context, payload.products, payload.productPhotosBase64)
+
     db.withTransaction {
       backupDao.clearAuditLogs()
+      backupDao.clearCashCounts()
       backupDao.clearCashMovements()
       backupDao.clearCashSessions()
       backupDao.clearExpenses()
@@ -259,7 +269,7 @@ class BackupRepository(
       backupDao.insertSettings(payload.settings.map { it.toEntity() })
       backupDao.insertExchangeRates(payload.exchangeRates.map { it.toEntity() })
       backupDao.insertCategories(payload.categories.map { it.toEntity() })
-      backupDao.insertProducts(payload.products.map { it.toEntity() })
+      backupDao.insertProducts(restoredProducts.map { it.toEntity() })
       backupDao.insertPresentations(payload.presentations.map { it.toEntity() })
       backupDao.insertSuppliers(payload.suppliers.map { it.toEntity() })
       backupDao.insertPurchases(payload.purchases.map { it.toEntity() })
@@ -273,6 +283,7 @@ class BackupRepository(
       backupDao.insertExpenses(payload.expenses.map { it.toEntity() })
       backupDao.insertCashSessions(payload.cashSessions.map { it.toEntity() })
       backupDao.insertCashMovements(payload.cashMovements.map { it.toEntity() })
+      backupDao.insertCashCounts(payload.cashCounts.map { it.toEntity() })
       backupDao.insertInventoryMovements(payload.inventoryMovements.map { it.toEntity() })
       backupDao.insertInventoryAdjustments(payload.inventoryAdjustments.map { it.toEntity() })
       backupDao.insertAuditLogs(payload.auditLogs.map { it.toEntity() })
@@ -341,6 +352,7 @@ class BackupRepository(
       )
     }
     val logoMap = encodeBusinessLogos(context, businesses)
+    val photoMap = encodeProductPhotos(context, backupDao.getAllProducts())
     return FullBackupPayload(
       businesses = businesses,
       roles = backupDao.getAllRoles().map { it.toDto() },
@@ -364,11 +376,13 @@ class BackupRepository(
       expenses = backupDao.getAllExpenses().map { it.toDto() },
       cashSessions = backupDao.getAllCashSessions().map { it.toDto() },
       cashMovements = backupDao.getAllCashMovements().map { it.toDto() },
+      cashCounts = backupDao.getAllCashCounts().map { it.toDto() },
       inventoryMovements = backupDao.getAllInventoryMovements().map { it.toDto() },
       inventoryAdjustments = backupDao.getAllInventoryAdjustments().map { it.toDto() },
       auditLogs = backupDao.getAllAuditLogs().map { it.toDto() },
       preferences = currentPrefs,
       businessLogosBase64 = logoMap,
+      productPhotosBase64 = photoMap,
     )
   }
 
@@ -387,6 +401,57 @@ class BackupRepository(
       }
     }
     return result
+  }
+
+  /**
+   * (1.3.17) Codifica las fotos de producto para el respaldo, igual que
+   * los logos del negocio: solo se incluye el archivo si existe y pesa
+   * 1.5 MB o menos (las fotos se guardan reducidas, así que casi
+   * siempre entran).
+   */
+  private fun encodeProductPhotos(context: Context?, products: List<ProductEntity>): Map<Long, String> {
+    if (context == null) return emptyMap()
+    val result = mutableMapOf<Long, String>()
+    val encoder = java.util.Base64.getEncoder()
+    for (product in products) {
+      val path = product.imagePath ?: continue
+      runCatching {
+        val file = File(path)
+        if (file.exists() && file.length() in 1..1_500_000) {
+          result[product.id] = encoder.encodeToString(file.readBytes())
+        }
+      }
+    }
+    return result
+  }
+
+  /**
+   * (1.3.17) Restaura las fotos de producto del respaldo: escribe cada
+   * foto en `product_photos/product_<id>.jpg` y devuelve los DTOs con
+   * la ruta corregida. Si una foto no viene en el respaldo pero el
+   * archivo sigue existiendo (restauración en el mismo teléfono), se
+   * conserva la ruta; si no existe, se deja sin foto en vez de dejar
+   * una ruta rota.
+   */
+  private fun restoreProductPhotos(
+    context: Context,
+    products: List<ProductDto>,
+    photos: Map<Long, String>,
+  ): List<ProductDto> {
+    if (products.isEmpty()) return products
+    return products.map { dto ->
+      val path = dto.imagePath ?: return@map dto
+      val file = File(path)
+      if (file.exists()) return@map dto
+      val base64 = photos[dto.id] ?: return@map dto.copy(imagePath = null)
+      runCatching {
+        val bytes = java.util.Base64.getDecoder().decode(base64)
+        val target = com.example.core.common.ProductPhotoStorage.photoFileForProduct(context, dto.id)
+        target.parentFile?.mkdirs()
+        target.writeBytes(bytes)
+        dto.copy(imagePath = target.absolutePath)
+      }.getOrElse { dto.copy(imagePath = null) }
+    }
   }
 }
 
@@ -414,8 +479,8 @@ private fun ExchangeRateDto.toEntity() = ExchangeRateEntity(id, businessId, curr
 private fun CategoryEntity.toDto() = CategoryDto(id, businessId, name, description, colorHex, isActive)
 private fun CategoryDto.toEntity() = CategoryEntity(id, businessId, name, description, colorHex, isActive)
 
-private fun ProductEntity.toDto() = ProductDto(id, businessId, categoryId, name, sku, modality, baseUnit, stockBaseQty.str(), avgCostPerSaleUnit.str(), salePrice.str(), defaultSaleUnit, lowStockThresholdBase.str(), trackInventory, isActive, createdAt, updatedAt)
-private fun ProductDto.toEntity() = ProductEntity(id, businessId, categoryId, name, sku, modality, baseUnit, stockBaseQty.bd(), avgCostPerSaleUnit.bd(), salePrice.bd(), defaultSaleUnit, lowStockThresholdBase.bd(), trackInventory, isActive, createdAt, updatedAt)
+private fun ProductEntity.toDto() = ProductDto(id, businessId, categoryId, name, sku, modality, baseUnit, stockBaseQty.str(), avgCostPerSaleUnit.str(), salePrice.str(), defaultSaleUnit, lowStockThresholdBase.str(), trackInventory, isActive, createdAt, updatedAt, wholesalePricePerSaleUnit?.str(), wholesaleMinSaleUnits?.str(), usdReferencePrice?.str(), imagePath, barcode)
+private fun ProductDto.toEntity() = ProductEntity(id, businessId, categoryId, name, sku, modality, baseUnit, stockBaseQty.bd(), avgCostPerSaleUnit.bd(), salePrice.bd(), defaultSaleUnit, lowStockThresholdBase.bd(), trackInventory, isActive, createdAt, updatedAt, wholesalePricePerSaleUnit?.bd(), wholesaleMinSaleUnits?.bd(), usdReferencePrice?.bd(), imagePath, barcode)
 
 private fun ProductPresentationEntity.toDto() = ProductPresentationDto(id, productId, name, baseUnitsPerPresentation.str(), salePrice?.str(), isBuyPresentation, isSellPresentation, isActive)
 private fun ProductPresentationDto.toEntity() = ProductPresentationEntity(id, productId, name, baseUnitsPerPresentation.bd(), salePrice?.bd(), isBuyPresentation, isSellPresentation, isActive)
@@ -455,6 +520,9 @@ private fun CashSessionDto.toEntity() = CashSessionEntity(id, businessId, opened
 
 private fun CashMovementEntity.toDto() = CashMovementDto(id, businessId, cashSessionId, userId, movementType, affectsPhysicalCash, currencyCode, originalAmount.str(), exchangeRateToBase.str(), signedAmountBase.str(), description, referenceType, referenceId, timestamp)
 private fun CashMovementDto.toEntity() = CashMovementEntity(id, businessId, cashSessionId, userId, movementType, affectsPhysicalCash, currencyCode, originalAmount.bd(), exchangeRateToBase.bd(), signedAmountBase.bd(), description, referenceType, referenceId, timestamp)
+
+private fun CashCountEntity.toDto() = CashCountDto(id, businessId, cashSessionId, userId, countsText, countedTotalBase.str(), expectedTotalBase.str(), differenceBase.str(), notes, createdAt)
+private fun CashCountDto.toEntity() = CashCountEntity(id, businessId, cashSessionId, userId, countsText, countedTotalBase.bd(), expectedTotalBase.bd(), differenceBase.bd(), notes, createdAt)
 
 private fun InventoryMovementEntity.toDto() = InventoryMovementDto(id, businessId, productId, userId, movementType, quantityBaseDelta.str(), stockAfterBase.str(), enteredQuantity.str(), enteredUnitLabel, appliedEquivalence.str(), unitCostSnapshot.str(), referenceType, referenceId, note, timestamp)
 private fun InventoryMovementDto.toEntity() = InventoryMovementEntity(id, businessId, productId, userId, movementType, quantityBaseDelta.bd(), stockAfterBase.bd(), enteredQuantity.bd(), enteredUnitLabel, appliedEquivalence.bd(), unitCostSnapshot.bd(), referenceType, referenceId, note, timestamp)

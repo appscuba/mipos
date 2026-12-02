@@ -7,6 +7,7 @@ import androidx.room.Query
 import com.example.data.local.db.entity.AppSettingsEntity
 import com.example.data.local.db.entity.AuditLogEntity
 import com.example.data.local.db.entity.BusinessEntity
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.CategoryEntity
@@ -99,6 +100,9 @@ interface BackupDao {
   @Query("SELECT * FROM cash_movements ORDER BY id ASC")
   suspend fun getAllCashMovements(): List<CashMovementEntity>
 
+  @Query("SELECT * FROM cash_counts ORDER BY id ASC")
+  suspend fun getAllCashCounts(): List<CashCountEntity>
+
   @Query("SELECT * FROM inventory_movements ORDER BY id ASC")
   suspend fun getAllInventoryMovements(): List<InventoryMovementEntity>
 
@@ -111,6 +115,9 @@ interface BackupDao {
   // --- Clear (child-to-parent order for foreign key safety) ---
   @Query("DELETE FROM audit_logs")
   suspend fun clearAuditLogs()
+
+  @Query("DELETE FROM cash_counts")
+  suspend fun clearCashCounts()
 
   @Query("DELETE FROM cash_movements")
   suspend fun clearCashMovements()
@@ -250,6 +257,9 @@ interface BackupDao {
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertCashMovements(items: List<CashMovementEntity>)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertCashCounts(items: List<CashCountEntity>)
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertInventoryMovements(items: List<InventoryMovementEntity>)

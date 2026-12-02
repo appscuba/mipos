@@ -51,6 +51,13 @@ interface InventoryDao {
   @Query("SELECT * FROM products WHERE id = :productId LIMIT 1")
   suspend fun getProductById(productId: Long): ProductEntity?
 
+  /** (1.3.17) Búsqueda por código de barras para el escaneo en el POS. */
+  @Query("SELECT * FROM products WHERE businessId = :businessId AND barcode = :barcode AND isActive = 1 LIMIT 1")
+  suspend fun getProductByBarcode(businessId: Long, barcode: String): ProductEntity?
+
+  @Query("UPDATE products SET imagePath = :imagePath, updatedAt = :updatedAt WHERE id = :productId")
+  suspend fun updateProductImagePath(productId: Long, imagePath: String?, updatedAt: Long)
+
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertProduct(product: ProductEntity): Long
 

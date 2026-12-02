@@ -60,5 +60,43 @@ object Migrations {
     }
   }
 
-  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+  /**
+   * Migración 3→4 (v1.3.17):
+   * - Foto del producto: columna `imagePath` (ruta en almacenamiento
+   *   interno, null = sin foto).
+   * - Código de barras: columna `barcode` (vacío = sin código) + índice
+   *   por negocio para el escaneo en el POS.
+   * - Arqueo de caja: tabla nueva `cash_counts` con el conteo de billetes
+   *   por denominación, el total contado, el esperado y la diferencia.
+   *
+   * Todo con valores por defecto: ningún dato existente se pierde ni se
+   * modifica; una base v1/v2/v3 llega a v4 por la cadena 1→2→3→4.
+   */
+  val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE products ADD COLUMN imagePath TEXT")
+      db.execSQL("ALTER TABLE products ADD COLUMN barcode TEXT NOT NULL DEFAULT ''")
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_products_businessId_barcode` ON `products` (`businessId`, `barcode`)")
+      db.execSQL(
+        """CREATE TABLE IF NOT EXISTS `cash_counts` (
+          `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+          `businessId` INTEGER NOT NULL,
+          `cashSessionId` INTEGER NOT NULL,
+          `userId` INTEGER,
+          `countsText` TEXT NOT NULL,
+          `countedTotalBase` TEXT NOT NULL,
+          `expectedTotalBase` TEXT NOT NULL,
+          `differenceBase` TEXT NOT NULL,
+          `notes` TEXT NOT NULL,
+          `createdAt` INTEGER NOT NULL,
+          FOREIGN KEY(`businessId`) REFERENCES `businesses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+          FOREIGN KEY(`cashSessionId`) REFERENCES `cash_sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+        )""",
+      )
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_cash_counts_businessId` ON `cash_counts` (`businessId`)")
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_cash_counts_cashSessionId` ON `cash_counts` (`cashSessionId`)")
+    }
+  }
+
+  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

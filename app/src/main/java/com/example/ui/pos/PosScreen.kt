@@ -1,5 +1,9 @@
 package com.example.ui.pos
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,12 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
@@ -61,18 +64,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.ProductPhotoThumb
+import com.google.zxing.BarcodeFormat
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import com.example.ui.history.SaleReceiptDialog
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
@@ -90,6 +99,51 @@ fun PosScreen(
   var showCheckoutDialog by remember { mutableStateOf(false) }
   var showCustomerPicker by remember { mutableStateOf(false) }
   var showQuickCustomerDialog by remember { mutableStateOf(false) }
+
+  // (1.3.17) Escaneo de código de barras con la cámara: abre el selector
+  // de cantidad del producto escaneado, o avisa si no existe.
+  val context = LocalContext.current
+  val scanOptions = remember {
+    ScanOptions().apply {
+      setPrompt("Escanea el código de barras del producto")
+      setBeepEnabled(false)
+      setOrientationLocked(false)
+      setDesiredBarcodeFormats(
+        listOf(
+          BarcodeFormat.EAN_13.name,
+          BarcodeFormat.EAN_8.name,
+          BarcodeFormat.UPC_A.name,
+          BarcodeFormat.UPC_E.name,
+          BarcodeFormat.CODE_128.name,
+          BarcodeFormat.CODE_39.name,
+          BarcodeFormat.ITF.name,
+        ),
+      )
+    }
+  }
+  val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+    result.contents?.let { code ->
+      viewModel.findProductByBarcode(code) { found -> selectingProduct = found }
+    }
+  }
+  val cameraPermissionLauncher = rememberLauncherForActivityResult(
+    ActivityResultContracts.RequestPermission(),
+  ) { granted ->
+    if (granted) {
+      scanLauncher.launch(scanOptions)
+    } else {
+      viewModel.notifyCameraDenied()
+    }
+  }
+  fun scanBarcode() {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+      PackageManager.PERMISSION_GRANTED
+    ) {
+      scanLauncher.launch(scanOptions)
+    } else {
+      cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+  }
 
   LaunchedEffect(state.feedbackMessage) {
     val msg = state.feedbackMessage
@@ -142,6 +196,7 @@ fun PosScreen(
             onProductClick = { selectingProduct = it },
             onQuickAdd = viewModel::quickAddDefaultUnit,
             onQuickDecrement = viewModel::quickDecrementDefaultUnit,
+            onScanBarcode = ::scanBarcode,
             modifier = Modifier.weight(1.35f).fillMaxHeight(),
           )
           Card(
@@ -193,6 +248,7 @@ fun PosScreen(
             onProductClick = { selectingProduct = it },
             onQuickAdd = viewModel::quickAddDefaultUnit,
             onQuickDecrement = viewModel::quickDecrementDefaultUnit,
+            onScanBarcode = ::scanBarcode,
             modifier = Modifier.weight(1f).fillMaxWidth(),
           )
 
@@ -353,6 +409,7 @@ private fun PosCatalogPane(
   onProductClick: (ProductWithDetails) -> Unit,
   onQuickAdd: (ProductWithDetails) -> Unit,
   onQuickDecrement: (ProductWithDetails) -> Unit,
+  onScanBarcode: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   LazyColumn(
@@ -361,15 +418,28 @@ private fun PosCatalogPane(
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
-      OutlinedTextField(
-        value = state.searchQuery,
-        onValueChange = onSearchChange,
-        placeholder = { Text("Buscar producto por nombre o SKU...") },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().testTag("pos_search_input"),
-      )
+      // (1.3.17) Buscar por nombre, SKU o código de barras + escaneo con la cámara.
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = state.searchQuery,
+          onValueChange = onSearchChange,
+          placeholder = { Text("Buscar producto por nombre, SKU o código...") },
+          leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+          singleLine = true,
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.weight(1f).testTag("pos_search_input"),
+        )
+        IconButton(
+          onClick = onScanBarcode,
+          modifier = Modifier.minimumInteractiveComponentSize().testTag("pos_scan_button"),
+        ) {
+          Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear código de barras")
+        }
+      }
     }
 
     // Barra rápida de Cliente para asignar ventas sin buscar en el checkout
@@ -575,20 +645,12 @@ private fun PosProductCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Surface(
-          color = MaterialTheme.colorScheme.primaryContainer,
-          shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.size(40.dp),
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            Icon(
-              imageVector = if (isWeight) Icons.Filled.Scale else Icons.Filled.Inventory2,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(20.dp),
-            )
-          }
-        }
+        // (1.3.17) Miniatura de la foto del producto (o icono de la modalidad).
+        ProductPhotoThumb(
+          imagePath = product.imagePath,
+          isWeight = isWeight,
+          size = 40.dp,
+        )
         Column {
           Text(product.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(

@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Tasas elTOQUE: la sincronización automática solo corre con red conectada. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- (1.3.17) Cámara para la foto del producto y el escaneo de códigos
+         de barras. La cámara no es obligatoria: sin ella la app funciona,
+         solo no se puede tomar foto ni escanear. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".GestorComercialApp"

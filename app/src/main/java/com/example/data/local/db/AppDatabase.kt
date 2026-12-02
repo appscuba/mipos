@@ -17,6 +17,7 @@ import com.example.data.local.db.dao.SecurityDao
 import com.example.data.local.db.entity.AppSettingsEntity
 import com.example.data.local.db.entity.AuditLogEntity
 import com.example.data.local.db.entity.BusinessEntity
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.CategoryEntity
@@ -67,8 +68,9 @@ import com.example.data.local.db.entity.UserEntity
     ExpenseEntity::class,
     CashSessionEntity::class,
     CashMovementEntity::class,
+    CashCountEntity::class,
   ],
-  version = 3,
+  version = 4,
   exportSchema = true,
 )
 @TypeConverters(Converters::class)

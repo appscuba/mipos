@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.example.data.local.db.entity.CashCountEntity
 import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.CustomerEntity
@@ -81,6 +82,16 @@ interface FinanceDao {
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertCashMovement(movement: CashMovementEntity): Long
 
+  // Cash Counts (arqueo, 1.3.17)
+  @Insert(onConflict = OnConflictStrategy.ABORT)
+  suspend fun insertCashCount(count: CashCountEntity): Long
+
+  @Query("SELECT * FROM cash_counts WHERE cashSessionId = :sessionId ORDER BY createdAt DESC, id DESC")
+  fun observeCashCountsForSession(sessionId: Long): Flow<List<CashCountEntity>>
+
+  @Query("SELECT * FROM cash_counts WHERE businessId = :businessId ORDER BY createdAt DESC, id DESC LIMIT :limit")
+  fun observeRecentCashCounts(businessId: Long, limit: Int = 50): Flow<List<CashCountEntity>>
+
   // Customers & Receivable Debts
   @Query("SELECT * FROM customers WHERE businessId = :businessId AND isActive = 1 ORDER BY name ASC")
   fun observeActiveCustomers(businessId: Long): Flow<List<CustomerEntity>>
@@ -117,6 +128,10 @@ interface FinanceDao {
 
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertPayment(payment: PaymentEntity): Long
+
+  /** (1.3.17) Historial de abonos de una deuda: los cobros se guardan como pagos con referenceType DEBT_CUSTOMER y referenceId = id de la deuda. */
+  @Query("SELECT * FROM payments WHERE referenceType = 'DEBT_CUSTOMER' AND referenceId = :debtId ORDER BY paymentDate DESC, id DESC")
+  fun observePaymentsForDebt(debtId: Long): Flow<List<PaymentEntity>>
 
   // Summary helpers
   @Query("SELECT * FROM sales WHERE businessId = :businessId AND status != 'ANNULLED'")

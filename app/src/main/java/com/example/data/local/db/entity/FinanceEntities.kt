@@ -42,6 +42,54 @@ data class DebtEntity(
   val createdAt: Long = System.currentTimeMillis(),
 )
 
+/**
+ * Registro del arqueo de caja al cerrar el día (1.3.17).
+ *
+ * Guarda el conteo de billetes CUP por denominación tal como lo contó el
+ * usuario, junto con el total contado, el efectivo esperado de la sesión
+ * y la diferencia (sobrante/faltante). El conteo por denominación se
+ * guarda como texto compacto «denominación=cantidad;...» (ver
+ * [com.example.core.money.CashCount]); el total y la diferencia quedan
+ * también como columnas para consultarlos sin parsear el texto.
+ */
+@Entity(
+  tableName = "cash_counts",
+  foreignKeys = [
+    ForeignKey(
+      entity = BusinessEntity::class,
+      parentColumns = ["id"],
+      childColumns = ["businessId"],
+      onDelete = ForeignKey.CASCADE,
+    ),
+    ForeignKey(
+      entity = CashSessionEntity::class,
+      parentColumns = ["id"],
+      childColumns = ["cashSessionId"],
+      onDelete = ForeignKey.CASCADE,
+    ),
+  ],
+  indices = [
+    Index(value = ["businessId"]),
+    Index(value = ["cashSessionId"]),
+  ],
+)
+data class CashCountEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val businessId: Long,
+  val cashSessionId: Long,
+  val userId: Long? = null,
+  /** Conteo por denominación, p. ej. «1000=1;500=2;100=5». */
+  val countsText: String,
+  /** Total contado en la moneda base (CUP). */
+  val countedTotalBase: BigDecimal,
+  /** Efectivo esperado de la sesión al cerrar. */
+  val expectedTotalBase: BigDecimal,
+  /** Contado − esperado (positivo = sobrante, negativo = faltante). */
+  val differenceBase: BigDecimal,
+  val notes: String = "",
+  val createdAt: Long = System.currentTimeMillis(),
+)
+
 @Entity(
   tableName = "expense_categories",
   foreignKeys = [

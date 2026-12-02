@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Application
 import android.content.Context
+import com.example.data.backup.AutoBackupScheduler
 import com.example.data.local.db.AppDatabase
 import com.example.data.license.LicenseRepository
 import com.example.data.license.LicenseValidator
@@ -40,11 +41,16 @@ class AppContainer(context: Context) {
     )
   }
   val ratesSyncScheduler: RatesSyncScheduler by lazy { RatesSyncScheduler(context) }
+  /** (1.3.17) Copia de seguridad cifrada automática diaria. */
+  val autoBackupScheduler: AutoBackupScheduler by lazy { AutoBackupScheduler(context) }
   val businessRepository: BusinessRepository by lazy {
     BusinessRepository(db = database, preferences = preferences)
   }
   val inventoryRepository: InventoryRepository by lazy {
-    InventoryRepository(db = database)
+    InventoryRepository(
+      db = database,
+      photosDir = java.io.File(context.filesDir, com.example.core.common.ProductPhotoStorage.DIRECTORY_NAME),
+    )
   }
   val purchaseRepository: PurchaseRepository by lazy {
     PurchaseRepository(db = database)
@@ -73,5 +79,8 @@ class GestorComercialApp : Application() {
   override fun onCreate() {
     super.onCreate()
     container = AppContainer(this)
+    // (1.3.17) Copia automática diaria: es idempotente (KEEP) y no
+    // necesita red; si WorkManager no está listo, no tumba el arranque.
+    container.autoBackupScheduler.schedule()
   }
 }
