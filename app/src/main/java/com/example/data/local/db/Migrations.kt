@@ -25,5 +25,40 @@ object Migrations {
     }
   }
 
-  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+  /**
+   * Migración 2→3 (v1.3.15 corregida): quita la columna sobrante
+   * `autoUpdatePriceWithRate` de products, sin tocar ningún dato.
+   *
+   * Las primeras builds de prueba de la 1.3.15 añadían esa columna: la
+   * migración 1→2 la creaba y la entidad la tenía (el precio del producto
+   * se actualizaba solo con la tasa). La 1.3.15 final la quitó de la
+   * entidad y de la migración, porque el precio sigue manual. Pero la
+   * base de quien instaló una build de prueba quedó en v2 CON la columna,
+   * y Room valida el esquema al abrir: como la columna sobra, rechaza la
+   * base y la app se cierra al arrancar. Esta migración la elimina.
+   *
+   * Si la columna no existe (base v2 de la 1.3.15 final, o actualización
+   * directa v1→v3), no hace nada. DROP COLUMN necesita SQLite 3.35+; la
+   * única base v2 con la columna es la del teléfono de Pedrito (Galaxy
+   * A17, Android 15, SQLite 3.44+), así que es seguro.
+   */
+  val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      val cursor = db.query("PRAGMA table_info(`products`)")
+      var hasColumn = false
+      val nameIndex = cursor.getColumnIndex("name")
+      while (cursor.moveToNext()) {
+        if (cursor.getString(nameIndex) == "autoUpdatePriceWithRate") {
+          hasColumn = true
+          break
+        }
+      }
+      cursor.close()
+      if (hasColumn) {
+        db.execSQL("ALTER TABLE `products` DROP COLUMN `autoUpdatePriceWithRate`")
+      }
+    }
+  }
+
+  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }
