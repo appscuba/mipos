@@ -334,6 +334,7 @@ fun ProductDetailScreen(
       categories = categories,
       gramsPerPound = state.gramsPerPound,
       primaryCurrency = state.primaryCurrency,
+      eltoqueUsdRate = state.eltoqueUsdRate,
       editingItem = detail,
       onSave = { req ->
         viewModel.updateProduct(req) { showEditDialog = false }

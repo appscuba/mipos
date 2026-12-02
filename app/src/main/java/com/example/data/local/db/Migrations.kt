@@ -7,7 +7,8 @@ object Migrations {
   /**
    * Migración 1→2 (v1.3.15, primera migración de la app):
    * - Ventas mayoristas: precio mayorista + cantidad mínima por producto.
-   * - Precio de referencia en USD + interruptor de actualización con elTOQUE.
+   * - Precio de referencia en USD por producto (para «Usar elTOQUE» en la
+   *   edición: el precio en CUP sigue manual, nunca se actualiza solo).
    * - Indicador mayorista por línea de venta (para reportes).
    *
    * Los BigDecimal se guardan como TEXT (ver Converters), por eso las
@@ -20,7 +21,6 @@ object Migrations {
       db.execSQL("ALTER TABLE products ADD COLUMN wholesalePricePerSaleUnit TEXT")
       db.execSQL("ALTER TABLE products ADD COLUMN wholesaleMinSaleUnits TEXT")
       db.execSQL("ALTER TABLE products ADD COLUMN usdReferencePrice TEXT")
-      db.execSQL("ALTER TABLE products ADD COLUMN autoUpdatePriceWithRate INTEGER NOT NULL DEFAULT 0")
       db.execSQL("ALTER TABLE sale_details ADD COLUMN isWholesale INTEGER NOT NULL DEFAULT 0")
     }
   }

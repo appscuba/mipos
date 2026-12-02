@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.cost.CostEngine
 import com.example.core.money.MoneyMath
-import com.example.core.pricing.EffectivePrice
 import com.example.core.pricing.WholesalePricing
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.BusinessEntity
@@ -262,7 +261,6 @@ class PosViewModel(
         enteredQuantity = enteredQuantity,
         conversionFactorToBase = conversionFactorToBase,
         overrideUnitSalePriceBase = overrideUnitSalePriceBase,
-        rates = state.exchangeRates,
         gramsPerPound = state.gramsPerPound,
       )
       // Merge identical product + unitLabel + override price if already in cart
@@ -288,7 +286,6 @@ class PosViewModel(
             enteredQuantity = mergedQty,
             conversionFactorToBase = old.conversionFactorToBase,
             overrideUnitSalePriceBase = old.overrideUnitSalePriceBase,
-            rates = state.exchangeRates,
             gramsPerPound = state.gramsPerPound,
           )
           list[existingIndex] = old.copy(
@@ -319,18 +316,19 @@ class PosViewModel(
   /**
    * Decide el precio de una línea: mayorista si la cantidad en unidades de
    * venta alcanza la mínima del producto (y no es una presentación con
-   * precio propio), y precio minorista efectivo (USD × tasa si el producto
-   * tiene activada la actualización con elTOQUE).
+   * precio propio), y precio minorista = el precio guardado del producto.
+   * El precio NUNCA se actualiza solo con elTOQUE (1.3.15, corrección de
+   * Pedrito): el dueño lo pone a mano, o lo calcula con «Usar elTOQUE» en
+   * la edición del producto.
    */
   private fun resolveLinePricing(
     product: ProductEntity,
     enteredQuantity: BigDecimal,
     conversionFactorToBase: BigDecimal,
     overrideUnitSalePriceBase: BigDecimal?,
-    rates: List<ExchangeRateEntity>,
     gramsPerPound: BigDecimal,
   ): Triple<Boolean, BigDecimal?, BigDecimal> {
-    val effectivePrice = EffectivePrice.resolve(product, rates)
+    val effectivePrice = product.salePrice
     if (overrideUnitSalePriceBase != null) {
       return Triple(false, null, effectivePrice)
     }
@@ -420,7 +418,6 @@ class PosViewModel(
               enteredQuantity = newQty,
               conversionFactorToBase = item.conversionFactorToBase,
               overrideUnitSalePriceBase = item.overrideUnitSalePriceBase,
-              rates = state.exchangeRates,
               gramsPerPound = state.gramsPerPound,
             )
             item.copy(

@@ -166,7 +166,7 @@ class Migration1To2Test {
     try {
       // Las columnas nuevas existen con sus valores por defecto.
       val cursor = db.openHelper.readableDatabase.query(
-        "SELECT name, stockBaseQty, wholesalePricePerSaleUnit, wholesaleMinSaleUnits, usdReferencePrice, autoUpdatePriceWithRate FROM products WHERE id = 1",
+        "SELECT name, stockBaseQty, wholesalePricePerSaleUnit, wholesaleMinSaleUnits, usdReferencePrice FROM products WHERE id = 1",
       )
       assertTrue(cursor.moveToFirst())
       assertEquals("Azúcar", cursor.getString(0))
@@ -174,7 +174,6 @@ class Migration1To2Test {
       assertTrue(cursor.isNull(2))
       assertTrue(cursor.isNull(3))
       assertTrue(cursor.isNull(4))
-      assertEquals(0, cursor.getInt(5))
       cursor.close()
 
       val detailCursor = db.openHelper.readableDatabase.query(
@@ -196,7 +195,6 @@ class Migration1To2Test {
           wholesalePricePerSaleUnit = BigDecimal("470"),
           wholesaleMinSaleUnits = BigDecimal("10"),
           usdReferencePrice = BigDecimal("1.25"),
-          autoUpdatePriceWithRate = true,
         ),
       )
       val saved = db.inventoryDao().getProductById(newId)
@@ -204,7 +202,6 @@ class Migration1To2Test {
       assertEquals(0, BigDecimal("470").compareTo(saved?.wholesalePricePerSaleUnit))
       assertEquals(0, BigDecimal("10").compareTo(saved?.wholesaleMinSaleUnits))
       assertEquals(0, BigDecimal("1.25").compareTo(saved?.usdReferencePrice))
-      assertEquals(true, saved?.autoUpdatePriceWithRate)
     } finally {
       db.close()
       file.delete()

@@ -69,7 +69,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
-import com.example.core.pricing.EffectivePrice
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
@@ -298,7 +297,6 @@ fun PosScreen(
       gramsPerPound = state.gramsPerPound,
       primaryCurrency = state.primaryCurrency,
       allowNegativeStock = state.allowNegativeStock,
-      effectiveSalePrice = EffectivePrice.resolve(item.product, state.exchangeRates),
       onAddToCart = { unitLabel, qty, factor, overridePrice ->
         viewModel.addItemToCart(
           productWithDetails = item,
@@ -517,7 +515,7 @@ private fun PosCatalogPane(
           inCartDefaultQty = inCartQty,
           gramsPerPound = state.gramsPerPound,
           primaryCurrency = state.primaryCurrency,
-          effectiveSalePrice = EffectivePrice.resolve(item.product, state.exchangeRates),
+          effectiveSalePrice = item.product.salePrice,
           onClick = { onProductClick(item) },
           onQuickAdd = { onQuickAdd(item) },
           onQuickDecrement = { onQuickDecrement(item) },

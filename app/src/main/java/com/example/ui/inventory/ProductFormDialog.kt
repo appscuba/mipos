@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.core.money.MoneyMath
+import com.example.core.pricing.ElToquePrice
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CategoryEntity
 import com.example.data.repository.PresentationDraft
@@ -71,6 +72,8 @@ fun ProductFormDialog(
   gramsPerPound: BigDecimal,
   primaryCurrency: String,
   editingItem: ProductWithDetails? = null,
+  /** Tasa USD actual de elTOQUE (referencia del último sync), o null si no hay. */
+  eltoqueUsdRate: BigDecimal? = null,
   onSave: (SaveProductRequest) -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -100,11 +103,11 @@ fun ProductFormDialog(
   var wholesaleMinText by remember {
     mutableStateOf(editingItem?.product?.wholesaleMinSaleUnits?.let { MoneyMath.formatQuantity(it) }.orEmpty())
   }
-  // (1.3.15) Precio de referencia en USD + actualización con elTOQUE.
+  // (1.3.15) Precio de referencia en USD (editable). El precio en CUP NO
+  // se actualiza solo: el dueño lo pone a mano, o toca «Usar elTOQUE».
   var usdReferenceText by remember {
     mutableStateOf(editingItem?.product?.usdReferencePrice?.let { MoneyMath.formatQuantity(it) }.orEmpty())
   }
-  var autoUpdatePrice by remember { mutableStateOf(editingItem?.product?.autoUpdatePriceWithRate ?: false) }
   var initialStockText by remember { mutableStateOf("") }
   var initialUnitOption by remember {
     mutableStateOf(if (initialModality == ProductModality.WEIGHT) "lb" else "u")
@@ -389,30 +392,14 @@ fun ProductFormDialog(
             }
           }
 
-          // (1.3.15) Precio en dólares con elTOQUE: el dueño tiene el control
-          // total; por producto decide si su precio se actualiza con la tasa.
+          // (1.3.15) Precio en dólares con elTOQUE: referencia manual.
+          // El precio en CUP no cambia solo: el dueño lo pone a mano, o
+          // toca «Usar elTOQUE» para calcular USD × tasa actual y revisarlo.
           if (primaryCurrency == "CUP") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
               Text(
                 text = "Precio en dólares con elTOQUE (opcional)",
                 style = MaterialTheme.typography.labelLarge,
-              )
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Text("Actualizar precio con elTOQUE", style = MaterialTheme.typography.bodyMedium)
-                Switch(
-                  checked = autoUpdatePrice,
-                  onCheckedChange = { autoUpdatePrice = it },
-                  modifier = Modifier.testTag("product_auto_update_switch"),
-                )
-              }
-              Text(
-                text = "Con el interruptor activo, el precio en CUP se calcula como el precio en USD × la tasa USD vigente, y cambia en los dos sentidos: si la tasa sube, sube; si baja, baja. Sin el interruptor, el precio sigue fijo.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               OutlinedTextField(
                 value = usdReferenceText,
@@ -424,6 +411,43 @@ fun ProductFormDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("product_usd_price_input"),
+              )
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                OutlinedButton(
+                  onClick = {
+                    val usd = MoneyMath.parseMoneyOrNull(usdReferenceText)
+                    val cup = ElToquePrice.computeCupPrice(usd, eltoqueUsdRate)
+                    if (cup != null) {
+                      salePriceText = MoneyMath.formatQuantity(cup)
+                      errorText = null
+                    }
+                  },
+                  enabled = eltoqueUsdRate != null &&
+                    (MoneyMath.parseMoneyOrNull(usdReferenceText) ?: BigDecimal.ZERO) > BigDecimal.ZERO,
+                  modifier = Modifier.testTag("product_use_eltoque_button"),
+                ) {
+                  Text("Usar elTOQUE")
+                }
+                if (eltoqueUsdRate != null) {
+                  Text(
+                    text = "Tasa actual: ${MoneyMath.format(eltoqueUsdRate, "CUP")} por USD",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+              Text(
+                text = if (eltoqueUsdRate != null) {
+                  "El precio en CUP no cambia solo: lo defines tú a mano. Con «Usar elTOQUE» se calcula como precio en USD × tasa actual de elTOQUE y se pone en el campo de precio para que lo revises y lo ajustes si quieres."
+                } else {
+                  "Sin tasa USD de elTOQUE: actualiza las tasas en Monedas para poder usar «Usar elTOQUE»."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
           }
@@ -731,10 +755,6 @@ fun ProductFormDialog(
                   errorText = "El precio de referencia en USD no puede ser negativo."
                   return@Button
                 }
-                autoUpdatePrice && (usdRef == null || usdRef <= BigDecimal.ZERO) -> {
-                  errorText = "Para actualizar con elTOQUE define el precio de referencia en USD."
-                  return@Button
-                }
               }
               onSave(
                 SaveProductRequest(
@@ -756,7 +776,6 @@ fun ProductFormDialog(
                   wholesalePricePerSaleUnit = wholesalePrice,
                   wholesaleMinSaleUnits = wholesaleMin,
                   usdReferencePrice = usdRef,
-                  autoUpdatePriceWithRate = autoUpdatePrice,
                 ),
               )
             },

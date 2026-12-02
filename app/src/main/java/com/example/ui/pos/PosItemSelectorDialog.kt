@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.core.cost.CostEngine
 import com.example.core.money.MoneyMath
-import com.example.core.pricing.EffectivePrice
 import com.example.core.pricing.WholesalePricing
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
@@ -167,9 +166,6 @@ fun PosItemSelectorDialog(
   } else {
     "${MoneyMath.formatQuantity(baseDeducted)} ${product.baseUnit}"
   }
-  val priceFollowsRate = product.autoUpdatePriceWithRate &&
-    effectiveSalePrice.compareTo(product.salePrice) != 0
-
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(product.name) },
@@ -179,8 +175,7 @@ fun PosItemSelectorDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text(
-          text = "Disponible: $stockDisplay • Precio base: ${MoneyMath.format(effectiveSalePrice, primaryCurrency)}" +
-            if (priceFollowsRate) " (actualizado con elTOQUE)" else "",
+          text = "Disponible: $stockDisplay • Precio base: ${MoneyMath.format(effectiveSalePrice, primaryCurrency)}",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
