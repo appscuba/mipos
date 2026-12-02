@@ -40,7 +40,7 @@ object ReportXlsxModel {
       listOf(XlsxCell.text("Retiros del dueño"), XlsxCell.money(snapshot.ownerWithdrawalsBase)),
     )
     if (snapshot.expenseBreakdown.isNotEmpty()) {
-      summaryRows += listOf()
+      summaryRows.add(emptyList())
       summaryRows += listOf(XlsxCell.header("Gastos por categoría"), XlsxCell.header("Total (${snapshot.primaryCurrency})"))
       for (expense in snapshot.expenseBreakdown) {
         summaryRows += listOf(
@@ -50,7 +50,7 @@ object ReportXlsxModel {
       }
     }
     if (snapshot.paymentMethodTotals.isNotEmpty()) {
-      summaryRows += listOf()
+      summaryRows.add(emptyList())
       summaryRows += listOf(XlsxCell.header("Ingresos por forma de pago"), XlsxCell.header("Total (${snapshot.primaryCurrency})"))
       for ((method, total) in snapshot.paymentMethodTotals) {
         summaryRows += listOf(XlsxCell.text(method), XlsxCell.money(total))
