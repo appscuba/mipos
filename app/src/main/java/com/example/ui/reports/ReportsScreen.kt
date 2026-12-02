@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -135,43 +134,10 @@ fun ReportsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item {
-          // (1.3.15) En un teléfono estrecho (360 dp) el título y los dos
-          // botones no caben en una sola fila: el último botón se salía de
-          // la pantalla y se leía «Exp» / «orta». El título va en su línea
-          // (con ellipsis por seguridad) y los botones en su propia fila,
-          // cada uno con la mitad del ancho, con su texto completo.
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-              "Período de Análisis",
-              style = MaterialTheme.typography.titleMedium,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            if (report != null) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                // (1.3.15) Reporte en PDF con encabezado, tablas y pie.
-                OutlinedButton(
-                  onClick = { sharePdfReport() },
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("reports_pdf_button"),
-                ) {
-                  Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                  Spacer(Modifier.width(6.dp))
-                  Text("PDF", maxLines = 1)
-                }
-                OutlinedButton(
-                  onClick = { showExportDialog = true },
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("reports_share_button"),
-                ) {
-                  Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                  Spacer(Modifier.width(6.dp))
-                  Text("Exportar", maxLines = 1)
-                }
-              }
-            }
-          }
+          ReportsHeader(
+            hasReport = report != null,
+            onExportClick = { showExportDialog = true },
+          )
           Spacer(Modifier.height(6.dp))
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportPeriodPreset.entries.forEach { preset ->
@@ -320,6 +286,43 @@ fun ReportsScreen(
             }
           }
         }
+      }
+    }
+  }
+}
+
+/**
+ * Encabezado de Reportes (1.3.15): UN SOLO botón «Exportar». El diálogo
+ * ofrece PDF o Excel; no hay botón PDF directo. En un teléfono estrecho
+ * (360 dp) el título y el botón comparten la fila: el título toma lo que
+ * queda (con ellipsis por seguridad) y el botón se ve entero, sin recortes.
+ */
+@Composable
+fun ReportsHeader(
+  hasReport: Boolean,
+  onExportClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      "Período de Análisis",
+      style = MaterialTheme.typography.titleMedium,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f, fill = false),
+    )
+    if (hasReport) {
+      OutlinedButton(
+        onClick = onExportClick,
+        modifier = Modifier.height(48.dp).testTag("reports_share_button"),
+      ) {
+        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Exportar", maxLines = 1)
       }
     }
   }
