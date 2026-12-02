@@ -68,6 +68,7 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.local.db.entity.SupplierEntity
 import com.example.data.repository.SupplierDetailSnapshot
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.MoneyText
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -142,13 +143,13 @@ fun SuppliersScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Column {
+              Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
                   text = "Cuentas por Pagar",
                   style = MaterialTheme.typography.labelMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
+                MoneyText(
                   text = MoneyMath.format(state.totalOwedBase, state.primaryCurrency),
                   style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                   color = if (state.totalOwedBase > BigDecimal.ZERO) {
@@ -156,7 +157,7 @@ fun SuppliersScreen(
                   } else {
                     MaterialTheme.colorScheme.tertiary
                   },
-                  modifier = Modifier.testTag("suppliers_total_owed"),
+                  testTag = "suppliers_total_owed",
                 )
               }
               Surface(
@@ -342,6 +343,8 @@ private fun SupplierCard(
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
           color = if (hasDebt) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+          maxLines = 1,
+          softWrap = false,
         )
       }
     }
@@ -449,7 +452,7 @@ private fun SupplierDetailDialog(
         if (supplier.address.isNotBlank()) {
           Text("Dirección: ${supplier.address}", style = MaterialTheme.typography.bodySmall)
         }
-        Text(
+        MoneyText(
           text = "Saldo adeudado: ${MoneyMath.format(supplier.balanceOwedBase, primaryCurrency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
@@ -587,7 +590,7 @@ private fun PaySupplierDebtDialog(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text(
+        MoneyText(
           text = "Saldo pendiente: ${MoneyMath.format(debt.remainingBase, primaryCurrency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,

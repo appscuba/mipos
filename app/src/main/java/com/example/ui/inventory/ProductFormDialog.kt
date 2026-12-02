@@ -78,10 +78,8 @@ import com.example.data.repository.PresentationDraft
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.SaveProductRequest
+import com.example.ui.components.BarcodeScannerSheet
 import com.example.ui.components.SelectedGreenChipColors
-import com.google.zxing.BarcodeFormat
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import java.io.File
 import java.math.BigDecimal
 import kotlinx.coroutines.launch
@@ -140,27 +138,8 @@ fun ProductFormDialog(
   ) { success ->
     if (success) pendingCameraUri?.let { copyPhoto(it) }
   }
-  val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-    result.contents?.let { barcode = it }
-  }
-  val scanOptions = remember {
-    ScanOptions().apply {
-      setPrompt("Escanea el código de barras del producto")
-      setBeepEnabled(false)
-      setOrientationLocked(false)
-      setDesiredBarcodeFormats(
-        listOf(
-          BarcodeFormat.EAN_13.name,
-          BarcodeFormat.EAN_8.name,
-          BarcodeFormat.UPC_A.name,
-          BarcodeFormat.UPC_E.name,
-          BarcodeFormat.CODE_128.name,
-          BarcodeFormat.CODE_39.name,
-          BarcodeFormat.ITF.name,
-        ),
-      )
-    }
-  }
+  // (1.3.18) Escáner en hoja inferior (no a pantalla completa).
+  var showScanner by remember { mutableStateOf(false) }
   fun launchCameraPhoto() {
     val imagesDir = File(context.cacheDir, "images").apply { mkdirs() }
     val file = File(imagesDir, "product_photo_${System.currentTimeMillis()}.jpg")
@@ -172,12 +151,9 @@ fun ProductFormDialog(
     ActivityResultContracts.RequestPermission(),
   ) { granted ->
     if (granted) {
-      when (pendingCameraAction) {
-        "photo" -> launchCameraPhoto()
-        "scan" -> scanLauncher.launch(scanOptions)
-      }
+      if (pendingCameraAction == "photo") launchCameraPhoto()
     } else {
-      errorText = "Sin permiso de cámara no se puede tomar la foto ni escanear."
+      errorText = "Sin permiso de cámara no se puede tomar la foto."
     }
     pendingCameraAction = null
   }
@@ -373,7 +349,7 @@ fun ProductFormDialog(
               modifier = Modifier.weight(1f).testTag("product_barcode_input"),
             )
             IconButton(
-              onClick = { withCamera("scan") { scanLauncher.launch(scanOptions) } },
+              onClick = { showScanner = true },
               modifier = Modifier.minimumInteractiveComponentSize().testTag("product_barcode_scan_button"),
             ) {
               Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear código de barras")
@@ -1002,5 +978,17 @@ fun ProductFormDialog(
         }
       }
     }
+  }
+
+  // (1.3.18) Escáner en hoja inferior: el código escaneado o escrito
+  // a mano rellena el campo de código de barras.
+  if (showScanner) {
+    BarcodeScannerSheet(
+      onCode = { code ->
+        barcode = code
+        showScanner = false
+      },
+      onDismiss = { showScanner = false },
+    )
   }
 }

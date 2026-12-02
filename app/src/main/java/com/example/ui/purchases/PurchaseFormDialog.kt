@@ -69,7 +69,7 @@ import com.example.data.repository.ConfirmPurchaseRequest
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.PurchaseLineInput
-import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.MoneyRow
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -751,19 +751,14 @@ private fun SummaryLine(
   value: String,
   highlight: Boolean = false,
 ) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(label, style = MaterialTheme.typography.bodySmall)
-    Text(
-      text = value,
-      style = MonoMetricMedium,
-      fontWeight = FontWeight.Bold,
-      color = if (highlight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-    )
-  }
+  // (1.3.18) MoneyRow: el monto nunca se parte ni se monta sobre la etiqueta.
+  MoneyRow(
+    label = label,
+    amount = value,
+    labelStyle = MaterialTheme.typography.bodySmall,
+    amountFontWeight = FontWeight.Bold,
+    amountColor = if (highlight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+  )
 }
 
 @Composable

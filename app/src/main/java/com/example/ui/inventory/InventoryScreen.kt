@@ -59,6 +59,7 @@ import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.MoneyText
 import com.example.ui.components.ProductPhotoThumb
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
@@ -130,17 +131,17 @@ fun InventoryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                   Text(
                     text = "Valor del Inventario",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalInventoryValueBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("inventory_total_value"),
+                    testTag = "inventory_total_value",
                   )
                 }
                 OutlinedButton(
@@ -419,11 +420,15 @@ private fun ProductInventoryCard(
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            softWrap = false,
           )
           Text(
             text = "Costo: ${MoneyMath.format(product.avgCostPerSaleUnit, primaryCurrency)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
           )
         }
       }

@@ -42,8 +42,8 @@ import com.example.core.pricing.WholesalePricing
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.MoneyRow
 import com.example.ui.components.ProductPhotoThumb
-import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 
@@ -288,39 +288,25 @@ fun PosItemSelectorDialog(
           shape = MaterialTheme.shapes.small,
         ) {
           Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text("Equivale a:", style = MaterialTheme.typography.bodySmall)
-              Text(
-                equivalenceDisplay,
-                style = MonoMetricMedium,
-              )
-            }
+            MoneyRow(label = "Equivale a:", amount = equivalenceDisplay)
             if (isWholesale) {
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                  "Precio aplicado:",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.tertiary,
-                )
-                Text(
-                  "Mayorista ${MoneyMath.format(wholesalePrice!!, primaryCurrency)}",
-                  style = MonoMetricMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.tertiary,
-                  modifier = Modifier.testTag("pos_wholesale_badge"),
-                )
-              }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text("Subtotal:", style = MaterialTheme.typography.titleSmall)
-              Text(
-                text = MoneyMath.format(lineTotalPreview, primaryCurrency),
-                style = MonoMetricMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.testTag("pos_item_subtotal_preview"),
+              MoneyRow(
+                label = "Precio aplicado:",
+                amount = "Mayorista ${MoneyMath.format(wholesalePrice!!, primaryCurrency)}",
+                labelColor = MaterialTheme.colorScheme.tertiary,
+                amountFontWeight = FontWeight.Bold,
+                amountColor = MaterialTheme.colorScheme.tertiary,
+                testTag = "pos_wholesale_badge",
               )
             }
+            MoneyRow(
+              label = "Subtotal:",
+              amount = MoneyMath.format(lineTotalPreview, primaryCurrency),
+              labelStyle = MaterialTheme.typography.titleSmall,
+              amountFontWeight = FontWeight.Bold,
+              amountColor = MaterialTheme.colorScheme.primary,
+              testTag = "pos_item_subtotal_preview",
+            )
           }
         }
 

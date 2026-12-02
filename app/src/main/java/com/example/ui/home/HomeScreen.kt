@@ -50,6 +50,7 @@ import coil.compose.AsyncImage
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.repository.BusinessWorkspaceSnapshot
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.io.File
@@ -349,7 +350,7 @@ private fun KpiStatCard(
           }
         }
       }
-      Text(
+      MoneyText(
         text = value,
         style = MonoMetricLarge,
         color = MaterialTheme.colorScheme.onSurface,

@@ -59,12 +59,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.PurchaseWithSupplier
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.MoneyText
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
@@ -135,26 +137,29 @@ fun PurchasesScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                   Text(
                     text = "Compras Confirmadas",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalConfirmedBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("purchases_total_confirmed"),
+                    testTag = "purchases_total_confirmed",
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(
+                  horizontalAlignment = Alignment.End,
+                  modifier = Modifier.weight(1f, fill = false),
+                ) {
                   Text(
                     text = "Por pagar a proveedores",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalPendingDebtBase, state.primaryCurrency),
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
@@ -163,6 +168,7 @@ fun PurchasesScreen(
                     } else {
                       MaterialTheme.colorScheme.tertiary
                     },
+                    textAlign = TextAlign.End,
                   )
                 }
               }
@@ -356,8 +362,8 @@ private fun PurchaseCard(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column {
-          Text(
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+          MoneyText(
             text = MoneyMath.format(p.totalOriginal, p.currencyCode),
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,

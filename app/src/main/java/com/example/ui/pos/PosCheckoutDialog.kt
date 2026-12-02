@@ -62,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -69,6 +70,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.core.money.MoneyMath
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.SalePaymentInput
+import com.example.ui.components.MoneyRow
+import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
@@ -586,6 +589,9 @@ fun PosCartCheckoutContent(
                   Text(
                     text = "${p.paymentMethod}: ${MoneyMath.format(p.originalAmount, p.currencyCode)} (${MoneyMath.format(baseVal, state.primaryCurrency)})",
                     style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                   )
                   IconButton(
                     onClick = { mixedPayments.removeAt(idx) },
@@ -618,12 +624,26 @@ fun PosCartCheckoutContent(
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                  text = "${MoneyMath.formatQuantity(line.enteredQuantity)} ${line.unitLabel} • ${MoneyMath.format(line.lineTotalBase, state.primaryCurrency)}" +
-                    if (line.isWholesale) " • Mayorista" else "",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = if (line.isWholesale) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(
+                    text = "${MoneyMath.formatQuantity(line.enteredQuantity)} ${line.unitLabel}" +
+                      if (line.isWholesale) " • Mayorista" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (line.isWholesale) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                  )
+                  MoneyText(
+                    text = MoneyMath.format(line.lineTotalBase, state.primaryCurrency),
+                    style = MaterialTheme.typography.bodySmall.merge(MonoMetricMedium),
+                    color = if (line.isWholesale) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                  )
+                }
               }
               Row(verticalAlignment = Alignment.CenterVertically) {
                 val step = when (line.unitLabel) {
@@ -718,6 +738,7 @@ fun PosCartCheckoutContent(
               Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f, fill = false),
               ) {
                 Icon(
                   Icons.Filled.Payments,
@@ -730,49 +751,40 @@ fun PosCartCheckoutContent(
                   style = MaterialTheme.typography.labelLarge,
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
-              Text(
+              MoneyText(
                 text = MoneyMath.format(changePreview, state.primaryCurrency),
                 style = MaterialTheme.typography.titleMedium.merge(MonoMetricMedium),
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.testTag("pos_change_to_return_text"),
+                textAlign = TextAlign.End,
+                testTag = "pos_change_to_return_text",
+                modifier = Modifier.weight(1f),
               )
             }
           }
         } else if (pendingDebtPreview > BigDecimal.ZERO && paymentMode != CheckoutPaymentMode.CREDIT) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Text(
-              text = "Saldo pendiente (crédito)",
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.error,
-            )
-            Text(
-              text = MoneyMath.format(pendingDebtPreview, state.primaryCurrency),
-              style = MonoMetricMedium,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.error,
-            )
-          }
-        }
-
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text("Total a cobrar", style = MaterialTheme.typography.titleSmall)
-          Text(
-            text = MoneyMath.format(state.totalBase, state.primaryCurrency),
-            style = MaterialTheme.typography.titleMedium.merge(MonoMetricMedium),
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+          MoneyRow(
+            label = "Saldo pendiente (crédito)",
+            amount = MoneyMath.format(pendingDebtPreview, state.primaryCurrency),
+            labelStyle = MaterialTheme.typography.labelMedium,
+            labelColor = MaterialTheme.colorScheme.error,
+            amountFontWeight = FontWeight.Bold,
+            amountColor = MaterialTheme.colorScheme.error,
           )
         }
+
+        MoneyRow(
+          label = "Total a cobrar",
+          amount = MoneyMath.format(state.totalBase, state.primaryCurrency),
+          labelStyle = MaterialTheme.typography.titleSmall,
+          amountStyle = MaterialTheme.typography.titleMedium.merge(MonoMetricMedium),
+          amountFontWeight = FontWeight.Bold,
+          amountColor = MaterialTheme.colorScheme.primary,
+        )
 
         if (pendingDebtPreview > BigDecimal.ZERO && state.selectedCustomerId == null) {
           Text(

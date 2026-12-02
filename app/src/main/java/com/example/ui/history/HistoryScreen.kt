@@ -334,8 +334,8 @@ private fun SaleHistoryCard(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column {
-          Text(
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+          MoneyText(
             text = MoneyMath.format(s.totalBase, primaryCurrency),
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,

@@ -75,6 +75,7 @@ import com.example.data.local.db.entity.ExpenseCategoryEntity
 import com.example.data.repository.CashAdjustmentType
 import com.example.data.repository.ExpenseWithCategory
 import androidx.compose.ui.text.style.TextAlign
+import com.example.ui.components.MoneyRow
 import com.example.ui.components.MoneyText
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
@@ -557,10 +558,13 @@ private fun SalaryExpenseDialog(
           else -> OutlinedTextField(value = fixedAmount, onValueChange = { fixedAmount = it }, label = { Text("Salario fijo ($primaryCurrency)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
         }
         HorizontalDivider()
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          Text("Total a registrar", fontWeight = FontWeight.SemiBold)
-          Text(MoneyMath.format(amount, primaryCurrency), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        }
+        MoneyRow(
+          label = "Total a registrar",
+          amount = MoneyMath.format(amount, primaryCurrency),
+          labelStyle = MaterialTheme.typography.bodyMedium,
+          amountFontWeight = FontWeight.Bold,
+          amountColor = MaterialTheme.colorScheme.primary,
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
           Column(modifier = Modifier.weight(1f)) {
             Text("Descontar de caja", style = MaterialTheme.typography.bodyMedium)
@@ -648,6 +652,8 @@ private fun ExpenseCard(
         style = MonoMetricMedium,
         fontWeight = FontWeight.Bold,
         color = if (isAnnulled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        maxLines = 1,
+        softWrap = false,
       )
     }
   }

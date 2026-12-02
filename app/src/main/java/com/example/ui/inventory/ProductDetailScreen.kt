@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -206,6 +207,8 @@ fun ProductDetailScreen(
                     Text(
                       MoneyMath.format(product.salePrice, state.primaryCurrency),
                       style = MonoMetricMedium,
+                      maxLines = 1,
+                      softWrap = false,
                     )
                   }
                   Column(horizontalAlignment = Alignment.End) {
@@ -213,6 +216,8 @@ fun ProductDetailScreen(
                     Text(
                       MoneyMath.format(product.avgCostPerSaleUnit, state.primaryCurrency),
                       style = MonoMetricMedium,
+                      maxLines = 1,
+                      softWrap = false,
                     )
                   }
                 }
@@ -426,11 +431,16 @@ private fun MovementKardexCard(
         Text(
           text = movementTypeLabel(mov.movementType),
           style = MaterialTheme.typography.titleSmall,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
         )
         Text(
           text = "$deltaPrefix${MoneyMath.formatQuantity(mov.quantityBaseDelta)} $baseUnit",
           style = MonoMetricMedium,
           color = if (isPositive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
+          maxLines = 1,
+          softWrap = false,
         )
       }
       Row(
@@ -441,11 +451,16 @@ private fun MovementKardexCard(
           text = "${MoneyMath.formatQuantity(mov.enteredQuantity)} ${mov.enteredUnitLabel} (Equiv: ${MoneyMath.formatQuantity(mov.appliedEquivalence)} $baseUnit)",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
         )
         Text(
           text = "Saldo: ${MoneyMath.formatQuantity(mov.stockAfterBase)} $baseUnit",
           style = MaterialTheme.typography.bodySmall,
           fontWeight = FontWeight.SemiBold,
+          maxLines = 1,
+          softWrap = false,
         )
       }
       if (mov.note.isNotBlank()) {

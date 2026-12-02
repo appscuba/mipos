@@ -76,6 +76,7 @@ import com.example.data.local.db.entity.DebtEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.CustomerDetailSnapshot
 import com.example.ui.theme.MonoMetricMedium
+import com.example.ui.components.MoneyText
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -156,13 +157,13 @@ fun CustomersScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Column {
+              Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
                   text = "Cuentas por Cobrar (Fiados)",
                   style = MaterialTheme.typography.labelMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
+                MoneyText(
                   text = MoneyMath.format(state.totalReceivableBase, state.primaryCurrency),
                   style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                   color = if (state.totalReceivableBase > BigDecimal.ZERO) {
@@ -404,6 +405,8 @@ private fun CustomerCard(
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
           color = if (hasDebt) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+          maxLines = 1,
+          softWrap = false,
         )
       }
     }
@@ -564,14 +567,14 @@ private fun CustomerDetailDialog(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Column {
+              Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text("Saldo por cobrar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
+                MoneyText(
                   text = MoneyMath.format(customer.debtBalanceBase, primaryCurrency),
                   style = MonoMetricMedium,
                   fontWeight = FontWeight.Bold,
                   color = if (customer.debtBalanceBase > BigDecimal.ZERO) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
-                  modifier = Modifier.testTag("customer_detail_balance"),
+                  testTag = "customer_detail_balance",
                 )
               }
               Button(
@@ -677,6 +680,8 @@ private fun CustomerDetailDialog(
                           text = MoneyMath.format(payment.convertedAmountBase, primaryCurrency),
                           style = MonoMetricMedium,
                           color = MaterialTheme.colorScheme.tertiary,
+                          maxLines = 1,
+                          softWrap = false,
                         )
                         Text(
                           text = when (payment.paymentMethod) {

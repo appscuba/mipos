@@ -59,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.CashCount
@@ -68,7 +70,9 @@ import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.CashSessionEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.repository.CashAdjustmentType
-import com.example.ui.theme.MonoMetricLarge
+import com.example.ui.components.MoneyRow
+import com.example.ui.components.MoneyText
+import com.example.ui.components.MoneyTotalRow
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
 import java.math.BigDecimal
@@ -302,20 +306,13 @@ private fun OpenCashSummaryCard(
 
       HorizontalDivider()
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text("Efectivo esperado en caja", style = MaterialTheme.typography.titleMedium)
-        Text(
-          text = MoneyMath.format(session.expectedCashBase, primaryCurrency),
-          style = MonoMetricLarge,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.testTag("cash_expected_amount"),
-        )
-      }
+      // (1.3.18) El total va en su propia línea, a la derecha y sin
+      // partirse: en pantallas estrechas se montaba sobre la etiqueta.
+      MoneyTotalRow(
+        label = "Efectivo esperado en caja",
+        amount = MoneyMath.format(session.expectedCashBase, primaryCurrency),
+        testTag = "cash_expected_amount",
+      )
 
       Surface(
         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
@@ -326,15 +323,26 @@ private fun OpenCashSummaryCard(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f, fill = false),
+          ) {
             Icon(Icons.Filled.AccountBalance, contentDescription = null, modifier = Modifier.size(16.dp))
-            Text("Transferencias (no suma al cajón)", style = MaterialTheme.typography.bodySmall)
+            Text(
+              "Transferencias (no suma al cajón)",
+              style = MaterialTheme.typography.bodySmall,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
-          Text(
+          MoneyText(
             text = MoneyMath.format(session.totalTransferSalesBase, primaryCurrency),
             style = MonoMetricMedium,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.testTag("cash_transfer_sales_amount"),
+            textAlign = TextAlign.End,
+            testTag = "cash_transfer_sales_amount",
+            modifier = Modifier.weight(1f),
           )
         }
       }
@@ -370,13 +378,8 @@ private fun OpenCashSummaryCard(
 
 @Composable
 private fun BreakdownLine(label: String, amount: String) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(amount, style = MonoMetricMedium)
-  }
+  // (1.3.18) MoneyRow: el monto nunca se parte ni se monta sobre la etiqueta.
+  MoneyRow(label = label, amount = amount)
 }
 
 @Composable
@@ -408,6 +411,8 @@ private fun CashMovementRowCard(
         text = MoneyMath.format(movement.signedAmountBase, primaryCurrency),
         style = MonoMetricMedium,
         fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
         color = if (!movement.affectsPhysicalCash) {
           MaterialTheme.colorScheme.secondary
         } else if (isPositive) {
@@ -444,11 +449,15 @@ private fun ClosedSessionCard(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-      Text(
-        text = "Esperado: ${MoneyMath.format(session.expectedCashBase, primaryCurrency)} • Contado: ${MoneyMath.format(session.countedCashBase ?: MoneyMath.ZERO, primaryCurrency)}",
-        style = MaterialTheme.typography.bodySmall,
+      MoneyRow(
+        label = "Esperado:",
+        amount = MoneyMath.format(session.expectedCashBase, primaryCurrency),
       )
-      Text(
+      MoneyRow(
+        label = "Contado:",
+        amount = MoneyMath.format(session.countedCashBase ?: MoneyMath.ZERO, primaryCurrency),
+      )
+      MoneyText(
         text = "Diferencia: ${MoneyMath.format(diff, primaryCurrency)}",
         style = MonoMetricMedium,
         fontWeight = FontWeight.Bold,
@@ -505,7 +514,7 @@ private fun CloseCashDialog(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Text(
+        MoneyText(
           text = "Efectivo esperado: ${MoneyMath.format(session.expectedCashBase, primaryCurrency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
@@ -551,18 +560,19 @@ private fun CloseCashDialog(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(84.dp).testTag("cash_count_denom_$denom"),
               )
-              Text(
+              MoneyText(
                 text = MoneyMath.format(MoneyMath.multiply(BigDecimal(denom), BigDecimal(qty)), primaryCurrency),
                 style = MonoMetricMedium,
-                modifier = Modifier.width(110.dp),
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
               )
             }
           }
-          Text(
+          MoneyText(
             text = "Total contado: ${MoneyMath.format(billTotal, primaryCurrency)}",
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.testTag("cash_count_bill_total"),
+            testTag = "cash_count_bill_total",
           )
         } else {
           OutlinedTextField(
@@ -580,7 +590,7 @@ private fun CloseCashDialog(
             difference < BigDecimal.ZERO -> "Faltante: ${MoneyMath.format(difference.abs(), primaryCurrency)}"
             else -> "Sobrante: ${MoneyMath.format(difference, primaryCurrency)}"
           }
-          Text(
+          MoneyText(
             text = diffLabel,
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
@@ -589,7 +599,7 @@ private fun CloseCashDialog(
               difference < BigDecimal.ZERO -> MaterialTheme.colorScheme.error
               else -> MaterialTheme.colorScheme.primary
             },
-            modifier = Modifier.testTag("cash_close_difference"),
+            testTag = "cash_close_difference",
           )
         }
         OutlinedTextField(

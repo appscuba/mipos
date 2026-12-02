@@ -1,9 +1,5 @@
 package com.example.ui.pos
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,24 +60,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.components.MoneyText
+import com.example.ui.components.BarcodeScannerSheet
 import com.example.ui.components.ProductPhotoThumb
-import com.google.zxing.BarcodeFormat
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.example.ui.history.SaleReceiptDialog
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.components.SelectedGreenChipColors
@@ -99,51 +93,9 @@ fun PosScreen(
   var showCheckoutDialog by remember { mutableStateOf(false) }
   var showCustomerPicker by remember { mutableStateOf(false) }
   var showQuickCustomerDialog by remember { mutableStateOf(false) }
-
-  // (1.3.17) Escaneo de código de barras con la cámara: abre el selector
-  // de cantidad del producto escaneado, o avisa si no existe.
-  val context = LocalContext.current
-  val scanOptions = remember {
-    ScanOptions().apply {
-      setPrompt("Escanea el código de barras del producto")
-      setBeepEnabled(false)
-      setOrientationLocked(false)
-      setDesiredBarcodeFormats(
-        listOf(
-          BarcodeFormat.EAN_13.name,
-          BarcodeFormat.EAN_8.name,
-          BarcodeFormat.UPC_A.name,
-          BarcodeFormat.UPC_E.name,
-          BarcodeFormat.CODE_128.name,
-          BarcodeFormat.CODE_39.name,
-          BarcodeFormat.ITF.name,
-        ),
-      )
-    }
-  }
-  val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
-    result.contents?.let { code ->
-      viewModel.findProductByBarcode(code) { found -> selectingProduct = found }
-    }
-  }
-  val cameraPermissionLauncher = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestPermission(),
-  ) { granted ->
-    if (granted) {
-      scanLauncher.launch(scanOptions)
-    } else {
-      viewModel.notifyCameraDenied()
-    }
-  }
-  fun scanBarcode() {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-      PackageManager.PERMISSION_GRANTED
-    ) {
-      scanLauncher.launch(scanOptions)
-    } else {
-      cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-    }
-  }
+  // (1.3.18) Escáner en hoja inferior (no a pantalla completa): abre el
+  // selector de cantidad del producto escaneado, o avisa si no existe.
+  var showScanner by remember { mutableStateOf(false) }
 
   LaunchedEffect(state.feedbackMessage) {
     val msg = state.feedbackMessage
@@ -196,7 +148,7 @@ fun PosScreen(
             onProductClick = { selectingProduct = it },
             onQuickAdd = viewModel::quickAddDefaultUnit,
             onQuickDecrement = viewModel::quickDecrementDefaultUnit,
-            onScanBarcode = ::scanBarcode,
+            onScanBarcode = { showScanner = true },
             modifier = Modifier.weight(1.35f).fillMaxHeight(),
           )
           Card(
@@ -210,13 +162,21 @@ fun PosScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Text("Carrito y Cobro (${state.cartItems.size})", style = MaterialTheme.typography.titleMedium)
+                Text(
+                  "Carrito y Cobro (${state.cartItems.size})",
+                  style = MaterialTheme.typography.titleMedium,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f, fill = false),
+                )
                 if (state.cartItems.isNotEmpty()) {
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalBase, state.primaryCurrency),
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
                   )
                 }
               }
@@ -248,7 +208,7 @@ fun PosScreen(
             onProductClick = { selectingProduct = it },
             onQuickAdd = viewModel::quickAddDefaultUnit,
             onQuickDecrement = viewModel::quickDecrementDefaultUnit,
-            onScanBarcode = ::scanBarcode,
+            onScanBarcode = { showScanner = true },
             modifier = Modifier.weight(1f).fillMaxWidth(),
           )
 
@@ -283,15 +243,12 @@ fun PosScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
-                  Text(
+                  MoneyText(
                     text = MoneyMath.format(state.totalBase, state.primaryCurrency),
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.testTag("pos_cart_bar_total"),
+                    testTag = "pos_cart_bar_total",
                   )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -396,6 +353,18 @@ fun PosScreen(
       gramsPerPound = state.gramsPerPound,
     )
   }
+
+  // (1.3.18) Escáner en hoja inferior: al recibir el código se cierra
+  // la hoja y se busca el producto (selector de cantidad o aviso).
+  if (showScanner) {
+    BarcodeScannerSheet(
+      onCode = { code ->
+        showScanner = false
+        viewModel.findProductByBarcode(code) { found -> selectingProduct = found }
+      },
+      onDismiss = { showScanner = false },
+    )
+  }
 }
 
 @Composable
@@ -427,11 +396,21 @@ private fun PosCatalogPane(
         OutlinedTextField(
           value = state.searchQuery,
           onValueChange = onSearchChange,
-          placeholder = { Text("Buscar producto por nombre, SKU o código...") },
+          placeholder = {
+            Text(
+              "Buscar producto…",
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
           leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
           singleLine = true,
           shape = RoundedCornerShape(14.dp),
-          modifier = Modifier.weight(1f).testTag("pos_search_input"),
+          modifier = Modifier
+            .weight(1f)
+            .widthIn(max = 420.dp)
+            .height(48.dp)
+            .testTag("pos_search_input"),
         )
         IconButton(
           onClick = onScanBarcode,
