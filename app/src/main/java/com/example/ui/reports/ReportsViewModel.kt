@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.money.MoneyMath
+import com.example.data.local.db.entity.BusinessEntity
 import com.example.data.repository.BusinessReportSnapshot
 import com.example.data.repository.BusinessRepository
 import com.example.data.repository.ReportPeriodPreset
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 data class ReportsUiState(
   val businessId: Long = 0L,
   val businessName: String = "Stock+",
+  val business: BusinessEntity? = null,
   val selectedPreset: ReportPeriodPreset = ReportPeriodPreset.THIS_MONTH,
   val customRangeMillis: Pair<Long, Long>? = null,
   val report: BusinessReportSnapshot? = null,
@@ -49,6 +51,7 @@ class ReportsViewModel(
         ReportsUiState(
           businessId = bizId,
           businessName = workspace.business?.name ?: "Stock+",
+          business = workspace.business,
           selectedPreset = preset,
           customRangeMillis = custom,
           report = report,

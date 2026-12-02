@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,6 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
+import com.example.core.pdf.PdfRenderer
+import com.example.core.pdf.PdfShare
+import com.example.core.pdf.ReportPdfModel
 import com.example.data.repository.ProductProfitabilityRow
 import com.example.data.repository.ReportPeriodPreset
 import com.example.ui.components.MoneyText
@@ -82,23 +86,47 @@ fun ReportsScreen(
           ) {
             Text("Período de Análisis", style = MaterialTheme.typography.titleMedium)
             if (report != null) {
-              OutlinedButton(
-                onClick = {
-                  val summary = viewModel.buildShareText()
-                  if (summary.isNotEmpty()) {
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                      type = "text/plain"
-                      putExtra(Intent.EXTRA_SUBJECT, "Reporte ${state.businessName}")
-                      putExtra(Intent.EXTRA_TEXT, summary)
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // (1.3.15) Reporte en PDF con encabezado, tablas y pie.
+                OutlinedButton(
+                  onClick = {
+                    val label = if (state.customRangeMillis != null) "Rango personalizado" else state.selectedPreset.label
+                    val model = ReportPdfModel.buildReport(
+                      snapshot = report,
+                      businessName = state.businessName,
+                      periodLabel = label,
+                    )
+                    val file = PdfRenderer.render(
+                      context = context,
+                      model = model,
+                      fileName = PdfShare.reportFileName(label),
+                    )
+                    context.startActivity(PdfShare.shareIntent(context, file, "Compartir reporte PDF"))
+                  },
+                  modifier = Modifier.height(48.dp).testTag("reports_pdf_button"),
+                ) {
+                  Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text("PDF")
+                }
+                OutlinedButton(
+                  onClick = {
+                    val summary = viewModel.buildShareText()
+                    if (summary.isNotEmpty()) {
+                      val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Reporte ${state.businessName}")
+                        putExtra(Intent.EXTRA_TEXT, summary)
+                      }
+                      context.startActivity(Intent.createChooser(intent, "Compartir reporte"))
                     }
-                    context.startActivity(Intent.createChooser(intent, "Compartir reporte"))
-                  }
-                },
-                modifier = Modifier.height(48.dp).testTag("reports_share_button"),
-              ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Exportar")
+                  },
+                  modifier = Modifier.height(48.dp).testTag("reports_share_button"),
+                ) {
+                  Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text("Exportar")
+                }
               }
             }
           }

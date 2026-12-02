@@ -5,11 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.cost.CostEngine
 import com.example.core.money.MoneyMath
+import com.example.core.pricing.EffectivePrice
+import com.example.core.pricing.WholesalePricing
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.BusinessEntity
 import com.example.data.local.db.entity.CategoryEntity
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.local.db.entity.ExchangeRateEntity
+import com.example.data.local.db.entity.ProductEntity
 import com.example.data.repository.BusinessRepository
 import com.example.data.repository.BusinessWorkspaceSnapshot
 import com.example.data.repository.ConfirmSaleRequest
@@ -43,23 +46,37 @@ data class PosCartItem(
   val conversionFactorToBase: BigDecimal,
   val overrideUnitSalePriceBase: BigDecimal? = null,
   val gramsPerPound: BigDecimal,
+  /** true si la línea se cobra con precio mayorista (1.3.15). */
+  val isWholesale: Boolean = false,
+  /** Precio mayorista por unidad de venta, solo cuando isWholesale es true. */
+  val wholesalePricePerSaleUnit: BigDecimal? = null,
+  /** Precio minorista efectivo en moneda base (USD × tasa si aplica). */
+  val effectiveSalePrice: BigDecimal = productWithDetails.product.salePrice,
 ) {
   val baseQuantityDeducted: BigDecimal
     get() = UnitConverter.toBaseUnits(enteredQuantity, conversionFactorToBase)
+
+  /** Cantidad en unidades de venta (lb, kg, g o u según el producto). */
+  val saleUnits: BigDecimal
+    get() {
+      val product = productWithDetails.product
+      return CostEngine.toSaleUnits(
+        baseQuantity = baseQuantityDeducted,
+        modality = ProductModality.fromCode(product.modality),
+        defaultSaleUnit = product.defaultSaleUnit,
+        gramsPerPound = gramsPerPound,
+      )
+    }
 
   val lineTotalBase: BigDecimal
     get() {
       if (overrideUnitSalePriceBase != null) {
         return MoneyMath.multiply(overrideUnitSalePriceBase, enteredQuantity)
       }
-      val product = productWithDetails.product
-      val saleUnits = CostEngine.toSaleUnits(
-        baseQuantity = baseQuantityDeducted,
-        modality = ProductModality.fromCode(product.modality),
-        defaultSaleUnit = product.defaultSaleUnit,
-        gramsPerPound = gramsPerPound,
-      )
-      return MoneyMath.multiply(product.salePrice, saleUnits)
+      if (isWholesale && wholesalePricePerSaleUnit != null) {
+        return MoneyMath.multiply(wholesalePricePerSaleUnit, saleUnits)
+      }
+      return MoneyMath.multiply(effectiveSalePrice, saleUnits)
     }
 }
 
@@ -238,6 +255,16 @@ class PosViewModel(
     }
 
     draft.update { current ->
+      // El precio de la línea se decide aquí, en un solo sitio: el diálogo
+      // del POS solo lo previsualiza con las mismas funciones puras.
+      val (isWholesale, wholesalePrice, effectivePrice) = resolveLinePricing(
+        product = product,
+        enteredQuantity = enteredQuantity,
+        conversionFactorToBase = conversionFactorToBase,
+        overrideUnitSalePriceBase = overrideUnitSalePriceBase,
+        rates = state.exchangeRates,
+        gramsPerPound = state.gramsPerPound,
+      )
       // Merge identical product + unitLabel + override price if already in cart
       val existingIndex = current.cartItems.indexOfFirst {
         it.productWithDetails.product.id == product.id &&
@@ -245,14 +272,30 @@ class PosViewModel(
           it.conversionFactorToBase.compareTo(conversionFactorToBase) == 0 &&
           ((it.overrideUnitSalePriceBase == null && overrideUnitSalePriceBase == null) ||
             (it.overrideUnitSalePriceBase != null && overrideUnitSalePriceBase != null &&
-              it.overrideUnitSalePriceBase.compareTo(overrideUnitSalePriceBase) == 0))
+              it.overrideUnitSalePriceBase.compareTo(overrideUnitSalePriceBase) == 0)) &&
+          it.isWholesale == isWholesale &&
+          it.effectiveSalePrice.compareTo(effectivePrice) == 0
       }
 
       val updatedCart = if (existingIndex >= 0) {
         current.cartItems.toMutableList().also { list ->
           val old = list[existingIndex]
+          val mergedQty = old.enteredQuantity.add(enteredQuantity).setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP)
+          // Al fusionar, la cantidad total puede cruzar la mínima
+          // mayorista (o salir de ella): se revalúa el precio.
+          val repriced = resolveLinePricing(
+            product = product,
+            enteredQuantity = mergedQty,
+            conversionFactorToBase = old.conversionFactorToBase,
+            overrideUnitSalePriceBase = old.overrideUnitSalePriceBase,
+            rates = state.exchangeRates,
+            gramsPerPound = state.gramsPerPound,
+          )
           list[existingIndex] = old.copy(
-            enteredQuantity = old.enteredQuantity.add(enteredQuantity).setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
+            enteredQuantity = mergedQty,
+            isWholesale = repriced.first,
+            wholesalePricePerSaleUnit = repriced.second,
+            effectiveSalePrice = repriced.third,
           )
         }
       } else {
@@ -263,11 +306,43 @@ class PosViewModel(
           conversionFactorToBase = conversionFactorToBase,
           overrideUnitSalePriceBase = overrideUnitSalePriceBase,
           gramsPerPound = state.gramsPerPound,
+          isWholesale = isWholesale,
+          wholesalePricePerSaleUnit = wholesalePrice,
+          effectiveSalePrice = effectivePrice,
         )
       }
       current.copy(cartItems = updatedCart, feedbackMessage = null)
     }
     onSuccess()
+  }
+
+  /**
+   * Decide el precio de una línea: mayorista si la cantidad en unidades de
+   * venta alcanza la mínima del producto (y no es una presentación con
+   * precio propio), y precio minorista efectivo (USD × tasa si el producto
+   * tiene activada la actualización con elTOQUE).
+   */
+  private fun resolveLinePricing(
+    product: ProductEntity,
+    enteredQuantity: BigDecimal,
+    conversionFactorToBase: BigDecimal,
+    overrideUnitSalePriceBase: BigDecimal?,
+    rates: List<ExchangeRateEntity>,
+    gramsPerPound: BigDecimal,
+  ): Triple<Boolean, BigDecimal?, BigDecimal> {
+    val effectivePrice = EffectivePrice.resolve(product, rates)
+    if (overrideUnitSalePriceBase != null) {
+      return Triple(false, null, effectivePrice)
+    }
+    val baseQty = UnitConverter.toBaseUnits(enteredQuantity, conversionFactorToBase)
+    val saleUnits = CostEngine.toSaleUnits(
+      baseQuantity = baseQty,
+      modality = ProductModality.fromCode(product.modality),
+      defaultSaleUnit = product.defaultSaleUnit,
+      gramsPerPound = gramsPerPound,
+    )
+    val wholesalePrice = WholesalePricing.resolveWholesalePrice(product, saleUnits)
+    return Triple(wholesalePrice != null, wholesalePrice, effectivePrice)
   }
 
   fun quickAddDefaultUnit(productWithDetails: ProductWithDetails) {
@@ -337,7 +412,26 @@ class PosViewModel(
     draft.update { current ->
       current.copy(
         cartItems = current.cartItems.map { item ->
-          if (item.lineId == lineId) item.copy(enteredQuantity = newQty) else item
+          if (item.lineId == lineId) {
+            // Al cambiar la cantidad, la línea puede entrar o salir del
+            // mayorista: se revalúa el precio con la cantidad nueva.
+            val repriced = resolveLinePricing(
+              product = product,
+              enteredQuantity = newQty,
+              conversionFactorToBase = item.conversionFactorToBase,
+              overrideUnitSalePriceBase = item.overrideUnitSalePriceBase,
+              rates = state.exchangeRates,
+              gramsPerPound = state.gramsPerPound,
+            )
+            item.copy(
+              enteredQuantity = newQty,
+              isWholesale = repriced.first,
+              wholesalePricePerSaleUnit = repriced.second,
+              effectiveSalePrice = repriced.third,
+            )
+          } else {
+            item
+          }
         },
       )
     }
@@ -422,6 +516,9 @@ class PosViewModel(
                 enteredQuantity = item.enteredQuantity,
                 conversionFactorToBase = item.conversionFactorToBase,
                 overrideUnitSalePriceBase = item.overrideUnitSalePriceBase,
+                isWholesale = item.isWholesale,
+                wholesalePricePerSaleUnit = item.wholesalePricePerSaleUnit,
+                effectiveSalePrice = item.effectiveSalePrice,
               )
             },
           ),

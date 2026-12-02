@@ -46,6 +46,16 @@ data class ProductProfitabilityRow(
   val marginPercent: BigDecimal,
 )
 
+// (1.3.15) Fila de inventario completo para el reporte en PDF.
+data class InventoryReportRow(
+  val productName: String,
+  val stockDisplay: String,
+  val unitLabel: String,
+  val costPerSaleUnit: BigDecimal,
+  val inventoryValueBase: BigDecimal,
+  val isLowStock: Boolean,
+)
+
 data class BusinessReportSnapshot(
   val primaryCurrency: String,
   val salesCount: Int,
@@ -69,6 +79,7 @@ data class BusinessReportSnapshot(
   val supplierPayableBase: BigDecimal,
   val productProfitability: List<ProductProfitabilityRow>,
   val paymentMethodTotals: Map<String, BigDecimal>,
+  val inventoryRows: List<InventoryReportRow>,
 )
 
 class ReportsRepository(private val db: AppDatabase) {
@@ -234,6 +245,28 @@ class ReportsRepository(private val db: AppDatabase) {
       paymentBreakdown[p.paymentMethod] = MoneyMath.add(current, p.convertedAmountBase)
     }
 
+    // (1.3.15) Inventario completo: existencias, unidad, costo y valor.
+    val inventoryRows = products
+      .sortedBy { it.name }
+      .map { p ->
+        val isWeight = p.modality == ProductModality.WEIGHT.code
+        val isLow = p.trackInventory &&
+          p.lowStockThresholdBase > BigDecimal.ZERO &&
+          p.stockBaseQty <= p.lowStockThresholdBase
+        InventoryReportRow(
+          productName = p.name,
+          stockDisplay = if (isWeight) {
+            UnitConverter.formatWeightStock(p.stockBaseQty, gramsPerPound)
+          } else {
+            "${MoneyMath.formatQuantity(p.stockBaseQty)} u"
+          },
+          unitLabel = p.defaultSaleUnit,
+          costPerSaleUnit = p.avgCostPerSaleUnit,
+          inventoryValueBase = InventoryRepository.computeProductInventoryValue(p, gramsPerPound),
+          isLowStock = isLow,
+        )
+      }
+
     BusinessReportSnapshot(
       primaryCurrency = business?.primaryCurrency ?: "CUP",
       salesCount = periodSales.size,
@@ -257,6 +290,7 @@ class ReportsRepository(private val db: AppDatabase) {
       supplierPayableBase = payable,
       productProfitability = productRows,
       paymentMethodTotals = paymentBreakdown,
+      inventoryRows = inventoryRows,
     )
   }
 

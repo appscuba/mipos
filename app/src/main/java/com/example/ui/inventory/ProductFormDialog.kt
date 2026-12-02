@@ -93,6 +93,18 @@ fun ProductFormDialog(
   var avgCostText by remember {
     mutableStateOf(editingItem?.product?.avgCostPerSaleUnit?.let { MoneyMath.formatQuantity(it) }.orEmpty())
   }
+  // (1.3.15) Venta mayorista: precio + mínima por producto, los define el dueño.
+  var wholesalePriceText by remember {
+    mutableStateOf(editingItem?.product?.wholesalePricePerSaleUnit?.let { MoneyMath.formatQuantity(it) }.orEmpty())
+  }
+  var wholesaleMinText by remember {
+    mutableStateOf(editingItem?.product?.wholesaleMinSaleUnits?.let { MoneyMath.formatQuantity(it) }.orEmpty())
+  }
+  // (1.3.15) Precio de referencia en USD + actualización con elTOQUE.
+  var usdReferenceText by remember {
+    mutableStateOf(editingItem?.product?.usdReferencePrice?.let { MoneyMath.formatQuantity(it) }.orEmpty())
+  }
+  var autoUpdatePrice by remember { mutableStateOf(editingItem?.product?.autoUpdatePriceWithRate ?: false) }
   var initialStockText by remember { mutableStateOf("") }
   var initialUnitOption by remember {
     mutableStateOf(if (initialModality == ProductModality.WEIGHT) "lb" else "u")
@@ -132,6 +144,8 @@ fun ProductFormDialog(
   var presName by remember { mutableStateOf("") }
   var presQtyText by remember { mutableStateOf("") }
   var presPriceText by remember { mutableStateOf("") }
+  // (1.3.15) Unidad en la que se teclea la equivalencia del saco/paquete.
+  var presUnitOption by remember { mutableStateOf(if (initialModality == ProductModality.WEIGHT) "kg" else "u") }
   var errorText by remember { mutableStateOf<String?>(null) }
 
   val saleUnitLabel = when {
@@ -260,6 +274,7 @@ fun ProductFormDialog(
                     presName = ""
                     presQtyText = ""
                     presPriceText = ""
+                    presUnitOption = if (entry == ProductModality.WEIGHT) "kg" else "u"
                     lowStockText = ""
                     modality = entry
                     if (entry == ProductModality.WEIGHT) {
@@ -334,6 +349,85 @@ fun ProductFormDialog(
             }
           }
 
+          // (1.3.15) Venta mayorista: un solo precio por producto + mínima.
+          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+              text = "Venta mayorista (opcional)",
+              style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+              text = "Si la cantidad alcanza la mínima, la $saleUnitLabel se cobra al precio mayorista. Lo define el dueño; cualquiera que compre la cantidad paga mayorista.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              OutlinedTextField(
+                value = wholesalePriceText,
+                onValueChange = {
+                  wholesalePriceText = it
+                  errorText = null
+                },
+                label = { Text("Precio mayorista", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("product_wholesale_price_input"),
+              )
+              OutlinedTextField(
+                value = wholesaleMinText,
+                onValueChange = {
+                  wholesaleMinText = it
+                  errorText = null
+                },
+                label = { Text("Mínima ($saleUnitLabel)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("product_wholesale_min_input"),
+              )
+            }
+          }
+
+          // (1.3.15) Precio en dólares con elTOQUE: el dueño tiene el control
+          // total; por producto decide si su precio se actualiza con la tasa.
+          if (primaryCurrency == "CUP") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Text(
+                text = "Precio en dólares con elTOQUE (opcional)",
+                style = MaterialTheme.typography.labelLarge,
+              )
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text("Actualizar precio con elTOQUE", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                  checked = autoUpdatePrice,
+                  onCheckedChange = { autoUpdatePrice = it },
+                  modifier = Modifier.testTag("product_auto_update_switch"),
+                )
+              }
+              Text(
+                text = "Con el interruptor activo, el precio en CUP se calcula como el precio en USD × la tasa USD vigente, y cambia en los dos sentidos: si la tasa sube, sube; si baja, baja. Sin el interruptor, el precio sigue fijo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              OutlinedTextField(
+                value = usdReferenceText,
+                onValueChange = {
+                  usdReferenceText = it
+                  errorText = null
+                },
+                label = { Text("Precio de referencia en USD (por $saleUnitLabel)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().testTag("product_usd_price_input"),
+              )
+            }
+          }
+
           // Presentations builder
           Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -349,7 +443,8 @@ fun ProductFormDialog(
               )
               Text(
                 text = if (modality == ProductModality.WEIGHT) {
-                  "Ej: Saco = 25000 g (50 lb). Permite comprar o vender por saco y fraccionar."
+                  // (1.3.15) 25 000 g son 55.12 lb, no 50 lb: 50 lb son 22 679.6185 g.
+                  "Ej: Saco = 25000 g (55.12 lb). Permite comprar o vender por saco y fraccionar."
                 } else {
                   "Ej: Caja = 12 unidades. Permite comprar 10 cajas (120 u) y vender por unidad."
                 },
@@ -364,6 +459,25 @@ fun ProductFormDialog(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("pres_name_input"),
               )
+              // (1.3.15) La equivalencia se teclea en la unidad que elija el
+              // dueño (g / kg / lb) y se guarda siempre en gramos exactos.
+              if (modality == ProductModality.WEIGHT) {
+                Text("Equivalencia en", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  listOf("g", "kg", "lb").forEach { unit ->
+                    FilterChip(
+                      colors = SelectedGreenChipColors(),
+                      selected = presUnitOption == unit,
+                      onClick = { presUnitOption = unit },
+                      label = { Text(unit) },
+                      modifier = Modifier.testTag("pres_unit_$unit"),
+                    )
+                  }
+                }
+              }
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -373,7 +487,15 @@ fun ProductFormDialog(
                   onValueChange = { presQtyText = it },
                   label = {
                     Text(
-                      text = if (modality == ProductModality.WEIGHT) "Gramos" else "Unidades",
+                      text = if (modality == ProductModality.WEIGHT) {
+                        when (presUnitOption) {
+                          "kg" -> "Kilogramos"
+                          "lb" -> "Libras"
+                          else -> "Gramos"
+                        }
+                      } else {
+                        "Unidades"
+                      },
                       maxLines = 1,
                       overflow = TextOverflow.Ellipsis,
                     )
@@ -401,9 +523,21 @@ fun ProductFormDialog(
                 onClick = {
                   val qty = MoneyMath.parseDecimalOrNull(presQtyText)
                   if (presName.isNotBlank() && qty != null && qty > BigDecimal.ZERO) {
+                    // Se guarda en gramos exactos: 25 kg = 25 000 g (55.12 lb).
+                    // Nunca se redondea el saco a 55 lb: dejaría 52.42 g de
+                    // stock fantasma por saco.
+                    val baseQty = if (modality == ProductModality.WEIGHT) {
+                      when (presUnitOption) {
+                        "kg" -> UnitConverter.kilogramsToGrams(qty)
+                        "lb" -> UnitConverter.poundsToGrams(qty)
+                        else -> qty.setScale(MoneyMath.QUANTITY_SCALE, java.math.RoundingMode.HALF_UP)
+                      }
+                    } else {
+                      qty
+                    }
                     val draft = PresentationDraft(
                       name = presName.trim(),
-                      baseUnitsPerPresentation = qty,
+                      baseUnitsPerPresentation = baseQty,
                       salePrice = MoneyMath.parseMoneyOrNull(presPriceText),
                     )
                     presentations.add(draft)
@@ -431,10 +565,18 @@ fun ProductFormDialog(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  val baseUnitStr = if (modality == ProductModality.WEIGHT) "g" else "u"
+                  val equivText = if (modality == ProductModality.WEIGHT) {
+                    // 1 Saco = 25 000 g (55.12 lb): se muestra la equivalencia
+                    // en libras con 2 decimales, junto a los gramos exactos.
+                    val lb = UnitConverter.gramsToPounds(draft.baseUnitsPerPresentation, gramsPerPound)
+                      .setScale(2, java.math.RoundingMode.HALF_UP)
+                    "${MoneyMath.formatQuantity(draft.baseUnitsPerPresentation)} g (${MoneyMath.formatQuantity(lb)} lb)"
+                  } else {
+                    "${MoneyMath.formatQuantity(draft.baseUnitsPerPresentation)} u"
+                  }
                   val priceStr = draft.salePrice?.let { " • ${MoneyMath.format(it, primaryCurrency)}" }.orEmpty()
                   Text(
-                    text = "${draft.name} = ${MoneyMath.formatQuantity(draft.baseUnitsPerPresentation)} $baseUnitStr$priceStr",
+                    text = "${draft.name} = $equivText$priceStr",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                   )
@@ -551,6 +693,9 @@ fun ProductFormDialog(
               val cost = if (avgCostText.isBlank()) MoneyMath.ZERO else MoneyMath.parseMoneyOrNull(avgCostText)
               val initQty = if (initialStockText.isBlank()) BigDecimal.ZERO else MoneyMath.parseDecimalOrNull(initialStockText)
               val lowThreshold = if (lowStockText.isBlank()) BigDecimal.ZERO else MoneyMath.parseDecimalOrNull(lowStockText)
+              val wholesalePrice = if (wholesalePriceText.isBlank()) null else MoneyMath.parseMoneyOrNull(wholesalePriceText)
+              val wholesaleMin = if (wholesaleMinText.isBlank()) null else MoneyMath.parseDecimalOrNull(wholesaleMinText)
+              val usdRef = if (usdReferenceText.isBlank()) null else MoneyMath.parseMoneyOrNull(usdReferenceText)
 
               when {
                 price == null || price <= BigDecimal.ZERO -> {
@@ -567,6 +712,27 @@ fun ProductFormDialog(
                 }
                 lowThreshold == null || lowThreshold < BigDecimal.ZERO -> {
                   errorText = "El umbral de stock debe ser válido y no negativo."
+                  return@Button
+                }
+                wholesalePrice != null && wholesalePrice < BigDecimal.ZERO -> {
+                  errorText = "El precio mayorista no puede ser negativo."
+                  return@Button
+                }
+                wholesaleMin != null && wholesaleMin < BigDecimal.ZERO -> {
+                  errorText = "La cantidad mínima mayorista no puede ser negativa."
+                  return@Button
+                }
+                (wholesalePrice != null && wholesalePrice > BigDecimal.ZERO) !=
+                  (wholesaleMin != null && wholesaleMin > BigDecimal.ZERO) -> {
+                  errorText = "Para el mayorista define el precio y la cantidad mínima juntos."
+                  return@Button
+                }
+                usdRef != null && usdRef < BigDecimal.ZERO -> {
+                  errorText = "El precio de referencia en USD no puede ser negativo."
+                  return@Button
+                }
+                autoUpdatePrice && (usdRef == null || usdRef <= BigDecimal.ZERO) -> {
+                  errorText = "Para actualizar con elTOQUE define el precio de referencia en USD."
                   return@Button
                 }
               }
@@ -587,6 +753,10 @@ fun ProductFormDialog(
                   lowStockThresholdBase = lowThreshold ?: BigDecimal.ZERO,
                   trackInventory = trackInventory,
                   presentations = presentations.toList(),
+                  wholesalePricePerSaleUnit = wholesalePrice,
+                  wholesaleMinSaleUnits = wholesaleMin,
+                  usdReferencePrice = usdRef,
+                  autoUpdatePriceWithRate = autoUpdatePrice,
                 ),
               )
             },

@@ -38,7 +38,8 @@ object ReceiptFormatter {
     sb.appendLine("----------------------------------------")
 
     details.forEach { d ->
-      val qtyStr = "${MoneyMath.formatQuantity(d.enteredQuantity)} ${d.unitLabel}"
+      val wholesaleMark = if (d.isWholesale) " (Mayorista)" else ""
+      val qtyStr = "${MoneyMath.formatQuantity(d.enteredQuantity)} ${d.unitLabel}$wholesaleMark"
       sb.appendLine("${d.productNameSnapshot}")
       sb.appendLine("  $qtyStr x ${MoneyMath.format(d.unitSalePriceBase, baseCurrency)} = ${MoneyMath.format(d.lineTotalBase, baseCurrency)}")
       if (d.returnedBaseQuantity > BigDecimal.ZERO) {

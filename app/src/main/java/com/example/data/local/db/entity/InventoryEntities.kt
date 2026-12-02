@@ -75,6 +75,14 @@ data class ProductEntity(
   val isActive: Boolean = true,
   val createdAt: Long = System.currentTimeMillis(),
   val updatedAt: Long = System.currentTimeMillis(),
+  /** Precio mayorista por unidad de venta (1.3.15). null = sin mayorista. */
+  val wholesalePricePerSaleUnit: BigDecimal? = null,
+  /** Cantidad mínima en unidades de venta para aplicar el precio mayorista. */
+  val wholesaleMinSaleUnits: BigDecimal? = null,
+  /** Precio de referencia en USD por unidad de venta (1.3.15). */
+  val usdReferencePrice: BigDecimal? = null,
+  /** Si es true, el precio de venta en CUP se calcula como USD × tasa USD vigente. */
+  val autoUpdatePriceWithRate: Boolean = false,
 )
 
 @Entity(

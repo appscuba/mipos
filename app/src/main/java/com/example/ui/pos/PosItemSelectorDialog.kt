@@ -37,6 +37,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.core.cost.CostEngine
 import com.example.core.money.MoneyMath
+import com.example.core.pricing.EffectivePrice
+import com.example.core.pricing.WholesalePricing
 import com.example.core.units.UnitConverter
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
@@ -57,6 +59,11 @@ fun PosItemSelectorDialog(
   gramsPerPound: BigDecimal,
   primaryCurrency: String,
   allowNegativeStock: Boolean,
+  /**
+   * Precio minorista efectivo ya resuelto (USD × tasa vigente cuando el
+   * producto tiene activada la actualización con elTOQUE).
+   */
+  effectiveSalePrice: BigDecimal = item.product.salePrice,
   onAddToCart: (
     unitLabel: String,
     enteredQty: BigDecimal,
@@ -115,19 +122,36 @@ fun PosItemSelectorDialog(
     BigDecimal.ZERO
   }
 
-  val lineTotalPreview = remember(parsedQty, selectedUnit, item, gramsPerPound) {
+  // Unidades de venta de la cantidad tecleada (lb, kg, g o u): la mínima
+  // mayorista se mide en estas unidades, no en gramos.
+  val saleUnits = if (parsedQty > BigDecimal.ZERO) {
+    CostEngine.toSaleUnits(
+      baseQuantity = baseDeducted,
+      modality = modality,
+      defaultSaleUnit = product.defaultSaleUnit,
+      gramsPerPound = gramsPerPound,
+    )
+  } else {
+    BigDecimal.ZERO
+  }
+  // El mayorista no aplica a presentaciones con precio propio (el saco
+  // tiene su precio fijado por el dueño).
+  val wholesalePrice = if (selectedUnit.overridePriceBase == null) {
+    WholesalePricing.resolveWholesalePrice(product, saleUnits)
+  } else {
+    null
+  }
+  val isWholesale = wholesalePrice != null
+
+  val lineTotalPreview = remember(parsedQty, selectedUnit, item, gramsPerPound, effectiveSalePrice, wholesalePrice) {
     if (parsedQty <= BigDecimal.ZERO) {
       MoneyMath.ZERO
     } else if (selectedUnit.overridePriceBase != null) {
       MoneyMath.multiply(selectedUnit.overridePriceBase!!, parsedQty)
+    } else if (wholesalePrice != null) {
+      MoneyMath.multiply(wholesalePrice, saleUnits)
     } else {
-      val saleUnits = CostEngine.toSaleUnits(
-        baseQuantity = baseDeducted,
-        modality = modality,
-        defaultSaleUnit = product.defaultSaleUnit,
-        gramsPerPound = gramsPerPound,
-      )
-      MoneyMath.multiply(product.salePrice, saleUnits)
+      MoneyMath.multiply(effectiveSalePrice, saleUnits)
     }
   }
 
@@ -136,6 +160,15 @@ fun PosItemSelectorDialog(
   } else {
     "${MoneyMath.formatQuantity(product.stockBaseQty)} u"
   }
+  // Equivalencia de lo tecleado, con libras cuando es por peso
+  // (p. ej. 1 saco = 25000 g (55.12 lb)).
+  val equivalenceDisplay = if (isWeight) {
+    UnitConverter.formatWeightStock(baseDeducted, gramsPerPound)
+  } else {
+    "${MoneyMath.formatQuantity(baseDeducted)} ${product.baseUnit}"
+  }
+  val priceFollowsRate = product.autoUpdatePriceWithRate &&
+    effectiveSalePrice.compareTo(product.salePrice) != 0
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -146,7 +179,8 @@ fun PosItemSelectorDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text(
-          text = "Disponible: $stockDisplay • Precio base: ${MoneyMath.format(product.salePrice, primaryCurrency)}",
+          text = "Disponible: $stockDisplay • Precio base: ${MoneyMath.format(effectiveSalePrice, primaryCurrency)}" +
+            if (priceFollowsRate) " (actualizado con elTOQUE)" else "",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -247,9 +281,25 @@ fun PosItemSelectorDialog(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
               Text("Equivale a:", style = MaterialTheme.typography.bodySmall)
               Text(
-                "${MoneyMath.formatQuantity(baseDeducted)} ${product.baseUnit}",
+                equivalenceDisplay,
                 style = MonoMetricMedium,
               )
+            }
+            if (isWholesale) {
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                  "Precio aplicado:",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.tertiary,
+                )
+                Text(
+                  "Mayorista ${MoneyMath.format(wholesalePrice!!, primaryCurrency)}",
+                  style = MonoMetricMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.tertiary,
+                  modifier = Modifier.testTag("pos_wholesale_badge"),
+                )
+              }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
               Text("Subtotal:", style = MaterialTheme.typography.titleSmall)

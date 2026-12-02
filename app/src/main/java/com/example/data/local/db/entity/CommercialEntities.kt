@@ -229,6 +229,8 @@ data class SaleDetailEntity(
   val lineTotalBase: BigDecimal,
   val lineCostBase: BigDecimal,
   val lineGrossProfitBase: BigDecimal,
+  /** true si la línea se cobró con precio mayorista (1.3.15). */
+  val isWholesale: Boolean = false,
 )
 
 @Entity(

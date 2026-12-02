@@ -619,9 +619,10 @@ fun PosCartCheckoutContent(
                   overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                  text = "${MoneyMath.formatQuantity(line.enteredQuantity)} ${line.unitLabel} • ${MoneyMath.format(line.lineTotalBase, state.primaryCurrency)}",
+                  text = "${MoneyMath.formatQuantity(line.enteredQuantity)} ${line.unitLabel} • ${MoneyMath.format(line.lineTotalBase, state.primaryCurrency)}" +
+                    if (line.isWholesale) " • Mayorista" else "",
                   style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.primary,
+                  color = if (line.isWholesale) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
                 )
               }
               Row(verticalAlignment = Alignment.CenterVertically) {

@@ -69,6 +69,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
+import com.example.core.pricing.EffectivePrice
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
@@ -297,6 +298,7 @@ fun PosScreen(
       gramsPerPound = state.gramsPerPound,
       primaryCurrency = state.primaryCurrency,
       allowNegativeStock = state.allowNegativeStock,
+      effectiveSalePrice = EffectivePrice.resolve(item.product, state.exchangeRates),
       onAddToCart = { unitLabel, qty, factor, overridePrice ->
         viewModel.addItemToCart(
           productWithDetails = item,
@@ -337,6 +339,7 @@ fun PosScreen(
       business = state.business,
       saleWithDetails = saleWithDetails,
       onDismiss = viewModel::dismissReceipt,
+      gramsPerPound = state.gramsPerPound,
     )
   }
 }
@@ -514,6 +517,7 @@ private fun PosCatalogPane(
           inCartDefaultQty = inCartQty,
           gramsPerPound = state.gramsPerPound,
           primaryCurrency = state.primaryCurrency,
+          effectiveSalePrice = EffectivePrice.resolve(item.product, state.exchangeRates),
           onClick = { onProductClick(item) },
           onQuickAdd = { onQuickAdd(item) },
           onQuickDecrement = { onQuickDecrement(item) },
@@ -530,6 +534,7 @@ private fun PosProductCard(
   inCartDefaultQty: BigDecimal,
   gramsPerPound: BigDecimal,
   primaryCurrency: String,
+  effectiveSalePrice: BigDecimal,
   onClick: () -> Unit,
   onQuickAdd: () -> Unit,
   onQuickDecrement: () -> Unit,
@@ -589,7 +594,7 @@ private fun PosProductCard(
         Column {
           Text(product.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(
-            text = "${MoneyMath.format(product.salePrice, primaryCurrency)}$unitSuffix • $stockText",
+            text = "${MoneyMath.format(effectiveSalePrice, primaryCurrency)}$unitSuffix • $stockText",
             style = MaterialTheme.typography.bodySmall,
             color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             maxLines = 1,

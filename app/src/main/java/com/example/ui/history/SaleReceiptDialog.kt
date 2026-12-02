@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -37,16 +38,22 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.example.core.pdf.PdfRenderer
+import com.example.core.pdf.PdfShare
+import com.example.core.pdf.ReportPdfModel
 import com.example.core.receipt.ReceiptFormatter
+import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.BusinessEntity
 import com.example.data.repository.SaleWithDetails
 import com.example.ui.theme.JetBrainsMonoFamily
+import java.math.BigDecimal
 
 @Composable
 fun SaleReceiptDialog(
   business: BusinessEntity?,
   saleWithDetails: SaleWithDetails,
   onDismiss: () -> Unit,
+  gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
 ) {
   val context = LocalContext.current
   @Suppress("DEPRECATION")
@@ -129,6 +136,36 @@ fun SaleReceiptDialog(
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text("Compartir")
+          }
+        }
+        // (1.3.15) Comprobante en PDF con el mismo estilo profesional.
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedButton(
+            onClick = {
+              val model = ReportPdfModel.buildReceipt(
+                business = business,
+                sale = saleWithDetails.sale,
+                details = saleWithDetails.details,
+                payments = saleWithDetails.payments,
+                customerName = saleWithDetails.customerName,
+                gramsPerPound = gramsPerPound,
+              )
+              val file = PdfRenderer.render(
+                context = context,
+                model = model,
+                fileName = PdfShare.receiptFileName(saleWithDetails.sale.receiptNumber),
+              )
+              context.startActivity(PdfShare.shareIntent(context, file, "Compartir comprobante PDF"))
+            },
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("receipt_pdf_button"),
+          ) {
+            Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Compartir en PDF")
           }
         }
       }
