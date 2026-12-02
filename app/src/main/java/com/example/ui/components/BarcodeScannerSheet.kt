@@ -85,7 +85,7 @@ fun BarcodeScannerSheet(
   var torchOn by remember { mutableStateOf(false) }
   var manualCode by remember { mutableStateOf("") }
   var handled by remember { mutableStateOf(false) }
-  var barcodeView by remember { mutableStateOf<DecoratedBarcodeView?>(null) }
+  var scannerView by remember { mutableStateOf<DecoratedBarcodeView?>(null) }
 
   val permissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission(),
@@ -95,7 +95,7 @@ fun BarcodeScannerSheet(
     val clean = code.trim()
     if (clean.isEmpty() || handled) return
     handled = true
-    barcodeView?.pause()
+    scannerView?.pause()
     onCode(clean)
   }
 
@@ -152,17 +152,17 @@ fun BarcodeScannerSheet(
                 })
                 setStatusText("")
                 resume()
-              }.also { barcodeView = it }
+              }.also { scannerView = it }
             },
             onRelease = { view ->
               view.pause()
-              if (barcodeView === view) barcodeView = null
+              if (scannerView === view) scannerView = null
             },
             modifier = Modifier.fillMaxSize(),
           )
           IconButton(
             onClick = {
-              val view = barcodeView ?: return@IconButton
+              val view = scannerView ?: return@IconButton
               torchOn = !torchOn
               if (torchOn) view.setTorchOn() else view.setTorchOff()
             },
@@ -182,8 +182,8 @@ fun BarcodeScannerSheet(
         DisposableEffect(lifecycleOwner) {
           val observer = LifecycleEventObserver { _, event ->
             when (event) {
-              Lifecycle.Event.ON_RESUME -> if (!handled) barcodeView?.resume()
-              Lifecycle.Event.ON_PAUSE -> barcodeView?.pause()
+              Lifecycle.Event.ON_RESUME -> if (!handled) scannerView?.resume()
+              Lifecycle.Event.ON_PAUSE -> scannerView?.pause()
               else -> {}
             }
           }
