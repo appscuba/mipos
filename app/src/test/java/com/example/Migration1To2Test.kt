@@ -22,8 +22,10 @@ import java.math.BigDecimal
  * Migración Room 1 → 2 (1.3.15): la primera migración de la app.
  * Se construye una base de datos v1 real con el DDL exacto del esquema
  * exportado (app/schemas/.../1.json), se le mete un producto y una línea
- * de venta, y se abre con Room + MIGRATION_1_2. Si la migración faltara
- * o dejara el esquema distinto, Room rechazaría la apertura.
+ * de venta, y se abre con Room + MIGRATION_1_2 y MIGRATION_2_3 (la base es
+ * versión 3 y Room exige la ruta completa 1→2→3; la 2→3 no toca nada en
+ * una base v1, porque la columna sobrante nunca existió ahí). Si una
+ * migración faltara o dejara el esquema distinto, Room rechazaría la apertura.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -160,7 +162,7 @@ class Migration1To2Test {
     buildV1Database(context, file)
 
     val db = Room.databaseBuilder(context, AppDatabase::class.java, file.absolutePath)
-      .addMigrations(Migrations.MIGRATION_1_2)
+      .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
       .allowMainThreadQueries()
       .build()
     try {
