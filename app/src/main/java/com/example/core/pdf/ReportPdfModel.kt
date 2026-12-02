@@ -35,15 +35,29 @@ data class PdfDocumentModel(
   val headerLines: List<String>,
   val sections: List<PdfSection>,
   val footerText: String = "Generado con Stock+",
+  /** Ruta local del logo del negocio (file:// ya resuelta), o null. */
+  val logoPath: String? = null,
 )
 
 object ReportPdfModel {
+
+  /**
+   * Resuelve la ruta local del logo a partir del logoUri guardado en el
+   * negocio. Solo file:// sirve para el PDF: las content:// son permisos
+   * temporales que ya no existen al generar el documento.
+   */
+  fun logoPathFromUri(logoUri: String?): String? {
+    if (logoUri.isNullOrBlank()) return null
+    val path = logoUri.removePrefix("file://")
+    return if (path.startsWith("/")) path else null
+  }
 
   fun buildReport(
     snapshot: BusinessReportSnapshot,
     businessName: String,
     periodLabel: String,
     generatedAtMillis: Long = System.currentTimeMillis(),
+    logoPath: String? = null,
   ): PdfDocumentModel {
     val cur = snapshot.primaryCurrency
     val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
@@ -147,6 +161,7 @@ object ReportPdfModel {
         "Generado: $dateStr",
       ),
       sections = sections,
+      logoPath = logoPath,
     )
   }
 
@@ -157,6 +172,7 @@ object ReportPdfModel {
     payments: List<PaymentEntity>,
     customerName: String?,
     gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
+    logoPath: String? = logoPathFromUri(business?.logoUri),
   ): PdfDocumentModel {
     val cur = business?.primaryCurrency ?: sale.currencyCode
     val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
@@ -239,6 +255,7 @@ object ReportPdfModel {
       title = "Comprobante ${sale.receiptNumber}",
       headerLines = headerLines,
       sections = sections,
+      logoPath = logoPath,
     )
   }
 

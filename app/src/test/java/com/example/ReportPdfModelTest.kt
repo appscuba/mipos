@@ -10,6 +10,7 @@ import com.example.data.repository.ExpenseCategoryTotal
 import com.example.data.repository.InventoryReportRow
 import com.example.data.repository.ProductProfitabilityRow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -125,6 +126,17 @@ class ReportPdfModelTest {
     val totals = model.sections.first { it.title == "Totales" }.table!!
     assertTrue(totals.rows.any { it[0] == "TOTAL" && it[1].contains("31,544.32") })
     assertEquals("Generado con Stock+", model.footerText)
+  }
+
+  @Test
+  fun `el logo del negocio viaja en el modelo y solo vale file`() {
+    assertEquals("/data/data/app/files/logo.png", ReportPdfModel.logoPathFromUri("file:///data/data/app/files/logo.png"))
+    assertEquals("/data/data/app/files/logo.png", ReportPdfModel.logoPathFromUri("/data/data/app/files/logo.png"))
+    assertNull(ReportPdfModel.logoPathFromUri("content://com.android.providers.media/logo"))
+    assertNull(ReportPdfModel.logoPathFromUri(null))
+    assertNull(ReportPdfModel.logoPathFromUri(""))
+    val model = ReportPdfModel.buildReport(snapshot(), "Maná Shop", "Mes", logoPath = "/data/logo.png")
+    assertEquals("/data/logo.png", model.logoPath)
   }
 
   @Test

@@ -95,6 +95,7 @@ fun ReportsScreen(
                       snapshot = report,
                       businessName = state.businessName,
                       periodLabel = label,
+                      logoPath = ReportPdfModel.logoPathFromUri(state.business?.logoUri),
                     )
                     val file = PdfRenderer.render(
                       context = context,

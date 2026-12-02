@@ -1,9 +1,12 @@
 package com.example.core.pdf
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.res.ResourcesCompat
@@ -102,9 +105,30 @@ object PdfRenderer {
       if (y + needed > PAGE_HEIGHT - 48f) newPage()
     }
 
-    // Título + encabezado
+    // Título + encabezado (con el logo del negocio arriba a la derecha,
+    // si el negocio tiene uno guardado en el almacenamiento privado).
     canvas.drawText(model.title, MARGIN, y + 14f, titlePaint)
     y += 30f
+    model.logoPath?.let { path ->
+      try {
+        val logo = BitmapFactory.decodeFile(path)
+        if (logo != null) {
+          val targetHeight = 44f
+          val scale = targetHeight / logo.height.toFloat()
+          val targetWidth = logo.width.toFloat() * scale
+          val dst = RectF(
+            PAGE_WIDTH - MARGIN - targetWidth,
+            MARGIN,
+            PAGE_WIDTH - MARGIN,
+            MARGIN + targetHeight,
+          )
+          canvas.drawBitmap(logo, null, dst, null)
+          logo.recycle()
+        }
+      } catch (_: Exception) {
+        // Sin logo: el encabezado sigue igual, solo con el nombre.
+      }
+    }
     for (line in model.headerLines) {
       canvas.drawText(line, MARGIN, y, headerPaint)
       y += 14f
