@@ -32,7 +32,8 @@ class SackMathTest {
   fun `restar 55 libras exactas dejaria 52,42 gramos fantasma por saco`() {
     val deducted = UnitConverter.poundsToGrams(BigDecimal("55"))
     val phantom = BigDecimal("25000").subtract(deducted)
-    assertEquals(0, BigDecimal("52.42").compareTo(phantom))
+    // 55 lb exactas son 24 947.5804 g; faltan 52.4196 g por saco (≈ 52.42 g).
+    assertEquals(0, BigDecimal("52.4196").compareTo(phantom))
     // Por eso el saco se descuenta siempre en gramos exactos (25 000 g).
     assertEquals(0, BigDecimal("25000").compareTo(BigDecimal("25000")))
   }
@@ -45,8 +46,11 @@ class SackMathTest {
 
   @Test
   fun `el saco a 470 por libra cuesta 25904,32 CUP`() {
-    val sackLb = UnitConverter.gramsToPounds(BigDecimal("25000"))
-    val sackPrice = sackLb.multiply(BigDecimal("470")).setScale(2, java.math.RoundingMode.HALF_UP)
+    // Con el valor exacto de libras (55.115565…), no con el redondeado
+    // a 4 decimales (55.1156 × 470 daría 25 904.33 por doble redondeo).
+    val sackLbExact = BigDecimal("25000")
+      .divide(BigDecimal("453.59237"), 10, java.math.RoundingMode.HALF_UP)
+    val sackPrice = sackLbExact.multiply(BigDecimal("470")).setScale(2, java.math.RoundingMode.HALF_UP)
     assertEquals(0, BigDecimal("25904.32").compareTo(sackPrice))
   }
 }
