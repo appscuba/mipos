@@ -78,7 +78,7 @@ class UsersAuditViewModel(
     }
   }.stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(5_000),
+    started = SharingStarted.WhileSubscribed(30_000),
     initialValue = UsersAuditUiState(),
   )
 

@@ -195,6 +195,19 @@ class AppPreferencesDataStore(context: Context) {
     }
   }
 
+  /**
+   * Quita la marca de precio definido por el usuario (1.3.16): la
+   * moneda vuelve a actualizarse con elTOQUE en cada sincronización.
+   */
+  suspend fun clearRateAsUserDefined(code: String) {
+    val normalized = code.trim().uppercase()
+    if (normalized.isEmpty()) return
+    dataStore.edit { prefs ->
+      val current = prefs[Keys.USER_DEFINED_RATE_CODES] ?: emptySet()
+      prefs[Keys.USER_DEFINED_RATE_CODES] = current - normalized
+    }
+  }
+
   suspend fun currentUserDefinedRateCodes(): Set<String> =
     dataStore.data.map { it[Keys.USER_DEFINED_RATE_CODES] ?: emptySet() }.first()
 

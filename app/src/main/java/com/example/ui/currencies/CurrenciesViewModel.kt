@@ -23,6 +23,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 
+/** Monedas que publica elTOQUE y que se pueden actualizar con sus tasas (1.3.16). */
+internal val ELTOQUE_RATE_CODES = setOf("USD", "EUR", "MLC")
+
 data class CurrenciesUiState(
   val businessId: Long = 0L,
   val primaryCurrency: String = "CUP",
@@ -142,7 +145,7 @@ class CurrenciesViewModel(
     }
   }.stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(5_000),
+    started = SharingStarted.WhileSubscribed(30_000),
     initialValue = CurrenciesUiState(),
   )
 
@@ -150,11 +153,23 @@ class CurrenciesViewModel(
     feedbackMessage.value = null
   }
 
+  /**
+   * Guarda la tasa de una moneda.
+   *
+   * (1.3.16) Con `updateWithEltoque` la moneda se actualiza sola con
+   * elTOQUE en cada sincronización: se quita la marca de precio
+   * definido por el usuario y se guarda la referencia actual de
+   * elTOQUE si ya se descargó (si no, se guarda la tasa escrita y
+   * la próxima sincronización la pone al día). Sin la opción, el
+   * comportamiento es el de siempre: precio fijo del usuario y
+   * elTOQUE ya no lo toca. Solo con licencia activa.
+   */
   fun saveCurrencyRate(
     code: String,
     name: String,
     symbol: String,
     rateToBase: BigDecimal,
+    updateWithEltoque: Boolean = false,
     onSuccess: () -> Unit,
   ) {
     val bizId = uiState.value.businessId
@@ -162,18 +177,33 @@ class CurrenciesViewModel(
     viewModelScope.launch {
       isSaving.value = true
       try {
+        val cleanCode = code.trim().uppercase()
+        val useEltoque = updateWithEltoque &&
+          uiState.value.licenseActive &&
+          cleanCode in ELTOQUE_RATE_CODES
+        val effectiveRate = if (useEltoque) {
+          uiState.value.eltoqueReferenceRates[cleanCode] ?: rateToBase
+        } else {
+          rateToBase
+        }
         businessRepository.saveCustomExchangeRate(
           businessId = bizId,
-          currencyCode = code,
+          currencyCode = cleanCode,
           currencyName = name,
           symbol = symbol,
-          rateToBase = rateToBase,
+          rateToBase = effectiveRate,
           userId = currentUserIdProvider(),
         )
-        // El usuario definió su precio: a partir de ahora elTOQUE
-        // solo lo muestra como referencia y nunca lo sobrescribe.
-        preferences?.markRateAsUserDefined(code)
-        feedbackMessage.value = "Tasa de $code guardada. Tu precio queda fijo: elTOQUE ya no lo cambiará."
+        if (useEltoque) {
+          // La moneda vuelve a actualizarse con elTOQUE.
+          preferences?.clearRateAsUserDefined(cleanCode)
+          feedbackMessage.value = "Tasa de $cleanCode guardada. Se actualizará sola con elTOQUE."
+        } else {
+          // El usuario definió su precio: a partir de ahora elTOQUE
+          // solo lo muestra como referencia y nunca lo sobrescribe.
+          preferences?.markRateAsUserDefined(cleanCode)
+          feedbackMessage.value = "Tasa de $cleanCode guardada. Tu precio queda fijo: elTOQUE ya no lo cambiará."
+        }
         onSuccess()
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "No se pudo guardar la moneda."

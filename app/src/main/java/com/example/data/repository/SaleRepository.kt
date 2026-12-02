@@ -98,6 +98,22 @@ class SaleRepository(private val db: AppDatabase) {
     }
   }
 
+  /**
+   * Una sola venta con sus líneas, pagos y cliente, para el
+   * comprobante del POS. El POS ya no trae todo el historial de
+   * ventas cada vez que se abre (1.3.16): solo se carga la venta
+   * que se acaba de confirmar.
+   */
+  suspend fun getSaleWithDetails(saleId: Long): SaleWithDetails? {
+    val sale = saleDao.getSaleById(saleId) ?: return null
+    return SaleWithDetails(
+      sale = sale,
+      customerName = sale.customerId?.let { saleDao.getCustomerById(it)?.name },
+      details = saleDao.getSaleDetails(saleId),
+      payments = saleDao.getPaymentsForReference("SALE", saleId),
+    )
+  }
+
   suspend fun saveCustomer(
     businessId: Long,
     customerId: Long? = null,

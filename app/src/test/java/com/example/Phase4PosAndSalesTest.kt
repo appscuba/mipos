@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -189,6 +190,59 @@ class Phase4PosAndSalesTest {
     assertEquals(0, BigDecimal("400.00").compareTo(historicalDetail.historicalUnitCostBase))
     assertEquals(0, BigDecimal("200.00").compareTo(historicalDetail.lineCostBase))
     assertEquals(0, BigDecimal("75.00").compareTo(historicalDetail.lineGrossProfitBase))
+  }
+
+  @Test
+  fun `getSaleWithDetails carga solo la venta pedida con lineas y pagos sin traer el historial`() = runBlocking {
+    val arrozId = inventoryRepo.saveProduct(
+      SaveProductRequest(
+        businessId = businessId,
+        categoryId = null,
+        name = "Arroz",
+        sku = "ARR-2",
+        modality = ProductModality.WEIGHT,
+        defaultSaleUnit = "POUND",
+        salePrice = BigDecimal("550.00"),
+        avgCostPerSaleUnit = BigDecimal("400.00"),
+        initialStockEnteredQty = BigDecimal("10"),
+        initialStockUnitLabel = "lb",
+        initialStockFactorToBase = BigDecimal("453.59237"),
+      ),
+    )
+
+    val saleId = saleRepo.confirmSale(
+      ConfirmSaleRequest(
+        businessId = businessId,
+        clientRequestId = "req-arroz-detalle",
+        payments = listOf(
+          SalePaymentInput(
+            paymentMethod = "CASH",
+            currencyCode = "CUP",
+            originalAmount = BigDecimal("275.00"),
+            exchangeRateToBase = BigDecimal("1.0000"),
+          ),
+        ),
+        lines = listOf(
+          SaleLineInput(
+            productId = arrozId,
+            productName = "Arroz",
+            unitLabel = "lb",
+            enteredQuantity = BigDecimal("0.5"),
+            conversionFactorToBase = BigDecimal("453.59237"),
+          ),
+        ),
+      ),
+    )
+
+    val loaded = saleRepo.getSaleWithDetails(saleId)
+    assertNotNull(loaded)
+    assertEquals(saleId, loaded!!.sale.id)
+    assertEquals(1, loaded.details.size)
+    assertEquals("Arroz", loaded.details.single().productNameSnapshot)
+    assertEquals(1, loaded.payments.size)
+    assertEquals(0, BigDecimal("275.00").compareTo(loaded.sale.totalBase))
+
+    assertNull(saleRepo.getSaleWithDetails(999_999L))
   }
 
   @Test

@@ -210,11 +210,15 @@ fun MainAppShell(
 
   fun navigateToTab(dest: AppDestination) {
     navController.navigate(dest) {
+      // (1.3.16) El cambio entre módulos conservaba nada: cada módulo
+      // se recreaba y volvía a cargar todos sus datos de Room. Con
+      // saveState/restoreState el ViewModel sobrevive al cambio y el
+      // módulo vuelve al instante con sus datos ya cargados.
       popUpTo(navController.graph.findStartDestination().id) {
-        saveState = false
+        saveState = true
       }
       launchSingleTop = true
-      restoreState = false
+      restoreState = true
     }
   }
 
@@ -222,9 +226,10 @@ fun MainAppShell(
     scope.launch { drawerState.close() }
     navController.navigate(dest) {
       popUpTo(navController.graph.findStartDestination().id) {
-        saveState = false
+        saveState = true
       }
       launchSingleTop = true
+      restoreState = true
     }
   }
 

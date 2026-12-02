@@ -178,6 +178,15 @@ fun CurrenciesScreen(
                       )
                     }
                   }
+                  if (!rate.isBaseCurrency && rate.currencyCode in ELTOQUE_RATE_CODES && rate.currencyCode !in state.userDefinedRateCodes) {
+                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(6.dp)) {
+                      Text(
+                        "elTOQUE",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                      )
+                    }
+                  }
                 }
                 Text(rate.currencyName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
@@ -201,6 +210,13 @@ fun CurrenciesScreen(
                       color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                   }
+                }
+                if (!rate.isBaseCurrency && rate.currencyCode in ELTOQUE_RATE_CODES && rate.currencyCode !in state.userDefinedRateCodes) {
+                  Text(
+                    text = "Se actualiza sola con elTOQUE.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
                 }
               }
 
@@ -234,8 +250,11 @@ fun CurrenciesScreen(
       editing = editingRate,
       primaryCurrency = state.primaryCurrency,
       isSaving = state.isSaving,
-      onSave = { code, name, symbol, rate ->
-        viewModel.saveCurrencyRate(code, name, symbol, rate) {
+      userDefinedCodes = state.userDefinedRateCodes,
+      eltoqueReferenceRates = state.eltoqueReferenceRates,
+      licenseActive = state.licenseActive,
+      onSave = { code, name, symbol, rate, updateWithEltoque ->
+        viewModel.saveCurrencyRate(code, name, symbol, rate, updateWithEltoque) {
           showFormDialog = false
           editingRate = null
         }
@@ -249,10 +268,14 @@ fun CurrenciesScreen(
 }
 
 @Composable
-private fun CurrencyRateFormDialog(  editing: ExchangeRateEntity?,
+private fun CurrencyRateFormDialog(
+  editing: ExchangeRateEntity?,
   primaryCurrency: String,
   isSaving: Boolean,
-  onSave: (code: String, name: String, symbol: String, rate: BigDecimal) -> Unit,
+  userDefinedCodes: Set<String>,
+  eltoqueReferenceRates: Map<String, BigDecimal>,
+  licenseActive: Boolean,
+  onSave: (code: String, name: String, symbol: String, rate: BigDecimal, updateWithEltoque: Boolean) -> Unit,
   onDismiss: () -> Unit,
 ) {
   var code by remember { mutableStateOf(editing?.currencyCode.orEmpty()) }
@@ -260,6 +283,23 @@ private fun CurrencyRateFormDialog(  editing: ExchangeRateEntity?,
   var symbol by remember { mutableStateOf(editing?.symbol.orEmpty()) }
   var rateText by remember { mutableStateOf(editing?.let { MoneyMath.formatQuantity(it.rateToBase) }.orEmpty()) }
   var error by remember { mutableStateOf<String?>(null) }
+  // (1.3.16) Opción de actualizar con elTOQUE, solo para las monedas
+  // que elTOQUE publica. Al declarar una moneda nueva va activada;
+  // al editar una con precio propio va desactivada.
+  var updateWithEltoque by remember {
+    mutableStateOf(editing?.let { it.currencyCode !in userDefinedCodes } ?: true)
+  }
+  val codeUpper = code.trim().uppercase()
+  val supportsEltoque = codeUpper in ELTOQUE_RATE_CODES
+  val referenceRate = if (supportsEltoque) eltoqueReferenceRates[codeUpper] else null
+  // Con la opción activada y referencia descargada, la tasa es la de
+  // elTOQUE y el campo no se edita; sin referencia, se guarda la tasa
+  // escrita y la próxima sincronización la pone al día.
+  val rateFromEltoque = updateWithEltoque && referenceRate != null
+  val displayedRateText = when {
+    updateWithEltoque && referenceRate != null -> MoneyMath.formatQuantity(referenceRate)
+    else -> rateText
+  }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -292,13 +332,41 @@ private fun CurrencyRateFormDialog(  editing: ExchangeRateEntity?,
           modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
-          value = rateText,
+          value = displayedRateText,
           onValueChange = { rateText = it },
           label = { Text("Tasa (1 moneda = X $primaryCurrency) *") },
           singleLine = true,
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+          enabled = !rateFromEltoque,
           modifier = Modifier.fillMaxWidth().testTag("currency_rate_input"),
         )
+        if (supportsEltoque) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text("Actualizar con elTOQUE", style = MaterialTheme.typography.bodyMedium)
+              Text(
+                text = when {
+                  !licenseActive -> "Requiere licencia activa."
+                  rateFromEltoque -> "Se usará la referencia de elTOQUE y se actualizará sola."
+                  referenceRate == null -> "Aún no hay referencia de elTOQUE: se guardará tu tasa y se actualizará en la próxima sincronización."
+                  else -> "La tasa se actualizará sola cada vez que elTOQUE cambie."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            Switch(
+              checked = updateWithEltoque,
+              onCheckedChange = { updateWithEltoque = it },
+              enabled = licenseActive,
+              modifier = Modifier.testTag("currency_eltoque_switch"),
+            )
+          }
+        }
         if (error != null) {
           Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
@@ -307,11 +375,15 @@ private fun CurrencyRateFormDialog(  editing: ExchangeRateEntity?,
     confirmButton = {
       Button(
         onClick = {
-          val parsedRate = MoneyMath.parseDecimalOrNull(rateText)
+          val rateToSave = if (updateWithEltoque && referenceRate != null) {
+            referenceRate
+          } else {
+            MoneyMath.parseDecimalOrNull(rateText)
+          }
           when {
             code.trim().length !in 2..6 -> error = "El código debe tener entre 2 y 6 letras."
-            parsedRate == null || parsedRate <= BigDecimal.ZERO -> error = "Ingresa una tasa mayor que cero."
-            else -> onSave(code.trim().uppercase(), name.trim(), symbol.trim(), parsedRate)
+            rateToSave == null || rateToSave <= BigDecimal.ZERO -> error = "Ingresa una tasa mayor que cero."
+            else -> onSave(code.trim().uppercase(), name.trim(), symbol.trim(), rateToSave, updateWithEltoque && supportsEltoque)
           }
         },
         enabled = !isSaving,
@@ -356,7 +428,7 @@ private fun RatesElToqueCard(
         Text("Referencia elTOQUE (solo información)", style = MaterialTheme.typography.titleMedium)
       }
       Text(
-        text = "Precios del mercado informal publicados por elTOQUE. Son solo información: la tasa que usa la app en ventas y cálculos es la que tú defines para cada moneda. Cuando defines un precio, elTOQUE ya no lo cambia.",
+        text = "Precios del mercado informal publicados por elTOQUE. Son solo información: la tasa que usa la app en ventas y cálculos es la que tú defines para cada moneda. Cuando defines un precio manual, elTOQUE ya no lo cambia, salvo que actives «Actualizar con elTOQUE» en esa moneda.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )

@@ -88,7 +88,6 @@ private data class PosDraftState(
   val clientRequestId: String = UUID.randomUUID().toString(),
   val isSaving: Boolean = false,
   val feedbackMessage: String? = null,
-  val completedSaleId: Long? = null,
 )
 
 data class PosUiState(
@@ -123,6 +122,9 @@ class PosViewModel(
 
   private val draft = MutableStateFlow(PosDraftState())
 
+  /** Comprobante de la venta que se acaba de confirmar (solo esa venta). */
+  private val completedSale = MutableStateFlow<SaleWithDetails?>(null)
+
   @OptIn(ExperimentalCoroutinesApi::class)
   private val domainFlow = businessIdFlow.flatMapLatest { bizId ->
     if (bizId <= 0L) {
@@ -132,22 +134,20 @@ class PosViewModel(
         inventoryRepository.observeInventoryOverview(bizId),
         saleRepository.observeCustomers(bizId),
         saleRepository.observeExchangeRates(bizId),
-        saleRepository.observeSales(bizId),
         businessRepository.observeWorkspaceSnapshot(),
-      ) { inventory, customers, rates, sales, workspace ->
+      ) { inventory, customers, rates, workspace ->
         PosDomainBundle(
           businessId = bizId,
           inventory = inventory,
           customers = customers,
           rates = rates,
-          sales = sales,
           workspace = workspace,
         )
       }
     }
   }
 
-  val uiState: StateFlow<PosUiState> = combine(domainFlow, draft) { bundle, d ->
+  val uiState: StateFlow<PosUiState> = combine(domainFlow, draft, completedSale) { bundle, d, sale ->
     if (bundle == null) {
       PosUiState(isSaving = d.isSaving, feedbackMessage = d.feedbackMessage)
     } else {
@@ -165,9 +165,6 @@ class PosViewModel(
       }
       val safeDiscount = d.discountBase.min(subtotal).max(MoneyMath.ZERO)
       val total = MoneyMath.subtract(subtotal, safeDiscount).max(MoneyMath.ZERO)
-      val completedSale = d.completedSaleId?.let { id ->
-        bundle.sales.firstOrNull { it.sale.id == id }
-      }
 
       PosUiState(
         businessId = bundle.businessId,
@@ -189,12 +186,12 @@ class PosViewModel(
         totalBase = total,
         isSaving = d.isSaving,
         feedbackMessage = d.feedbackMessage,
-        completedSale = completedSale,
+        completedSale = sale,
       )
     }
   }.stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(5_000),
+    started = SharingStarted.WhileSubscribed(30_000),
     initialValue = PosUiState(),
   )
 
@@ -219,7 +216,7 @@ class PosViewModel(
   }
 
   fun dismissReceipt() {
-    draft.update { it.copy(completedSaleId = null) }
+    completedSale.value = null
   }
 
   fun addItemToCart(
@@ -527,10 +524,11 @@ class PosViewModel(
             selectedCustomerId = null,
             clientRequestId = UUID.randomUUID().toString(),
             isSaving = false,
-            completedSaleId = saleId,
             feedbackMessage = "Venta confirmada correctamente",
           )
         }
+        // El comprobante se carga solo para esta venta (1.3.16).
+        completedSale.value = saleRepository.getSaleWithDetails(saleId)
         onSuccess(saleId)
       } catch (e: Exception) {
         draft.update {
@@ -548,7 +546,6 @@ class PosViewModel(
     val inventory: InventoryOverview,
     val customers: List<CustomerEntity>,
     val rates: List<ExchangeRateEntity>,
-    val sales: List<SaleWithDetails>,
     val workspace: BusinessWorkspaceSnapshot,
   )
 
