@@ -68,7 +68,7 @@ import com.example.data.local.db.entity.UserEntity
     CashSessionEntity::class,
     CashMovementEntity::class,
   ],
-  version = 2,
+  version = 3,
   exportSchema = true,
 )
 @TypeConverters(Converters::class)
