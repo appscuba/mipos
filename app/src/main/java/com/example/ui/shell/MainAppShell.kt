@@ -493,6 +493,7 @@ fun MainAppShell(
                   businessIdFlow = activeBusinessIdFlow,
                   inventoryRepository = container.inventoryRepository,
                   licenseRepository = container.licenseRepository,
+                  businessRepository = container.businessRepository,
                 ),
               )
               InventoryScreen(
@@ -508,6 +509,7 @@ fun MainAppShell(
                 factory = InventoryViewModel.Factory(
                   businessIdFlow = activeBusinessIdFlow,
                   inventoryRepository = container.inventoryRepository,
+                  businessRepository = container.businessRepository,
                 ),
               )
               val invState by inventoryVm.uiState.collectAsStateWithLifecycle()

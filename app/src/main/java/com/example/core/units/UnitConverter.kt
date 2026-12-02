@@ -96,6 +96,8 @@ object UnitConverter {
 
   /**
    * Formats weight stock cleanly in both internal grams and configured pounds.
+   * Los gramos se guardan exactos; las libras se muestran con 2 decimales
+   * (1.3.15): 25 000 g se muestran como «25000 g (55.12 lb)», no 55.1156 lb.
    */
   fun formatWeightStock(
     grams: BigDecimal,
@@ -103,6 +105,7 @@ object UnitConverter {
   ): String {
     val safeGrams = if (grams < BigDecimal.ZERO) BigDecimal.ZERO else grams
     val lb = gramsToPounds(safeGrams, gramsPerPound)
+      .setScale(2, RoundingMode.HALF_UP)
     val prefix = if (grams < BigDecimal.ZERO) "-" else ""
     val absGrams = grams.abs()
     return "$prefix${MoneyMath.formatQuantity(absGrams)} g (${prefix}${MoneyMath.formatQuantity(lb)} lb)"

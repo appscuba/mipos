@@ -10,6 +10,7 @@ import com.example.data.license.LicenseRepository
 import com.example.data.license.PlanLimits
 import com.example.data.license.PlanStatus
 import kotlinx.coroutines.flow.first
+import com.example.data.repository.BusinessRepository
 import com.example.data.repository.InventoryOverview
 import com.example.data.repository.InventoryRepository
 import com.example.data.repository.ProductModality
@@ -47,6 +48,8 @@ data class InventoryUiState(
   val productCountsByCategory: Map<Long, Int> = emptyMap(),
   val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
   val primaryCurrency: String = "CUP",
+  /** Tasa USD actual de elTOQUE (referencia del último sync), o null si no hay. */
+  val eltoqueUsdRate: BigDecimal? = null,
   val totalInventoryValueBase: BigDecimal = MoneyMath.ZERO,
   val lowStockCount: Int = 0,
   val outOfStockCount: Int = 0,
@@ -65,6 +68,7 @@ class InventoryViewModel(
   private val businessIdFlow: StateFlow<Long>,
   private val inventoryRepository: InventoryRepository,
   private val licenseRepository: LicenseRepository? = null,
+  private val businessRepository: BusinessRepository? = null,
 ) : ViewModel() {
 
   private val filters = MutableStateFlow(InventoryFilters())
@@ -94,7 +98,8 @@ class InventoryViewModel(
     overviewFlow,
     filters,
     feedback,
-  ) { bizId, overview, currentFilters, msg ->
+    businessRepository?.observeEltoqueUsdRate() ?: flowOf(null),
+  ) { bizId, overview, currentFilters, msg, eltoqueUsdRate ->
     val q = currentFilters.searchQuery.trim().lowercase()
     val filtered = overview.items.filter { item ->
       val matchesSearch = q.isEmpty() ||
@@ -130,6 +135,7 @@ class InventoryViewModel(
       productCountsByCategory = countsByCat,
       gramsPerPound = overview.gramsPerPound,
       primaryCurrency = overview.primaryCurrency,
+      eltoqueUsdRate = eltoqueUsdRate,
       totalInventoryValueBase = overview.totalInventoryValueBase,
       lowStockCount = overview.lowStockCount,
       outOfStockCount = overview.outOfStockCount,
@@ -237,9 +243,10 @@ class InventoryViewModel(
     private val businessIdFlow: StateFlow<Long>,
     private val inventoryRepository: InventoryRepository,
     private val licenseRepository: LicenseRepository? = null,
+    private val businessRepository: BusinessRepository? = null,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-      InventoryViewModel(businessIdFlow, inventoryRepository, licenseRepository) as T
+      InventoryViewModel(businessIdFlow, inventoryRepository, licenseRepository, businessRepository) as T
   }
 }

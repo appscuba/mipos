@@ -59,6 +59,12 @@ data class SaveProductRequest(
   val trackInventory: Boolean = true,
   val presentations: List<PresentationDraft> = emptyList(),
   val userId: Long? = null,
+  /** Precio mayorista por unidad de venta (null = sin mayorista). */
+  val wholesalePricePerSaleUnit: BigDecimal? = null,
+  /** Cantidad mínima en unidades de venta para el precio mayorista. */
+  val wholesaleMinSaleUnits: BigDecimal? = null,
+  /** Precio de referencia en USD por unidad de venta. */
+  val usdReferencePrice: BigDecimal? = null,
 )
 
 data class StockAdjustmentRequest(
@@ -309,6 +315,9 @@ class InventoryRepository(private val db: AppDatabase) {
             isActive = true,
             createdAt = now,
             updatedAt = now,
+            wholesalePricePerSaleUnit = request.wholesalePricePerSaleUnit?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            wholesaleMinSaleUnits = request.wholesaleMinSaleUnits?.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
+            usdReferencePrice = request.usdReferencePrice?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
           ),
         )
 
@@ -377,6 +386,9 @@ class InventoryRepository(private val db: AppDatabase) {
             lowStockThresholdBase = request.lowStockThresholdBase.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
             trackInventory = request.trackInventory,
             updatedAt = now,
+            wholesalePricePerSaleUnit = request.wholesalePricePerSaleUnit?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            wholesaleMinSaleUnits = request.wholesaleMinSaleUnits?.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
+            usdReferencePrice = request.usdReferencePrice?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
           ),
         )
 

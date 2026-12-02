@@ -27,6 +27,16 @@ data class SaleLineInput(
   val conversionFactorToBase: BigDecimal,
   /** Optional explicit unit price in base currency (e.g. presentation sale price). If null, derived from product.salePrice & saleUnits. */
   val overrideUnitSalePriceBase: BigDecimal? = null,
+  /** true si la línea se cobra con precio mayorista (v1.3.15). */
+  val isWholesale: Boolean = false,
+  /** Precio mayorista por unidad de venta, solo cuando isWholesale es true. */
+  val wholesalePricePerSaleUnit: BigDecimal? = null,
+  /**
+   * Precio minorista efectivo en moneda base ya resuelto en el POS
+   * (p. ej. USD × tasa vigente cuando el producto tiene activada la
+   * actualización con elTOQUE). Si es null, se usa product.salePrice.
+   */
+  val effectiveSalePrice: BigDecimal? = null,
 )
 
 data class SalePaymentInput(
@@ -224,12 +234,24 @@ class SaleRepository(private val db: AppDatabase) {
           gramsPerPound = gramsPerPound,
         )
 
-        val lineTotalBase = if (line.overrideUnitSalePriceBase != null) {
-          MoneyMath.multiply(line.overrideUnitSalePriceBase, line.enteredQuantity)
-        } else {
-          MoneyMath.multiply(product.salePrice, saleUnits)
+        // Precio de la línea (1.3.15): presentación con precio fijo >
+        // mayorista (precio por unidad de venta × unidades de venta) >
+        // minorista efectivo (USD × tasa si el producto lo tiene activado,
+        // si no el precio guardado) × unidades de venta.
+        val lineTotalBase = when {
+          line.overrideUnitSalePriceBase != null -> {
+            MoneyMath.multiply(line.overrideUnitSalePriceBase, line.enteredQuantity)
+          }
+          line.isWholesale && line.wholesalePricePerSaleUnit != null -> {
+            MoneyMath.multiply(line.wholesalePricePerSaleUnit, saleUnits)
+          }
+          else -> {
+            MoneyMath.multiply(line.effectiveSalePrice ?: product.salePrice, saleUnits)
+          }
         }
 
+        // Precio unitario realmente cobrado, expresado por unidad tecleada
+        // (lo que muestra el recibo: «12 lb x 470.00 CUP»).
         val unitSalePriceBase = if (line.overrideUnitSalePriceBase != null) {
           line.overrideUnitSalePriceBase.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
         } else if (line.enteredQuantity > BigDecimal.ZERO) {
@@ -341,6 +363,7 @@ class SaleRepository(private val db: AppDatabase) {
             lineTotalBase = cl.lineTotalBase,
             lineCostBase = cl.lineCostBase,
             lineGrossProfitBase = cl.lineGrossProfitBase,
+            isWholesale = cl.input.isWholesale,
           ),
         )
 

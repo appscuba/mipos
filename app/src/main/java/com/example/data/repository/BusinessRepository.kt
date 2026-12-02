@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
@@ -69,6 +70,14 @@ class BusinessRepository(
   private val inventoryDao = db.inventoryDao()
   private val purchaseDao = db.purchaseDao()
   private val financeDao = db.financeDao()
+
+  /**
+   * Tasa USD de elTOQUE guardada en el último sync (referencia, no la tasa
+   * efectiva del negocio), o null si nunca se sincronizó. Es la tasa que
+   * usa «Usar elTOQUE» en la edición del producto.
+   */
+  fun observeEltoqueUsdRate(): Flow<BigDecimal?> =
+    preferences.preferencesFlow.map { it.eltoqueReferenceRates["USD"] }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   fun observeWorkspaceSnapshot(): Flow<BusinessWorkspaceSnapshot> =

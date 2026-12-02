@@ -337,6 +337,7 @@ fun PosScreen(
       business = state.business,
       saleWithDetails = saleWithDetails,
       onDismiss = viewModel::dismissReceipt,
+      gramsPerPound = state.gramsPerPound,
     )
   }
 }
@@ -514,6 +515,7 @@ private fun PosCatalogPane(
           inCartDefaultQty = inCartQty,
           gramsPerPound = state.gramsPerPound,
           primaryCurrency = state.primaryCurrency,
+          effectiveSalePrice = item.product.salePrice,
           onClick = { onProductClick(item) },
           onQuickAdd = { onQuickAdd(item) },
           onQuickDecrement = { onQuickDecrement(item) },
@@ -530,6 +532,7 @@ private fun PosProductCard(
   inCartDefaultQty: BigDecimal,
   gramsPerPound: BigDecimal,
   primaryCurrency: String,
+  effectiveSalePrice: BigDecimal,
   onClick: () -> Unit,
   onQuickAdd: () -> Unit,
   onQuickDecrement: () -> Unit,
@@ -589,7 +592,7 @@ private fun PosProductCard(
         Column {
           Text(product.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(
-            text = "${MoneyMath.format(product.salePrice, primaryCurrency)}$unitSuffix • $stockText",
+            text = "${MoneyMath.format(effectiveSalePrice, primaryCurrency)}$unitSuffix • $stockText",
             style = MaterialTheme.typography.bodySmall,
             color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             maxLines = 1,

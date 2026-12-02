@@ -1,6 +1,5 @@
 package com.example.ui.reports
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,15 +31,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
+import com.example.core.pdf.PdfRenderer
+import com.example.core.pdf.PdfShare
+import com.example.core.pdf.ReportPdfModel
+import com.example.core.xlsx.ReportXlsxModel
+import com.example.core.xlsx.XlsxShare
+import com.example.core.xlsx.XlsxWriter
 import com.example.data.repository.ProductProfitabilityRow
 import com.example.data.repository.ReportPeriodPreset
 import com.example.ui.components.MoneyText
@@ -58,6 +67,56 @@ fun ReportsScreen(
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val context = LocalContext.current
   val report = state.report
+  var showExportDialog by remember { mutableStateOf(false) }
+
+  // (1.3.15) Flujo del PDF, compartido por el botón directo y por el
+  // diálogo de formato: mismo archivo, mismo intent de compartir.
+  fun sharePdfReport() {
+    val snapshot = state.report ?: return
+    val label = if (state.customRangeMillis != null) "Rango personalizado" else state.selectedPreset.label
+    val model = ReportPdfModel.buildReport(
+      snapshot = snapshot,
+      businessName = state.businessName,
+      periodLabel = label,
+      logoPath = ReportPdfModel.logoPathFromUri(state.business?.logoUri),
+    )
+    val file = PdfRenderer.render(
+      context = context,
+      model = model,
+      fileName = PdfShare.reportFileName(label),
+    )
+    context.startActivity(PdfShare.shareIntent(context, file, "Compartir reporte PDF"))
+  }
+
+  fun shareExcelReport() {
+    val snapshot = state.report ?: return
+    val label = if (state.customRangeMillis != null) "Rango personalizado" else state.selectedPreset.label
+    val workbook = ReportXlsxModel.build(
+      snapshot = snapshot,
+      businessName = state.businessName,
+      periodLabel = label,
+    )
+    val file = XlsxShare.writeFile(
+      context = context,
+      bytes = XlsxWriter.write(workbook),
+      fileName = XlsxShare.reportFileName(label),
+    )
+    context.startActivity(XlsxShare.shareIntent(context, file, "Compartir reporte Excel"))
+  }
+
+  if (showExportDialog) {
+    ExportFormatDialog(
+      onExcel = {
+        showExportDialog = false
+        shareExcelReport()
+      },
+      onPdf = {
+        showExportDialog = false
+        sharePdfReport()
+      },
+      onDismiss = { showExportDialog = false },
+    )
+  }
 
   Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), modifier = modifier.fillMaxSize()) { innerPadding ->
     Box(
@@ -75,33 +134,10 @@ fun ReportsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         item {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text("Período de Análisis", style = MaterialTheme.typography.titleMedium)
-            if (report != null) {
-              OutlinedButton(
-                onClick = {
-                  val summary = viewModel.buildShareText()
-                  if (summary.isNotEmpty()) {
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                      type = "text/plain"
-                      putExtra(Intent.EXTRA_SUBJECT, "Reporte ${state.businessName}")
-                      putExtra(Intent.EXTRA_TEXT, summary)
-                    }
-                    context.startActivity(Intent.createChooser(intent, "Compartir reporte"))
-                  }
-                },
-                modifier = Modifier.height(48.dp).testTag("reports_share_button"),
-              ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Exportar")
-              }
-            }
-          }
+          ReportsHeader(
+            hasReport = report != null,
+            onExportClick = { showExportDialog = true },
+          )
           Spacer(Modifier.height(6.dp))
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReportPeriodPreset.entries.forEach { preset ->
@@ -255,6 +291,43 @@ fun ReportsScreen(
   }
 }
 
+/**
+ * Encabezado de Reportes (1.3.15): UN SOLO botón «Exportar». El diálogo
+ * ofrece PDF o Excel; no hay botón PDF directo. En un teléfono estrecho
+ * (360 dp) el título y el botón comparten la fila: el título toma lo que
+ * queda (con ellipsis por seguridad) y el botón se ve entero, sin recortes.
+ */
+@Composable
+fun ReportsHeader(
+  hasReport: Boolean,
+  onExportClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      "Período de Análisis",
+      style = MaterialTheme.typography.titleMedium,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f, fill = false),
+    )
+    if (hasReport) {
+      OutlinedButton(
+        onClick = onExportClick,
+        modifier = Modifier.height(48.dp).testTag("reports_share_button"),
+      ) {
+        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Exportar", maxLines = 1)
+      }
+    }
+  }
+}
+
 @Composable
 private fun ReportLine(
   label: String,
@@ -285,6 +358,7 @@ private fun ReportLine(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductProfitCard(
   row: ProductProfitabilityRow,
@@ -300,11 +374,18 @@ private fun ProductProfitCard(
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(row.productName, style = MaterialTheme.typography.titleSmall)
+        Text(
+          row.productName,
+          style = MaterialTheme.typography.titleSmall,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f, fill = false),
+        )
         Text(
           text = "Margen: ${row.marginPercent}%",
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
         )
       }
       Text(
@@ -312,14 +393,21 @@ private fun ProductProfitCard(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("Ing: ${MoneyMath.format(row.revenueBase, currency)}", style = MaterialTheme.typography.bodySmall)
-        Text("Costo: ${MoneyMath.format(row.costBase, currency)}", style = MaterialTheme.typography.bodySmall)
+      // (1.3.15) En un teléfono estrecho los tres importes no caben en una
+      // fila: con FlowRow pasan a la siguiente línea en vez de recortarse.
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text("Ing: ${MoneyMath.format(row.revenueBase, currency)}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+        Text("Costo: ${MoneyMath.format(row.costBase, currency)}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
         Text(
           text = "+${MoneyMath.format(row.grossProfitBase, currency)}",
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.tertiary,
+          maxLines = 1,
         )
       }
     }

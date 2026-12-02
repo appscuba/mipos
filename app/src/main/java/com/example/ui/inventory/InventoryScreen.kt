@@ -295,6 +295,7 @@ fun InventoryScreen(
       categories = state.categories,
       gramsPerPound = state.gramsPerPound,
       primaryCurrency = state.primaryCurrency,
+      eltoqueUsdRate = state.eltoqueUsdRate,
       onSave = { req ->
         viewModel.saveProduct(req) {
           showProductDialog = false

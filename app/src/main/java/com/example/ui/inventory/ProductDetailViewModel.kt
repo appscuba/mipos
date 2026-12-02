@@ -27,6 +27,8 @@ data class ProductDetailUiState(
   val categories: List<CategoryEntity> = emptyList(),
   val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
   val primaryCurrency: String = "CUP",
+  /** Tasa USD actual de elTOQUE (referencia del último sync), o null si no hay. */
+  val eltoqueUsdRate: BigDecimal? = null,
   val feedbackMessage: String? = null,
   val isError: Boolean = false,
 )
@@ -43,8 +45,9 @@ class ProductDetailViewModel(
     inventoryRepository.observeProductDetail(productId),
     inventoryRepository.observeProductMovements(productId),
     businessRepository.observeWorkspaceSnapshot(),
+    businessRepository.observeEltoqueUsdRate(),
     feedback,
-  ) { detail, movements, workspace, msg ->
+  ) { detail, movements, workspace, eltoqueUsdRate, msg ->
     val bizId = workspace.business?.id ?: detail?.product?.businessId ?: 0L
     val cats = if (bizId > 0L) emptyList<CategoryEntity>() else emptyList()
     ProductDetailUiState(
@@ -56,6 +59,7 @@ class ProductDetailViewModel(
       // (1.3.12) La equivalencia de la libra es fija e internacional.
       gramsPerPound = UnitConverter.GRAMS_PER_POUND,
       primaryCurrency = workspace.business?.primaryCurrency ?: "CUP",
+      eltoqueUsdRate = eltoqueUsdRate,
       feedbackMessage = msg?.first,
       isError = msg?.second ?: false,
     )

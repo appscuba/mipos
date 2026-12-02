@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +33,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,7 @@ import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CategoryEntity
 import com.example.data.local.db.entity.InventoryMovementEntity
 import com.example.data.repository.ProductModality
+import com.example.ui.components.SelectedGreenChipColors
 import com.example.ui.theme.MonoMetricLarge
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -263,8 +267,15 @@ fun ProductDetailScreen(
                       Column(modifier = Modifier.weight(1f)) {
                         Text(pres.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         val priceLabel = pres.salePrice?.let { " • ${MoneyMath.format(it, state.primaryCurrency)}" }.orEmpty()
+                        val equivText = if (product.modality == ProductModality.WEIGHT.code) {
+                          val lb = UnitConverter.gramsToPounds(pres.baseUnitsPerPresentation, state.gramsPerPound)
+                            .setScale(2, java.math.RoundingMode.HALF_UP)
+                          "${MoneyMath.formatQuantity(pres.baseUnitsPerPresentation)} ${product.baseUnit} (${MoneyMath.formatQuantity(lb)} lb)"
+                        } else {
+                          "${MoneyMath.formatQuantity(pres.baseUnitsPerPresentation)} ${product.baseUnit}"
+                        }
                         Text(
-                          "1 ${pres.name} = ${MoneyMath.formatQuantity(pres.baseUnitsPerPresentation)} ${product.baseUnit}$priceLabel",
+                          "1 ${pres.name} = $equivText$priceLabel",
                           style = MaterialTheme.typography.bodySmall,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -323,6 +334,7 @@ fun ProductDetailScreen(
       categories = categories,
       gramsPerPound = state.gramsPerPound,
       primaryCurrency = state.primaryCurrency,
+      eltoqueUsdRate = state.eltoqueUsdRate,
       editingItem = detail,
       onSave = { req ->
         viewModel.updateProduct(req) { showEditDialog = false }
@@ -334,6 +346,8 @@ fun ProductDetailScreen(
   if (showAddPresDialog && detail != null) {
     AddPresentationDialog(
       baseUnit = detail.product.baseUnit,
+      isWeight = detail.product.modality == ProductModality.WEIGHT.code,
+      gramsPerPound = state.gramsPerPound,
       onConfirm = { name, qty, price ->
         viewModel.savePresentation(
           businessId = state.businessId,
@@ -427,15 +441,20 @@ private fun MovementKardexCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddPresentationDialog(
   baseUnit: String,
+  isWeight: Boolean,
+  gramsPerPound: BigDecimal,
   onConfirm: (String, BigDecimal, BigDecimal?) -> Unit,
   onDismiss: () -> Unit,
 ) {
   var name by remember { mutableStateOf("") }
   var unitsText by remember { mutableStateOf("") }
   var priceText by remember { mutableStateOf("") }
+  // (1.3.15) Unidad en la que se teclea la equivalencia del saco/paquete.
+  var unitOption by remember { mutableStateOf(if (isWeight) "kg" else "u") }
   var error by remember { mutableStateOf<String?>(null) }
 
   AlertDialog(
@@ -450,10 +469,32 @@ private fun AddPresentationDialog(
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
         )
+        if (isWeight) {
+          Text("Equivalencia en", style = MaterialTheme.typography.labelMedium)
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("g", "kg", "lb").forEach { unit ->
+              FilterChip(
+                colors = SelectedGreenChipColors(),
+                selected = unitOption == unit,
+                onClick = { unitOption = unit },
+                label = { Text(unit) },
+              )
+            }
+          }
+        }
         OutlinedTextField(
           value = unitsText,
           onValueChange = { unitsText = it; error = null },
-          label = { Text("Equivalencia en $baseUnit") },
+          label = {
+            Text(
+              "Equivalencia en " + when {
+                !isWeight -> baseUnit
+                unitOption == "kg" -> "kilogramos"
+                unitOption == "lb" -> "libras"
+                else -> "gramos"
+              },
+            )
+          },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
@@ -479,7 +520,17 @@ private fun AddPresentationDialog(
         if (name.isBlank() || qty == null || qty <= BigDecimal.ZERO) {
           error = "Ingresa un nombre y una equivalencia válida (> 0)."
         } else {
-          onConfirm(name.trim(), qty, MoneyMath.parseMoneyOrNull(priceText))
+          // Se guarda en gramos exactos: 25 kg = 25 000 g (55.12 lb).
+          val baseQty = if (isWeight) {
+            when (unitOption) {
+              "kg" -> UnitConverter.kilogramsToGrams(qty)
+              "lb" -> UnitConverter.poundsToGrams(qty)
+              else -> qty.setScale(MoneyMath.QUANTITY_SCALE, java.math.RoundingMode.HALF_UP)
+            }
+          } else {
+            qty
+          }
+          onConfirm(name.trim(), baseQty, MoneyMath.parseMoneyOrNull(priceText))
         }
       }) {
         Text("Guardar")

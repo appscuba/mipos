@@ -2,6 +2,8 @@ name: Android build and tests
 
 # Reintento 2026-12-01: el run anterior falló al resolver el plugin de Kotlin
 # de forma transitoria (sin cambios de código); este push lo vuelve a lanzar.
+# Reintento 2026-12-02: el run de la 1.3.15 falló igual al resolver el plugin
+# KSP 2.3.5 en 23 s, sin llegar a compilar; nuevo push para relanzarlo.
 on:
   push:
     branches:
@@ -21,6 +23,7 @@ on:
       - fix/freemium-v1312-medidas-aviso-inicio
       - fix/freemium-v1313-tarjeta-ajustar-logo
       - fix/freemium-v1314-nombre-paquete
+      - fix/freemium-v1315-mayoristas-pdf-precios
   workflow_dispatch:
 
 permissions:

@@ -9,6 +9,7 @@ import com.example.core.rates.ElToqueParseException
 import com.example.core.rates.ElToqueRatesClient
 import com.example.core.rates.ElToqueRatesParser
 import com.example.data.local.db.AppDatabase
+import com.example.data.local.db.entity.ProductEntity
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.rates.RateSyncRepository
 import com.example.data.rates.RateSyncResult
@@ -230,6 +231,38 @@ class Phase9ElToqueRatesTest {
     assertEquals(BigDecimal("980.00"), reference["USD"])
     assertEquals(BigDecimal("1050.00"), reference["EUR"])
     assertEquals(BigDecimal("768.76"), reference["MLC"])
+  }
+
+  @Test
+  fun `sync actualiza la tasa pero NO toca el precio de ningun producto`() = runBlocking {
+    // (1.3.15, corrección de Pedrito) Tasas automáticas, precios manuales:
+    // el sync solo actualiza las tasas; el precio del producto no cambia
+    // aunque el producto tenga referencia en USD y la tasa se mueva.
+    val productId = db.inventoryDao().insertProduct(
+      ProductEntity(
+        businessId = businessId,
+        name = "Azúcar",
+        modality = "WEIGHT",
+        baseUnit = "g",
+        salePrice = BigDecimal("500"),
+        defaultSaleUnit = "POUND",
+        usdReferencePrice = BigDecimal("1.25"),
+      ),
+    )
+    val repo = RateSyncRepository(
+      businessRepository = businessRepo,
+      preferences = prefs,
+      client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
+      isLicensed = { true },
+    )
+    val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
+    assertTrue(result is RateSyncResult.Success)
+    // La tasa sí se actualizó (980 CUP por USD en la muestra).
+    assertEquals(BigDecimal("980.0000"), rateOf("USD"))
+    // Pero el precio del producto quedó intacto: ni el fijo ni la referencia.
+    val saved = db.inventoryDao().getProductById(productId)
+    assertEquals(0, BigDecimal("500").compareTo(saved?.salePrice))
+    assertEquals(0, BigDecimal("1.25").compareTo(saved?.usdReferencePrice))
   }
 
   @Test
