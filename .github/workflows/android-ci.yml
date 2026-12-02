@@ -25,6 +25,7 @@ on:
       - fix/freemium-v1314-nombre-paquete
       - fix/freemium-v1315-mayoristas-pdf-precios
       - fix/freemium-v1317-mejoras
+      - fix/freemium-v1318-escaner
   workflow_dispatch:
 
 permissions:
