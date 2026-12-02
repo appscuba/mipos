@@ -1,9 +1,9 @@
 package com.example.ui.components
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -53,7 +53,7 @@ class BarcodeScannerSheetTest {
     composeRule.setContent {
       BarcodeScannerSheet(onCode = {}, onDismiss = {})
     }
-    composeRule.onNodeWithTag("barcode_scanner_torch").assertDoesNotExist()
+    assertTrue(composeRule.onAllNodesWithTag("barcode_scanner_torch").fetchSemanticsNodes().isEmpty())
   }
 
   @Test
