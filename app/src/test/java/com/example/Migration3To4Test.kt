@@ -142,6 +142,11 @@ class Migration3To4Test {
         "INSERT INTO products (id, businessId, categoryId, name, sku, modality, baseUnit, stockBaseQty, avgCostPerSaleUnit, salePrice, defaultSaleUnit, lowStockThresholdBase, trackInventory, isActive, createdAt, updatedAt, wholesalePricePerSaleUnit, wholesaleMinSaleUnits, usdReferencePrice) " +
           "VALUES (1, 1, NULL, 'Azúcar', '', 'WEIGHT', 'g', '25000', '400', '500', 'POUND', '0', 1, 1, 0, 0, NULL, NULL, NULL)",
       )
+      // Sesión de caja para el arqueo: cash_counts.cashSessionId es FK.
+      db.execSQL(
+        "INSERT INTO cash_sessions (id, businessId, openedByUserId, closedByUserId, openedAt, closedAt, openingCashBase, expectedCashBase, countedCashBase, differenceBase, totalCashSalesBase, totalTransferSalesBase, totalCashInflowsBase, totalCashExpensesBase, totalOwnerWithdrawalsBase, status, notes) " +
+          "VALUES (1, 1, NULL, NULL, 0, NULL, '1000', '1000', NULL, NULL, '0', '0', '0', '0', '0', 'OPEN', '')",
+      )
       db.version = version
       db.setTransactionSuccessful()
     } finally {

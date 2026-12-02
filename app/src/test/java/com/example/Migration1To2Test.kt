@@ -161,8 +161,10 @@ class Migration1To2Test {
     val file = File(context.cacheDir, "migration-1-to-2-test.db")
     buildV1Database(context, file)
 
+    // (1.3.17) Abrir una base v1 exige la cadena completa hasta v4:
+    // solo con 1→2 y 2→3 Room ya no puede abrirla.
     val db = Room.databaseBuilder(context, AppDatabase::class.java, file.absolutePath)
-      .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
+      .addMigrations(*Migrations.ALL_MIGRATIONS)
       .allowMainThreadQueries()
       .build()
     try {
