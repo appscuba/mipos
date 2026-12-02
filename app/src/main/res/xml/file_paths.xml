@@ -2,4 +2,6 @@
 <!-- Archivos PDF generados por la app (reportes y comprobantes) para compartir. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="pdf" path="pdf/" />
+    <!-- Archivos Excel generados por la app (reportes) para compartir. -->
+    <cache-path name="xlsx" path="xlsx/" />
 </paths>
