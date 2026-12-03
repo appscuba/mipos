@@ -398,7 +398,6 @@ fun PosSearchField(
     singleLine = true,
     textStyle = MaterialTheme.typography.bodyMedium,
     shape = RoundedCornerShape(14.dp),
-    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     modifier = modifier.heightIn(min = 48.dp),
   )
 }

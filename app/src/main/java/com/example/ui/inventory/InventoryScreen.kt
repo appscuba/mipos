@@ -494,6 +494,7 @@ private fun ProductInventoryCard(
  * (0 dp) y «9 productos» se montaba sobre «2 agotados». Con 8 dp entre
  * filas ningún chip se monta sobre otro.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InventorySummaryBadges(
   productCount: Int,
