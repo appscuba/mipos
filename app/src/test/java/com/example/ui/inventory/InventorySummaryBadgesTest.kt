@@ -69,11 +69,16 @@ class InventorySummaryBadgesTest {
   @Test
   fun chipProductosSeparadoDelChipAgotados() {
     setBadges()
+    val badges = composeRule.onAllNodesWithTag("summary_badge").fetchSemanticsNodes()
+      .map { it.boundsInRoot }
     val products = composeRule.onNodeWithText("9 productos").fetchSemanticsNode().boundsInRoot
     val outOfStock = composeRule.onNodeWithText("2 agotados").fetchSemanticsNode().boundsInRoot
     val minGapPx = with(composeRule.density) { 8.dp.toPx() }
     // Están en filas distintas: el chip de abajo empieza al menos 8 dp
     // después de que termina el de arriba (la separación vertical del FlowRow).
-    assertTrue(outOfStock.top - products.bottom >= minGapPx)
+    assertTrue(
+      "DIAG badges=$badges products=$products outOfStock=$outOfStock gap=${outOfStock.top - products.bottom} minGap=$minGapPx",
+      outOfStock.top - products.bottom >= minGapPx,
+    )
   }
 }
