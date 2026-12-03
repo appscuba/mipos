@@ -155,19 +155,12 @@ fun InventoryScreen(
                 }
               }
 
-              FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SummaryBadge("${state.items.size} productos", MaterialTheme.colorScheme.primaryContainer)
-                SummaryBadge(
-                  "1 lb = ${MoneyMath.formatQuantity(state.gramsPerPound)} g",
-                  MaterialTheme.colorScheme.secondaryContainer,
-                )
-                if (state.lowStockCount > 0) {
-                  SummaryBadge("${state.lowStockCount} stock bajo", MaterialTheme.colorScheme.secondaryContainer)
-                }
-                if (state.outOfStockCount > 0) {
-                  SummaryBadge("${state.outOfStockCount} agotados", MaterialTheme.colorScheme.errorContainer)
-                }
-              }
+              InventorySummaryBadges(
+                productCount = state.items.size,
+                gramsPerPoundText = "1 lb = ${MoneyMath.formatQuantity(state.gramsPerPound)} g",
+                lowStockCount = state.lowStockCount,
+                outOfStockCount = state.outOfStockCount,
+              )
             }
           }
         }
@@ -495,11 +488,42 @@ private fun ProductInventoryCard(
   }
 }
 
+/**
+ * Chips de resumen de la tarjeta «Valor del Inventario» (1.3.19): el FlowRow
+ * no tenía verticalArrangement, así que las filas de chips quedaban pegadas
+ * (0 dp) y «9 productos» se montaba sobre «2 agotados». Con 8 dp entre
+ * filas ningún chip se monta sobre otro.
+ */
+@Composable
+fun InventorySummaryBadges(
+  productCount: Int,
+  gramsPerPoundText: String,
+  lowStockCount: Int,
+  outOfStockCount: Int,
+  modifier: Modifier = Modifier,
+) {
+  FlowRow(
+    modifier = modifier,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    SummaryBadge("$productCount productos", MaterialTheme.colorScheme.primaryContainer)
+    SummaryBadge(gramsPerPoundText, MaterialTheme.colorScheme.secondaryContainer)
+    if (lowStockCount > 0) {
+      SummaryBadge("$lowStockCount stock bajo", MaterialTheme.colorScheme.secondaryContainer)
+    }
+    if (outOfStockCount > 0) {
+      SummaryBadge("$outOfStockCount agotados", MaterialTheme.colorScheme.errorContainer)
+    }
+  }
+}
+
 @Composable
 private fun SummaryBadge(text: String, containerColor: androidx.compose.ui.graphics.Color) {
   Surface(
     color = containerColor,
     shape = RoundedCornerShape(999.dp),
+    modifier = Modifier.testTag("summary_badge"),
   ) {
     Text(
       text = text,

@@ -367,6 +367,42 @@ fun PosScreen(
   }
 }
 
+/**
+ * Campo de búsqueda del POS (1.3.19): el placeholder «Buscar producto…» se
+ * cortaba verticalmente porque la 1.3.18 forzaba `.height(48.dp)`; un
+ * OutlinedTextField de Material 3 de una sola línea necesita 56 dp de alto
+ * mínimo, así que el texto (bodyLarge 16/24) quedaba recortado. Ahora el
+ * campo toma su altura natural (mín. 48 dp), con texto bodyMedium (14/20) y
+ * sin relleno vertical, para que el placeholder y el texto escrito se lean
+ * completos a cualquier tamaño de fuente del sistema. Sigue en una línea,
+ * compacto (máx. 420 dp), con el botón de escaneo al lado.
+ */
+@Composable
+fun PosSearchField(
+  query: String,
+  onQueryChange: (String) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  OutlinedTextField(
+    value = query,
+    onValueChange = onQueryChange,
+    placeholder = {
+      Text(
+        "Buscar producto…",
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodyMedium,
+      )
+    },
+    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+    singleLine = true,
+    textStyle = MaterialTheme.typography.bodyMedium,
+    shape = RoundedCornerShape(14.dp),
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    modifier = modifier.heightIn(min = 48.dp),
+  )
+}
+
 @Composable
 private fun PosCatalogPane(
   state: PosUiState,
@@ -393,23 +429,12 @@ private fun PosCatalogPane(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        OutlinedTextField(
-          value = state.searchQuery,
-          onValueChange = onSearchChange,
-          placeholder = {
-            Text(
-              "Buscar producto…",
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-          },
-          leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-          singleLine = true,
-          shape = RoundedCornerShape(14.dp),
+        PosSearchField(
+          query = state.searchQuery,
+          onQueryChange = onSearchChange,
           modifier = Modifier
             .weight(1f)
             .widthIn(max = 420.dp)
-            .height(48.dp)
             .testTag("pos_search_input"),
         )
         IconButton(

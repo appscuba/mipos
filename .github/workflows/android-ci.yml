@@ -26,6 +26,7 @@ on:
       - fix/freemium-v1315-mayoristas-pdf-precios
       - fix/freemium-v1317-mejoras
       - fix/freemium-v1318-escaner
+      - fix/freemium-v1319-busqueda-chips
   workflow_dispatch:
 
 permissions:
