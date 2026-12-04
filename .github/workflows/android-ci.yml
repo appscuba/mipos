@@ -27,6 +27,7 @@ on:
       - fix/freemium-v1317-mejoras
       - fix/freemium-v1318-escaner
       - fix/freemium-v1319-busqueda-chips
+      - fix/freemium-v1320-imagen-producto
   workflow_dispatch:
 
 permissions:

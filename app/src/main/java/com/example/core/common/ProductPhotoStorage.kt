@@ -110,9 +110,17 @@ object ProductPhotoStorage {
   fun decodeDownscaled(context: Context, source: Uri): Bitmap? {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(source)?.use {
-      BitmapFactory.decodeStream(it, null, bounds)
-    } ?: return null
+    // Con inJustDecodeBounds=true decodeStream devuelve null SIEMPRE
+    // (solo rellena outWidth/outHeight): su valor de retorno no dice
+    // si el stream se abrió. Antes, el `?: return null` sobre ese null
+    // hacía que esta función devolviera null con CUALQUIER imagen, y
+    // la foto del producto no se podía añadir nunca (1.3.20).
+    val opened = resolver.openInputStream(source)?.use { input ->
+      BitmapFactory.decodeStream(input, null, bounds)
+      true
+    } ?: false
+    if (!opened) return null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val sampleSize = computeSampleSize(bounds.outWidth, bounds.outHeight, MAX_DIMENSION_PX)
     val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
     val decoded = resolver.openInputStream(source)?.use {

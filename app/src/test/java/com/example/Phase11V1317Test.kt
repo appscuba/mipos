@@ -1,6 +1,8 @@
 package com.example
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.core.common.ProductPhotoStorage
@@ -27,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.FileOutputStream
 import java.math.BigDecimal
 
 /**
@@ -135,6 +138,80 @@ class Phase11V1317Test {
     ProductPhotoStorage.deletePhoto(finalPath)
     assertFalse(File(finalPath).exists())
     assertFalse(ProductPhotoStorage.exists(finalPath))
+  }
+
+  @Test
+  fun `la foto elegida se copia a temporal reducida y se puede leer`() = runBlocking {
+    // Regresión 1.3.20: decodeDownscaled devolvía null con CUALQUIER
+    // imagen (el decode de dimensiones con inJustDecodeBounds devuelve
+    // null y el `?: return null` lo tomaba por "no se pudo abrir"), así
+    // que saveTempPhoto fallaba siempre y la foto no se agregaba nunca.
+    val bitmap = Bitmap.createBitmap(2000, 1500, Bitmap.Config.ARGB_8888).apply {
+      eraseColor(android.graphics.Color.RED)
+    }
+    val source = File(context.cacheDir, "foto_origen.png").apply {
+      FileOutputStream(this).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
+    }
+    val tempPath = ProductPhotoStorage.saveTempPhoto(context, Uri.fromFile(source))
+    val tempFile = File(tempPath)
+    assertTrue(tempFile.exists())
+    assertTrue(tempFile.length() > 0L)
+
+    val decoded = ProductPhotoStorage.decodeDownscaled(context, Uri.fromFile(source))
+    assertNotNull(decoded)
+    assertTrue(maxOf(decoded!!.width, decoded.height) <= ProductPhotoStorage.MAX_DIMENSION_PX)
+  }
+
+  @Test
+  fun `guardar producto con foto la mueve a su ruta final y la guarda en base de datos`() = runBlocking {
+    // Regresión 1.3.20: el flujo completo (temporal -> product_<id>.jpg
+    // -> imagePath en la BD) no tenía cobertura: el test anterior solo
+    // llamaba a finalizePhoto directamente, y el repositorio de los
+    // tests se creaba sin photosDir, con lo que el temporal quedaba como
+    // ruta final en vez de moverse. Aquí el repositorio lleva photosDir,
+    // como en la app real.
+    val photosDir = File(context.cacheDir, "product_photos_repo_test").apply { mkdirs() }
+    val repo = InventoryRepository(db = db, photosDir = photosDir)
+
+    suspend fun saveWithPhoto(productId: Long?, tempPath: String?): Long =
+      repo.saveProduct(
+        SaveProductRequest(
+          productId = productId,
+          businessId = businessId,
+          categoryId = null,
+          name = "Arroz con foto",
+          sku = "",
+          modality = ProductModality.UNIT,
+          defaultSaleUnit = "UNIT",
+          salePrice = BigDecimal("100.00"),
+          avgCostPerSaleUnit = BigDecimal("80.00"),
+          initialStockEnteredQty = BigDecimal("10"),
+          initialStockUnitLabel = "u",
+          initialStockFactorToBase = BigDecimal.ONE,
+          lowStockThresholdBase = BigDecimal.ZERO,
+          imagePath = tempPath,
+          barcode = "",
+        ),
+      )
+
+    val temp = File(photosDir, "tmp_repo123.jpg").apply { writeBytes(ByteArray(32) { 0x42 }) }
+    val id = saveWithPhoto(null, temp.absolutePath)
+    val expected = File(photosDir, "product_$id.jpg").absolutePath
+    val saved = repo.observeProductDetail(id).first()
+    assertNotNull(saved)
+    assertEquals(expected, saved!!.product.imagePath)
+    assertTrue(File(expected).exists())
+    assertTrue(ProductPhotoStorage.exists(saved.product.imagePath))
+    assertFalse(temp.exists())
+
+    // Editar con otra foto reemplaza el archivo sin cambiar la ruta.
+    val temp2 = File(photosDir, "tmp_repo456.jpg").apply { writeBytes(ByteArray(32) { 0x43 }) }
+    saveWithPhoto(id, temp2.absolutePath)
+    val edited = repo.observeProductDetail(id).first()
+    assertNotNull(edited)
+    assertEquals(expected, edited!!.product.imagePath)
+    assertTrue(File(expected).exists())
+    assertFalse(temp2.exists())
   }
 
   @Test
