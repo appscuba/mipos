@@ -155,6 +155,6 @@ class ArchivedProductsV1321Test {
     } catch (e: Exception) {
       assertTrue(e.message!!.contains("12345"))
     }
-    assertFalse(inventoryRepo.observeProductDetail(first)!!.product.isActive)
+    assertFalse(inventoryRepo.observeProductDetail(first).first()!!.product.isActive)
   }
 }

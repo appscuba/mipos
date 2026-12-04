@@ -1,10 +1,11 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -409,6 +410,6 @@ class PhotoBackupAuditV1321Test {
     }
     composeTestRule.onNodeWithTag("product_save_button").assertIsDisplayed()
     composeTestRule.onNodeWithTag("product_save_button").assertIsEnabled()
-    composeTestRule.onNodeWithTag("product_photo_copying_indicator").assertDoesNotExist()
+    composeTestRule.onAllNodesWithTag("product_photo_copying_indicator").assertCountEquals(0)
   }
 }

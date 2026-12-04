@@ -10,11 +10,11 @@ import com.example.data.repository.BusinessRepository
 import com.example.data.repository.InitialBusinessSetupRequest
 import com.example.data.repository.InventoryRepository
 import com.example.data.repository.ProductModality
+import com.example.data.repository.ReportPeriodPreset
 import com.example.data.repository.ReportsRepository
 import com.example.data.repository.SaveProductRequest
 import com.example.ui.inventory.InventoryViewModel
 import com.example.ui.inventory.ProductDetailViewModel
-import com.example.ui.reports.ReportPeriodPreset
 import com.example.ui.reports.ReportsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
