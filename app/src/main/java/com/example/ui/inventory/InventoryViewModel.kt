@@ -113,14 +113,13 @@ class InventoryViewModel(
     }
   }
 
-  val uiState: StateFlow<InventoryUiState> = combine(
+  private val baseUiState: StateFlow<InventoryUiState> = combine(
     businessIdFlow,
     overviewFlow,
     filters,
     feedback,
     businessRepository?.observeEltoqueUsdRate() ?: flowOf(null),
-    archivedFlow,
-  ) { bizId, overview, currentFilters, msg, eltoqueUsdRate, archived ->
+  ) { bizId, overview, currentFilters, msg, eltoqueUsdRate ->
     val q = currentFilters.searchQuery.trim().lowercase()
     val filtered = overview.items.filter { item ->
       val matchesSearch = q.isEmpty() ||
@@ -144,14 +143,6 @@ class InventoryViewModel(
       .groupingBy { it }
       .eachCount()
 
-    // (1.3.21, H4) Los archivados se filtran solo por la búsqueda.
-    val archivedFiltered = archived.filter { item ->
-      q.isEmpty() ||
-        item.product.name.lowercase().contains(q) ||
-        item.product.sku.lowercase().contains(q) ||
-        item.product.barcode.lowercase().contains(q)
-    }
-
     InventoryUiState(
       businessId = bizId,
       isLoading = bizId <= 0L,
@@ -161,7 +152,6 @@ class InventoryViewModel(
       stockFilter = currentFilters.stockFilter,
       items = overview.items,
       filteredItems = filtered,
-      archivedItems = archivedFiltered,
       showArchived = currentFilters.showArchived,
       categories = overview.categories,
       productCountsByCategory = countsByCat,
@@ -182,6 +172,29 @@ class InventoryViewModel(
     // Room) corre en Default, no en el hilo principal, y el flujo
     // sigue vivo 5 min tras salir del módulo: volver a él no
     // re-suscribe ni recalcula nada durante la transición.
+    started = SharingStarted.WhileSubscribed(MODULE_UI_STATE_KEEP_ALIVE_MS),
+    initialValue = InventoryUiState(),
+  )
+
+  /**
+   * (1.3.21, H4) Segunda etapa: los archivados se combinan aparte.
+   * Un `combine` de 6 flujos no resuelve en este proyecto (el
+   * compilador cae al overload vararg y no infiere los tipos), así
+   * que la base usa 5 flujos y los archivados se añaden aquí con un
+   * `combine` de 2. Los archivados se filtran solo por la búsqueda.
+   */
+  val uiState: StateFlow<InventoryUiState> = baseUiState.combine(archivedFlow) { state, archived ->
+    val q = state.searchQuery.trim().lowercase()
+    state.copy(
+      archivedItems = archived.filter { item ->
+        q.isEmpty() ||
+          item.product.name.lowercase().contains(q) ||
+          item.product.sku.lowercase().contains(q) ||
+          item.product.barcode.lowercase().contains(q)
+      },
+    )
+  }.flowOn(Dispatchers.Default).stateIn(
+    scope = viewModelScope,
     started = SharingStarted.WhileSubscribed(MODULE_UI_STATE_KEEP_ALIVE_MS),
     initialValue = InventoryUiState(),
   )

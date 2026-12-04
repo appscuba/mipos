@@ -65,21 +65,21 @@ class ProductDetailViewModel(
       if (bizId <= 0L) flowOf(emptyList<CategoryEntity>()) else inventoryRepository.observeCategories(bizId)
     }
 
-  val uiState: StateFlow<ProductDetailUiState> = combine(
+  private val baseState: StateFlow<ProductDetailUiState> = combine(
     inventoryRepository.observeProductDetail(productId),
     inventoryRepository.observeProductMovements(productId),
     businessRepository.observeWorkspaceSnapshot(),
     businessRepository.observeEltoqueUsdRate(),
     feedback,
-    categoriesFlow,
-  ) { detail, movements, workspace, eltoqueUsdRate, msg, cats ->
+  ) { detail, movements, workspace, eltoqueUsdRate, msg ->
     val bizId = workspace.business?.id ?: detail?.product?.businessId ?: 0L
     ProductDetailUiState(
       isLoading = false,
       businessId = bizId,
       detail = detail,
       movements = movements,
-      categories = cats,
+      // (1.3.21) Las categorías llegan en la segunda etapa (ver abajo).
+      categories = emptyList(),
       // (1.3.12) La equivalencia de la libra es fija e internacional.
       gramsPerPound = UnitConverter.GRAMS_PER_POUND,
       primaryCurrency = workspace.business?.primaryCurrency ?: "CUP",
@@ -87,6 +87,20 @@ class ProductDetailViewModel(
       feedbackMessage = msg?.first,
       isError = msg?.second ?: false,
     )
+  }.flowOn(Dispatchers.Default).stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.WhileSubscribed(5_000),
+    initialValue = ProductDetailUiState(),
+  )
+
+  /**
+   * (1.3.21) Segunda etapa: las categorías se combinan aparte. Un
+   * `combine` de 6 flujos no resuelve en este proyecto (el compilador
+   * cae al overload vararg y no infiere los tipos), así que la base
+   * usa 5 flujos y las categorías se añaden aquí con un `combine` de 2.
+   */
+  val uiState: StateFlow<ProductDetailUiState> = baseState.combine(categoriesFlow) { state, cats ->
+    state.copy(categories = cats)
   }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
     started = SharingStarted.WhileSubscribed(5_000),
