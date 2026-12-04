@@ -57,6 +57,11 @@ object ProductPhotoStorage {
     photosDir.mkdirs()
     val finalFile = photoFileForProduct(photosDir, productId)
     val source = File(tempPath)
+    // (1.3.21, M8) La fuente debe ser un archivo regular: File.copyTo
+    // sobre un directorio "funciona" (crea un directorio vacío en el
+    // destino) y borraría la foto anterior. Se falla antes de tocar
+    // nada, así la foto anterior sobrevive y no queda staging.
+    require(source.isFile) { "La foto a guardar no es un archivo válido." }
     if (source.absolutePath == finalFile.absolutePath) return finalFile.absolutePath
     // Staging con prefijo tmp_ para que pruneStaleTempFiles lo limpie
     // si algo deja un huérfano (p. ej. la app se cierra a mitad de copia).

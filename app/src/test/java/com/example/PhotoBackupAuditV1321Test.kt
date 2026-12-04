@@ -81,7 +81,7 @@ class PhotoBackupAuditV1321Test {
     businessRepo = BusinessRepository(db = db, preferences = prefs)
     photosDir = File(context.cacheDir, "product_photos_v1321").apply { mkdirs() }
     inventoryRepo = InventoryRepository(db = db, photosDir = photosDir)
-    backupRepo = BackupRepository(db = db, preferences = prefs)
+    backupRepo = BackupRepository(db = db, preferences = prefs, photosDir = photosDir)
 
     businessId = businessRepo.completeInitialSetup(
       InitialBusinessSetupRequest(

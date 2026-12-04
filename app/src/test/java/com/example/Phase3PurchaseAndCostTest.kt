@@ -73,8 +73,12 @@ class Phase3PurchaseAndCostTest {
 
     // (1.3.21, H1) Los pagos en efectivo exigen caja abierta: la
     // sesión de pruebas se abre aquí para que las compras en
-    // efectivo del test descuenten de ella.
-    financeRepo.openCashSession(businessId, BigDecimal("100000.00"), "Caja de pruebas")
+    // efectivo del test descuenten de ella. Se guarda el id y se
+    // comprueba: openCashSession devuelve Long y un @Before debe
+    // devolver Unit (como última expresión, JUnit rechaza la clase
+    // con "Method setUp() should be void").
+    val sessionId = financeRepo.openCashSession(businessId, BigDecimal("100000.00"), "Caja de pruebas")
+    check(sessionId > 0L) { "No se pudo abrir la caja de pruebas." }
   }
 
   @After

@@ -290,6 +290,10 @@ class Phase11V1317Test {
       exchangeRateToBase = BigDecimal.ONE,
     )
 
+    // (1.3.21, M1) Los cobros en efectivo exigen caja abierta: se abre
+    // la sesión de pruebas para que los abonos en efectivo queden en el arqueo.
+    financeRepo.openCashSession(businessId, BigDecimal("100000.00"), "Caja de pruebas")
+
     financeRepo.collectCustomerDebt(
       businessId = businessId,
       debtId = debtId,

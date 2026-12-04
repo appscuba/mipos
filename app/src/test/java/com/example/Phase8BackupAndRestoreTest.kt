@@ -248,7 +248,14 @@ class Phase8BackupAndRestoreTest {
       ),
     )
 
-    // 4. Supplier + Purchase
+    // 4. Supplier + Purchase. La caja se abre ANTES de la compra:
+    // (1.3.21, H1) pagar una compra en efectivo exige caja abierta.
+    val sessionId = financeRepo.openCashSession(
+      businessId = businessId,
+      openingCashBase = BigDecimal("2000.00"),
+      notes = "Turno mañana",
+      userId = clerkId,
+    )
     val supplierId = purchaseRepo.saveSupplier(businessId = businessId, name = "Distribuidora Sur", phone = "555-1212")
     purchaseRepo.confirmPurchase(
       ConfirmPurchaseRequest(
@@ -270,13 +277,7 @@ class Phase8BackupAndRestoreTest {
       ),
     )
 
-    // 5. Open cash session + movement + expense
-    val sessionId = financeRepo.openCashSession(
-      businessId = businessId,
-      openingCashBase = BigDecimal("2000.00"),
-      notes = "Turno mañana",
-      userId = clerkId,
-    )
+    // 5. Movement + expense (la caja ya está abierta desde el paso 4)
     financeRepo.recordCashAdjustment(
       businessId = businessId,
       type = CashAdjustmentType.EXTRA_INCOME,

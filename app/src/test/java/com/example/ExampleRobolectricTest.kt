@@ -201,6 +201,24 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("Granos del Sur").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // 2b. Abrir la caja diaria: las compras en efectivo exigen caja
+    // abierta (1.3.21, H1); sin ella la compra no se confirma y el
+    // test se quedaba esperando "1 confirmadas". Mismo patrón que la
+    // fase 4 usa para las ventas.
+    composeTestRule.onNodeWithTag("top_bar_menu_button").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("drawer_cash_register").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("drawer_cash_register").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_opening_amount_input").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("cash_opening_amount_input").performTextInput("100000")
+    composeTestRule.onNodeWithTag("cash_open_button").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_expected_amount").fetchSemanticsNodes().isNotEmpty()
+    }
+
     // 3. Ir a Compras y Entradas -> Registrar compra de 10 lb a 400 CUP
     composeTestRule.onNodeWithTag("top_bar_menu_button").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {

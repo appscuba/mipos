@@ -159,6 +159,10 @@ data class BackupExportResult(
 class BackupRepository(
   private val db: AppDatabase,
   private val preferences: AppPreferencesDataStore,
+  // (1.3.21, M3) Directorio de fotos inyectable, como en
+  // InventoryRepository: en producción es el canónico; en tests, el
+  // del test. null = canónico (ProductPhotoStorage.photosDir).
+  private val photosDir: File? = null,
 ) {
   private val backupDao = db.backupDao()
   private val securityDao = db.securityDao()
@@ -618,7 +622,12 @@ class BackupRepository(
         missingNames += dto.name
         return@map dto.copy(imagePath = null)
       }
-      val target = ProductPhotoStorage.photoFileForProduct(context, dto.id)
+      // (1.3.21, M3) La ruta final se calcula en el directorio de fotos
+      // inyectado (o el canónico si no hay): antes se usaba siempre el
+      // canónico y la restauración escribía fuera del directorio donde
+      // vive la foto del producto.
+      val dir = photosDir ?: ProductPhotoStorage.photosDir(context)
+      val target = ProductPhotoStorage.photoFileForProduct(dir, dto.id)
       val staging = File(
         target.parentFile,
         "tmp_restore_${dto.id}_${System.currentTimeMillis()}.jpg",
