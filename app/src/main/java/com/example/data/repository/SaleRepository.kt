@@ -614,31 +614,38 @@ class SaleRepository(private val db: AppDatabase) {
       }
 
       if (refundBase > BigDecimal.ZERO) {
+        // (1.3.21, H2) Antes solo se bajaba expectedCashBase y el
+        // cierre lo recalculaba desde totalCashSalesBase (que seguía
+        // íntegro) y «deshacía» el reembolso. Ahora el reembolso
+        // queda en totalCashRefundsBase, término de la fórmula del
+        // esperado, y sobrevive al cierre. Sin caja abierta no hay
+        // cajón del que devolver el efectivo: se falla en voz alta
+        // en vez de registrar la devolución sin devolver el dinero.
         val openSession = saleDao.getOpenCashSession(businessId)
-        if (openSession != null) {
-          saleDao.insertCashMovement(
-            CashMovementEntity(
-              businessId = businessId,
-              cashSessionId = openSession.id,
-              userId = userId,
-              movementType = "REFUND_CASH",
-              affectsPhysicalCash = true,
-              currencyCode = sale.currencyCode,
-              originalAmount = refundBase,
-              exchangeRateToBase = BigDecimal("1.0000"),
-              signedAmountBase = refundBase.negate(),
-              description = "Devolución en ${sale.receiptNumber}: $reason",
-              referenceType = "SALE_RETURN",
-              referenceId = saleId,
-              timestamp = now,
-            ),
-          )
-          saleDao.updateCashSession(
-            openSession.copy(
-              expectedCashBase = MoneyMath.subtract(openSession.expectedCashBase, refundBase),
-            ),
-          )
-        }
+          ?: error("Abre la caja diaria antes de devolver efectivo de esta venta.")
+        saleDao.insertCashMovement(
+          CashMovementEntity(
+            businessId = businessId,
+            cashSessionId = openSession.id,
+            userId = userId,
+            movementType = "REFUND_CASH",
+            affectsPhysicalCash = true,
+            currencyCode = sale.currencyCode,
+            originalAmount = refundBase,
+            exchangeRateToBase = BigDecimal("1.0000"),
+            signedAmountBase = refundBase.negate(),
+            description = "Devolución en ${sale.receiptNumber}: $reason",
+            referenceType = "SALE_RETURN",
+            referenceId = saleId,
+            timestamp = now,
+          ),
+        )
+        val updatedSession = openSession.copy(
+          totalCashRefundsBase = MoneyMath.add(openSession.totalCashRefundsBase, refundBase),
+        )
+        saleDao.updateCashSession(
+          updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+        )
       }
 
       saleDao.updateSale(
@@ -702,7 +709,15 @@ class SaleRepository(private val db: AppDatabase) {
       for (detail in details) {
         val qtyToRestore = detail.baseQuantityDeducted.subtract(detail.returnedBaseQuantity)
         if (qtyToRestore > BigDecimal.ZERO) {
-          val product = inventoryDao.getProductById(detail.productId) ?: continue
+          // (1.3.21, B5) Antes un producto inexistente se saltaba con
+          // `?: continue` y esa línea quedaba sin restaurar stock, en
+          // silencio. Ahora la anulación completa falla de forma
+          // explícita y la transacción no deja nada a medias.
+          val product = inventoryDao.getProductById(detail.productId)
+            ?: error(
+              "No se puede anular la venta: el producto «${detail.productNameSnapshot}» " +
+                "(#${detail.productId}) ya no existe. Revisa el inventario antes de reintentarlo.",
+            )
           val newStock = if (product.trackInventory) {
             product.stockBaseQty.add(qtyToRestore).setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP)
           } else {
@@ -732,7 +747,106 @@ class SaleRepository(private val db: AppDatabase) {
         }
       }
 
+      // (1.3.21, H3) Antes anular solo restauraba stock y cancelaba
+      // la deuda: el dinero cobrado quedaba en la caja y en los
+      // reportes. Se revierte el efectivo cobrado (pagos de la venta
+      // + abonos en efectivo a su deuda, menos lo ya devuelto por
+      // devoluciones parciales, que siempre fueron en efectivo) con
+      // movimiento REFUND_CASH en la caja abierta actual — el cajón
+      // del que sale físicamente el dinero — y se descuenta de
+      // totalCashRefundsBase para que sobreviva al cierre. La parte
+      // por transferencia no toca el cajón: solo deja movimiento de
+      // reversión para auditarla.
+      val salePayments = saleDao.getPaymentsForReference("SALE", saleId)
+      val cashPaidAtSale = salePayments.filter { it.isPhysicalCash }
+        .fold(MoneyMath.ZERO) { acc, p -> MoneyMath.add(acc, p.convertedAmountBase) }
+      val transferPaidAtSale = salePayments.filter { !it.isPhysicalCash }
+        .fold(MoneyMath.ZERO) { acc, p -> MoneyMath.add(acc, p.convertedAmountBase) }
       val debt = saleDao.getDebtByReference("SALE", saleId)
+      val debtPayments = if (debt != null) {
+        saleDao.getPaymentsForReference("DEBT_CUSTOMER", debt.id)
+      } else {
+        emptyList()
+      }
+      val debtCashCollected = debtPayments.filter { it.isPhysicalCash }
+        .fold(MoneyMath.ZERO) { acc, p -> MoneyMath.add(acc, p.convertedAmountBase) }
+      val debtTransferCollected = debtPayments.filter { !it.isPhysicalCash }
+        .fold(MoneyMath.ZERO) { acc, p -> MoneyMath.add(acc, p.convertedAmountBase) }
+      val originalPaidAtSale = MoneyMath.add(cashPaidAtSale, transferPaidAtSale)
+      // Lo ya devuelto en efectivo por devoluciones parciales: esas
+      // devoluciones bajaron paidBase sin tocar los pagos guardados.
+      val refundedAlready = MoneyMath.subtract(originalPaidAtSale, sale.paidBase).max(MoneyMath.ZERO)
+      val cashToReverse = MoneyMath.add(cashPaidAtSale, debtCashCollected)
+        .subtract(refundedAlready).max(MoneyMath.ZERO)
+      val transferToReverse = transferPaidAtSale
+
+      var openSession = if (cashToReverse > BigDecimal.ZERO || transferToReverse > BigDecimal.ZERO) {
+        saleDao.getOpenCashSession(businessId)
+      } else {
+        null
+      }
+      if (cashToReverse > BigDecimal.ZERO) {
+        val session = openSession
+          ?: error("Abre la caja diaria antes de anular esta venta: hay que devolver $cashToReverse en efectivo.")
+        saleDao.insertCashMovement(
+          CashMovementEntity(
+            businessId = businessId,
+            cashSessionId = session.id,
+            userId = userId,
+            movementType = "REFUND_CASH",
+            affectsPhysicalCash = true,
+            currencyCode = sale.currencyCode,
+            originalAmount = cashToReverse,
+            exchangeRateToBase = BigDecimal("1.0000"),
+            signedAmountBase = cashToReverse.negate(),
+            description = "Anulación ${sale.receiptNumber}: reembolso en efectivo",
+            referenceType = "SALE_ANNUL",
+            referenceId = saleId,
+            timestamp = now,
+          ),
+        )
+        val updatedSession = session.copy(
+          totalCashRefundsBase = MoneyMath.add(session.totalCashRefundsBase, cashToReverse),
+        )
+        val savedSession = updatedSession.copy(
+          expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession),
+        )
+        saleDao.updateCashSession(savedSession)
+        openSession = savedSession
+      }
+      if (transferToReverse > BigDecimal.ZERO && openSession != null) {
+        val session = checkNotNull(openSession)
+        saleDao.insertCashMovement(
+          CashMovementEntity(
+            businessId = businessId,
+            cashSessionId = session.id,
+            userId = userId,
+            movementType = "SALE_ANNUL_TRANSFER",
+            affectsPhysicalCash = false,
+            currencyCode = sale.currencyCode,
+            originalAmount = transferToReverse,
+            exchangeRateToBase = BigDecimal("1.0000"),
+            signedAmountBase = transferToReverse.negate(),
+            description = "Anulación ${sale.receiptNumber}: reversión por transferencia",
+            referenceType = "SALE_ANNUL",
+            referenceId = saleId,
+            timestamp = now,
+          ),
+        )
+        // El total de transferencias solo se ajusta si la anulación
+        // ocurre en la misma caja de la venta; en otra caja del día
+        // no se toca su total para no contaminarlo.
+        if (sale.cashSessionId == session.id) {
+          val updatedSession = session.copy(
+            totalTransferSalesBase = MoneyMath.subtract(session.totalTransferSalesBase, transferToReverse)
+              .max(MoneyMath.ZERO),
+          )
+          saleDao.updateCashSession(
+            updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+          )
+        }
+      }
+
       if (debt != null && debt.status != "ANNULLED") {
         val customer = saleDao.getCustomerById(debt.partyId)
         if (customer != null) {
@@ -744,6 +858,11 @@ class SaleRepository(private val db: AppDatabase) {
 
       saleDao.updateSale(
         sale.copy(
+          // El dinero cobrado se devolvió (efectivo) o se reversó
+          // (transferencia): ya no hay nada pagado ni pendiente.
+          // subtotalBase/totalBase se conservan como registro
+          // histórico; los reportes excluyen las ventas anuladas.
+          paidBase = MoneyMath.ZERO,
           pendingDebtBase = MoneyMath.ZERO,
           status = "ANNULLED",
         ),
@@ -756,7 +875,9 @@ class SaleRepository(private val db: AppDatabase) {
           action = "SALE_ANNULLED",
           entityType = "SALE",
           entityId = saleId,
-          details = "Venta ${sale.receiptNumber} anulada: $reason",
+          details = "Venta ${sale.receiptNumber} anulada: $reason | " +
+            "Reembolso efectivo: $cashToReverse | Reversión transferencia: $transferToReverse " +
+            "(abonos a deuda: efectivo $debtCashCollected, transferencia $debtTransferCollected)",
           timestamp = now,
         ),
       )

@@ -1,7 +1,9 @@
 package com.example.data.repository
 
 import android.content.Context
+import android.util.Log
 import androidx.room.withTransaction
+import com.example.core.common.ProductPhotoStorage
 import com.example.core.money.MoneyMath
 import com.example.core.security.BackupCrypto
 import com.example.core.security.BackupFileEnvelope
@@ -127,6 +129,31 @@ data class RestoreSummary(
   val paymentsCount: Int = 0,
   val inventoryMovementsCount: Int = 0,
   val auditLogsCount: Int = 0,
+  /** (1.3.21, M3) Fotos de producto restauradas desde el respaldo. */
+  val photosRestoredCount: Int = 0,
+  /** (1.3.21, M3) Productos cuya foto no se pudo restaurar (no venía en el respaldo o el archivo estaba dañado). */
+  val photosMissingCount: Int = 0,
+  /** (1.3.21, M3) Nombres de los productos cuya foto no se pudo restaurar, para avisar al usuario. */
+  val photosMissingNames: List<String> = emptyList(),
+)
+
+/**
+ * (1.3.21, M3) Una imagen que NO entró en el respaldo: antes se
+ * descartaba en silencio y la foto se perdía al restaurar. Ahora
+ * queda registrada con su motivo para avisar al usuario.
+ */
+data class ExcludedImage(
+  val id: Long,
+  val name: String,
+  val sizeBytes: Long,
+  val reason: String,
+)
+
+/** (1.3.21, M3) Resultado de exportar, con las imágenes excluidas. */
+data class BackupExportResult(
+  val bytes: ByteArray,
+  val excludedPhotos: List<ExcludedImage>,
+  val excludedLogos: List<ExcludedImage>,
 )
 
 class BackupRepository(
@@ -143,8 +170,30 @@ class BackupRepository(
     actorUserId: Long? = null,
     recordAuditAndTimestamp: Boolean = true,
     context: Context? = null,
-  ): ByteArray {
-    val payload = buildFullPayload(context)
+  ): ByteArray =
+    exportEncryptedBackupWithReport(
+      businessId = businessId,
+      passphrase = passphrase,
+      actorUserId = actorUserId,
+      recordAuditAndTimestamp = recordAuditAndTimestamp,
+      context = context,
+    ).bytes
+
+  /**
+   * (1.3.21, M3) Igual que [exportEncryptedBackup], pero devuelve
+   * además las fotos y logos que NO entraron en el respaldo (por
+   * tamaño o porque el archivo no se pudo leer), para avisar al
+   * usuario en vez de perderlos en silencio.
+   */
+  suspend fun exportEncryptedBackupWithReport(
+    businessId: Long,
+    passphrase: String?,
+    actorUserId: Long? = null,
+    recordAuditAndTimestamp: Boolean = true,
+    context: Context? = null,
+  ): BackupExportResult {
+    val built = buildFullPayload(context)
+    val payload = built.payload
     val businessName = payload.businesses.firstOrNull { it.id == businessId }?.name
       ?: payload.businesses.firstOrNull()?.name
       ?: "Stock+"
@@ -155,19 +204,33 @@ class BackupRepository(
       val now = System.currentTimeMillis()
       preferences.updateLastBackupTimestamp(now)
       if (businessId > 0L) {
+        val excludedNote = buildString {
+          if (built.excludedPhotos.isNotEmpty()) {
+            append("; fotos NO incluidas (${built.excludedPhotos.size}): ")
+            append(built.excludedPhotos.joinToString { "${it.name} (${it.reason})" })
+          }
+          if (built.excludedLogos.isNotEmpty()) {
+            append("; logos NO incluidos (${built.excludedLogos.size}): ")
+            append(built.excludedLogos.joinToString { "${it.name} (${it.reason})" })
+          }
+        }
         securityDao.insertAuditLog(
           AuditLogEntity(
             businessId = businessId,
             userId = actorUserId,
             action = "BACKUP_EXPORTED",
             entityType = "BACKUP",
-            details = "Respaldo completo cifrado (${payload.users.size} usu., ${payload.products.size} prod., ${payload.sales.size} ventas, ${payload.cashSessions.size} cajas, ${payload.expenses.size} gastos)",
+            details = "Respaldo completo cifrado (${payload.users.size} usu., ${payload.products.size} prod., ${payload.sales.size} ventas, ${payload.cashSessions.size} cajas, ${payload.expenses.size} gastos)$excludedNote",
             timestamp = now,
           ),
         )
       }
     }
-    return encrypted
+    return BackupExportResult(
+      bytes = encrypted,
+      excludedPhotos = built.excludedPhotos,
+      excludedLogos = built.excludedLogos,
+    )
   }
 
   fun inspectBackup(fileBytes: ByteArray): BackupFileEnvelope =
@@ -229,9 +292,13 @@ class BackupRepository(
       if (localRestoredUri != null) dto.copy(logoUri = localRestoredUri).toEntity() else dto.toEntity()
     }
 
-    // (1.3.17) Las fotos de producto se restauran a su archivo antes de
-    // insertar los productos, para no dejar rutas rotas.
-    val restoredProducts = restoreProductPhotos(context, payload.products, payload.productPhotosBase64)
+    // (1.3.21, M3) Las fotos se preparan en archivos temporales de
+    // staging ANTES de la transacción, SIN tocar las fotos actuales:
+    // si la transacción falla, las fotos actuales siguen intactas y
+    // solo quedan huérfanos temporales (prefijo tmp_, se purgan solos).
+    // Las rutas finales ya van corregidas en los DTOs que se insertan.
+    val stagedPhotos = stageProductPhotos(context, payload.products, payload.productPhotosBase64)
+    val restoredProducts = stagedPhotos.products
 
     db.withTransaction {
       backupDao.clearAuditLogs()
@@ -289,6 +356,27 @@ class BackupRepository(
       backupDao.insertAuditLogs(payload.auditLogs.map { it.toEntity() })
     }
 
+    // (1.3.21, M3) Solo AHORA, con la BD ya confirmada, se mueven los
+    // temporales de staging a su ruta final (renombrado atómico en el
+    // mismo directorio). Si algún archivo no se puede colocar, se deja
+    // su imagePath en null para no dejar una ruta rota en la BD.
+    val failedPhotoIds = finalizeStagedPhotos(stagedPhotos.staged)
+    val failedPhotoNames = failedPhotoIds.mapNotNull { id ->
+      payload.products.firstOrNull { it.id == id }?.name
+    }
+    if (failedPhotoIds.isNotEmpty()) {
+      for (id in failedPhotoIds) {
+        runCatching {
+          db.inventoryDao().updateProductImagePath(id, null, System.currentTimeMillis())
+        }
+      }
+      Log.w(
+        "BackupRepository",
+        "No se pudieron restaurar ${failedPhotoIds.size} fotos de producto: $failedPhotoNames",
+      )
+    }
+    val photosMissingNames = stagedPhotos.missingNames + failedPhotoNames
+
     val savedPrefs = payload.preferences
     val restoredBiz = savedPrefs?.activeBusinessId?.let { id ->
       payload.businesses.firstOrNull { it.id == id }
@@ -338,10 +426,20 @@ class BackupRepository(
       paymentsCount = payload.payments.size,
       inventoryMovementsCount = payload.inventoryMovements.size,
       auditLogsCount = payload.auditLogs.size,
+      photosRestoredCount = stagedPhotos.staged.size - failedPhotoIds.size,
+      photosMissingCount = photosMissingNames.size,
+      photosMissingNames = photosMissingNames,
     )
   }
 
-  private suspend fun buildFullPayload(context: Context?): FullBackupPayload {
+  /** (1.3.21, M3) El payload junto a las imágenes que no entraron en él. */
+  private data class BuiltFullPayload(
+    val payload: FullBackupPayload,
+    val excludedPhotos: List<ExcludedImage>,
+    val excludedLogos: List<ExcludedImage>,
+  )
+
+  private suspend fun buildFullPayload(context: Context?): BuiltFullPayload {
     val businesses = backupDao.getAllBusinesses().map { it.toDto() }
     val currentPrefs = preferences.preferencesFlow.firstOrNull()?.let { p ->
       WorkspacePreferencesDto(
@@ -351,9 +449,10 @@ class BackupRepository(
         lastBackupTimestamp = p.lastBackupTimestamp,
       )
     }
-    val logoMap = encodeBusinessLogos(context, businesses)
-    val photoMap = encodeProductPhotos(context, backupDao.getAllProducts())
-    return FullBackupPayload(
+    val logos = encodeBusinessLogos(context, businesses)
+    val photos = encodeProductPhotos(context, backupDao.getAllProducts())
+    return BuiltFullPayload(
+      payload = FullBackupPayload(
       businesses = businesses,
       roles = backupDao.getAllRoles().map { it.toDto() },
       permissions = backupDao.getAllPermissions().map { it.toDto() },
@@ -381,26 +480,47 @@ class BackupRepository(
       inventoryAdjustments = backupDao.getAllInventoryAdjustments().map { it.toDto() },
       auditLogs = backupDao.getAllAuditLogs().map { it.toDto() },
       preferences = currentPrefs,
-      businessLogosBase64 = logoMap,
-      productPhotosBase64 = photoMap,
+      businessLogosBase64 = logos.base64ById,
+      productPhotosBase64 = photos.base64ById,
+      ),
+      excludedPhotos = photos.excluded,
+      excludedLogos = logos.excluded,
     )
   }
 
-  private fun encodeBusinessLogos(context: Context?, businesses: List<BusinessDto>): Map<Long, String> {
-    if (context == null) return emptyMap()
+  /** (1.3.21, M3) Imágenes codificadas + las excluidas con su motivo. */
+  private data class EncodedImages(
+    val base64ById: Map<Long, String>,
+    val excluded: List<ExcludedImage>,
+  )
+
+  private fun encodeBusinessLogos(context: Context?, businesses: List<BusinessDto>): EncodedImages {
+    if (context == null) return EncodedImages(emptyMap(), emptyList())
     val result = mutableMapOf<Long, String>()
+    val excluded = mutableListOf<ExcludedImage>()
     val encoder = java.util.Base64.getEncoder()
     for (biz in businesses) {
       val uriStr = biz.logoUri ?: continue
-      runCatching {
+      try {
         val uri = android.net.Uri.parse(uriStr)
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        if (bytes != null && bytes.isNotEmpty() && bytes.size <= 1_500_000) {
-          result[biz.id] = encoder.encodeToString(bytes)
+        when {
+          bytes == null || bytes.isEmpty() -> {
+            excluded += ExcludedImage(biz.id, biz.name, 0L, "archivo no encontrado")
+          }
+          bytes.size > MAX_EMBEDDED_IMAGE_BYTES -> {
+            excluded += ExcludedImage(biz.id, biz.name, bytes.size.toLong(), "supera 1,5 MB")
+          }
+          else -> result[biz.id] = encoder.encodeToString(bytes)
         }
+      } catch (e: Exception) {
+        excluded += ExcludedImage(biz.id, biz.name, 0L, "no se pudo leer")
       }
     }
-    return result
+    excluded.forEach {
+      Log.w("BackupRepository", "Logo NO incluido en el respaldo: ${it.name} (${it.reason})")
+    }
+    return EncodedImages(result, excluded)
   }
 
   /**
@@ -408,50 +528,143 @@ class BackupRepository(
    * los logos del negocio: solo se incluye el archivo si existe y pesa
    * 1.5 MB o menos (las fotos se guardan reducidas, así que casi
    * siempre entran).
+   *
+   * (1.3.21, M3) Lo que no entra ya no se descarta en silencio: queda
+   * en [EncodedImages.excluded] con su motivo, se registra en Logcat y
+   * en la auditoría, y lo devuelve [exportEncryptedBackupWithReport].
    */
-  private fun encodeProductPhotos(context: Context?, products: List<ProductEntity>): Map<Long, String> {
-    if (context == null) return emptyMap()
+  private fun encodeProductPhotos(context: Context?, products: List<ProductEntity>): EncodedImages {
+    if (context == null) return EncodedImages(emptyMap(), emptyList())
     val result = mutableMapOf<Long, String>()
+    val excluded = mutableListOf<ExcludedImage>()
     val encoder = java.util.Base64.getEncoder()
     for (product in products) {
       val path = product.imagePath ?: continue
-      runCatching {
+      try {
         val file = File(path)
-        if (file.exists() && file.length() in 1..1_500_000) {
-          result[product.id] = encoder.encodeToString(file.readBytes())
+        when {
+          !file.exists() -> {
+            excluded += ExcludedImage(product.id, product.name, 0L, "archivo no encontrado")
+          }
+          file.length() > MAX_EMBEDDED_IMAGE_BYTES -> {
+            excluded += ExcludedImage(product.id, product.name, file.length(), "supera 1,5 MB")
+          }
+          file.length() <= 0L -> {
+            excluded += ExcludedImage(product.id, product.name, 0L, "archivo vacío")
+          }
+          else -> result[product.id] = encoder.encodeToString(file.readBytes())
         }
+      } catch (e: Exception) {
+        excluded += ExcludedImage(product.id, product.name, 0L, "no se pudo leer")
       }
     }
-    return result
+    excluded.forEach {
+      Log.w("BackupRepository", "Foto NO incluida en el respaldo: ${it.name} (${it.reason})")
+    }
+    return EncodedImages(result, excluded)
   }
 
   /**
-   * (1.3.17) Restaura las fotos de producto del respaldo: escribe cada
-   * foto en `product_photos/product_<id>.jpg` y devuelve los DTOs con
-   * la ruta corregida. Si una foto no viene en el respaldo pero el
-   * archivo sigue existiendo (restauración en el mismo teléfono), se
-   * conserva la ruta; si no existe, se deja sin foto en vez de dejar
-   * una ruta rota.
+   * (1.3.21, M3) Prepara las fotos de producto para la restauración
+   * SIN tocar las fotos actuales: decodifica cada foto del respaldo y
+   * la escribe en un temporal de staging (`tmp_restore_<id>_...jpg`)
+   * en el mismo directorio de fotos. Devuelve los DTOs con la ruta
+   * final ya corregida (para insertarlos en la BD), la lista de
+   * temporales y los nombres de las fotos que no se pudieron preparar.
+   *
+   * - Si la foto viene en el respaldo: se prepara en staging y el DTO
+   *   apunta a la ruta final (`product_photos/product_<id>.jpg`).
+   * - Si no viene pero el archivo sigue existiendo (restauración en el
+   *   mismo teléfono): se conserva la ruta tal cual.
+   * - Si no viene y el archivo no existe: el DTO queda sin foto y el
+   *   producto se anota en `missingNames` (antes se ponía null en
+   *   silencio y la foto se perdía sin avisar).
+   *
+   * Los temporales solo se mueven a su ruta final DESPUÉS de que la
+   * transacción de la BD confirme (ver [finalizeStagedPhotos]).
    */
-  private fun restoreProductPhotos(
+  private data class StagedProductPhoto(
+    val productId: Long,
+    val stagingFile: File,
+    val targetFile: File,
+  )
+
+  private data class StagedPhotos(
+    val products: List<ProductDto>,
+    val staged: List<StagedProductPhoto>,
+    val missingNames: List<String>,
+  )
+
+  private fun stageProductPhotos(
     context: Context,
     products: List<ProductDto>,
     photos: Map<Long, String>,
-  ): List<ProductDto> {
-    if (products.isEmpty()) return products
-    return products.map { dto ->
+  ): StagedPhotos {
+    if (products.isEmpty()) return StagedPhotos(products, emptyList(), emptyList())
+    val staged = mutableListOf<StagedProductPhoto>()
+    val missingNames = mutableListOf<String>()
+    val dtos = products.map { dto ->
       val path = dto.imagePath ?: return@map dto
       val file = File(path)
       if (file.exists()) return@map dto
-      val base64 = photos[dto.id] ?: return@map dto.copy(imagePath = null)
-      runCatching {
-        val bytes = java.util.Base64.getDecoder().decode(base64)
-        val target = com.example.core.common.ProductPhotoStorage.photoFileForProduct(context, dto.id)
+      val base64 = photos[dto.id]
+      if (base64 == null) {
+        missingNames += dto.name
+        return@map dto.copy(imagePath = null)
+      }
+      val bytes = try {
+        java.util.Base64.getDecoder().decode(base64)
+      } catch (e: IllegalArgumentException) {
+        missingNames += dto.name
+        return@map dto.copy(imagePath = null)
+      }
+      val target = ProductPhotoStorage.photoFileForProduct(context, dto.id)
+      val staging = File(
+        target.parentFile,
+        "tmp_restore_${dto.id}_${System.currentTimeMillis()}.jpg",
+      )
+      try {
         target.parentFile?.mkdirs()
-        target.writeBytes(bytes)
-        dto.copy(imagePath = target.absolutePath)
-      }.getOrElse { dto.copy(imagePath = null) }
+        staging.writeBytes(bytes)
+      } catch (e: Exception) {
+        runCatching { staging.delete() }
+        missingNames += dto.name
+        return@map dto.copy(imagePath = null)
+      }
+      staged += StagedProductPhoto(dto.id, staging, target)
+      dto.copy(imagePath = target.absolutePath)
     }
+    return StagedPhotos(dtos, staged, missingNames)
+  }
+
+  /**
+   * (1.3.21, M3) Mueve los temporales de staging a su ruta final.
+   * Se llama SOLO después de que la transacción de la BD confirmó:
+   * el renombrado dentro del mismo directorio es atómico y sustituye
+   * la foto anterior únicamente en ese momento. Devuelve los ids de
+   * los productos cuya foto no se pudo colocar (la BD ya apunta a su
+   * ruta, así que el llamador debe poner su imagePath en null).
+   */
+  private fun finalizeStagedPhotos(staged: List<StagedProductPhoto>): List<Long> {
+    val failed = mutableListOf<Long>()
+    for (item in staged) {
+      val ok = runCatching {
+        if (!item.stagingFile.renameTo(item.targetFile)) {
+          item.stagingFile.copyTo(item.targetFile, overwrite = true)
+          item.stagingFile.delete()
+        }
+      }.isSuccess
+      if (!ok) {
+        runCatching { item.stagingFile.delete() }
+        failed += item.productId
+      }
+    }
+    return failed
+  }
+
+  companion object {
+    /** (1.3.17) Tamaño máximo por imagen incrustada en el respaldo. */
+    const val MAX_EMBEDDED_IMAGE_BYTES = 1_500_000
   }
 }
 

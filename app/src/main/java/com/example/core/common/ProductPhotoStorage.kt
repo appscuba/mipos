@@ -43,16 +43,38 @@ object ProductPhotoStorage {
   fun photoFileForProduct(photosDir: File, productId: Long): File =
     File(photosDir, "product_$productId.jpg")
 
-  /** Variante sin Context de [finalizePhoto]. */
+  /**
+   * Variante sin Context de [finalizePhoto].
+   *
+   * (1.3.21, M8) Copia atómica: la foto nueva se escribe primero en un
+   * archivo temporal de staging dentro del mismo directorio y solo
+   * después se renombra a `product_<id>.jpg`. La foto anterior NO se
+   * borra nunca antes de que la nueva esté completa: si la copia o el
+   * renombrado fallan, la foto anterior sigue intacta y el temporal de
+   * staging se limpia. Si el origen ya es la ruta final, no hace nada.
+   */
   fun finalizePhoto(photosDir: File, tempPath: String, productId: Long): String {
     photosDir.mkdirs()
     val finalFile = photoFileForProduct(photosDir, productId)
     val source = File(tempPath)
     if (source.absolutePath == finalFile.absolutePath) return finalFile.absolutePath
-    if (finalFile.exists()) finalFile.delete()
-    if (!source.renameTo(finalFile)) {
-      source.copyTo(finalFile, overwrite = true)
+    // Staging con prefijo tmp_ para que pruneStaleTempFiles lo limpie
+    // si algo deja un huérfano (p. ej. la app se cierra a mitad de copia).
+    val staging = File(photosDir, TEMP_PREFIX + "finalize_${productId}_" + System.currentTimeMillis() + ".jpg")
+    try {
+      source.copyTo(staging, overwrite = true)
+      check(staging.length() > 0L) { "La foto copiada está vacía." }
+      if (!staging.renameTo(finalFile)) {
+        // renameTo puede fallar entre sistemas de archivos: en ese caso
+        // se copia encima, pero solo ahora que la nueva ya está completa
+        // en staging, así que la anterior no se pierde a medias.
+        staging.copyTo(finalFile, overwrite = true)
+        staging.delete()
+      }
       source.delete()
+    } catch (e: Exception) {
+      runCatching { staging.delete() }
+      throw e
     }
     return finalFile.absolutePath
   }
@@ -87,9 +109,10 @@ object ProductPhotoStorage {
 
   /**
    * Mueve el temporal [tempPath] a su nombre final `product_<id>.jpg`
-   * (borra la foto anterior del producto si existía) y devuelve la
-   * ruta final. Si [tempPath] ya es la ruta final del producto, no hace
-   * nada y la devuelve tal cual.
+   * y devuelve la ruta final. Si [tempPath] ya es la ruta final del
+   * producto, no hace nada y la devuelve tal cual. La foto anterior no
+   * se toca hasta que la nueva está copiada por completo (ver
+   * [finalizePhoto] sin Context).
    */
   fun finalizePhoto(context: Context, tempPath: String, productId: Long): String =
     finalizePhoto(photosDir(context), tempPath, productId)

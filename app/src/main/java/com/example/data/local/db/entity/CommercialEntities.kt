@@ -167,6 +167,9 @@ data class CustomerEntity(
     Index(value = ["userId"]),
     Index(value = ["saleDate"]),
     Index(value = ["clientRequestId"], unique = true),
+    // (1.3.21, B1) El nº de recibo V-000xx se generaba como
+    // countSales + 1 sin unicidad: dos ventas podían colisionar.
+    Index(value = ["businessId", "receiptNumber"], unique = true),
   ],
 )
 data class SaleEntity(

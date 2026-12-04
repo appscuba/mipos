@@ -206,6 +206,15 @@ fun InventoryScreen(
                 label = { Text(mod.label) },
               )
             }
+            // (1.3.21, H4) Ver los productos archivados para reactivarlos.
+            item {
+              FilterChip(
+                colors = SelectedGreenChipColors(),
+                selected = state.showArchived,
+                onClick = { viewModel.toggleShowArchived() },
+                label = { Text("Archivados") },
+              )
+            }
           }
         }
 
@@ -234,7 +243,9 @@ fun InventoryScreen(
           }
         }
 
-        if (state.filteredItems.isEmpty()) {
+        // (1.3.21, H4) En modo archivados se muestra esa lista, con Reactivar.
+        val visibleItems = if (state.showArchived) state.archivedItems else state.filteredItems
+        if (visibleItems.isEmpty()) {
           item {
             Card(
               shape = MaterialTheme.shapes.large,
@@ -252,7 +263,9 @@ fun InventoryScreen(
                   modifier = Modifier.size(44.dp),
                 )
                 Text(
-                  text = if (state.items.isEmpty()) {
+                  text = if (state.showArchived) {
+                    "No hay productos archivados"
+                  } else if (state.items.isEmpty()) {
                     "Tu inventario está vacío"
                   } else {
                     "Sin resultados para estos filtros"
@@ -260,7 +273,11 @@ fun InventoryScreen(
                   style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                  text = "Toca + para crear productos por peso (gramos/libras), unidades o cajas/presentaciones.",
+                  text = if (state.showArchived) {
+                    "Los productos que archives aparecerán aquí y podrás reactivarlos sin perder su foto."
+                  } else {
+                    "Toca + para crear productos por peso (gramos/libras), unidades o cajas/presentaciones."
+                  },
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -268,13 +285,18 @@ fun InventoryScreen(
             }
           }
         } else {
-          items(state.filteredItems, key = { it.product.id }) { item ->
+          items(visibleItems, key = { it.product.id }) { item ->
             ProductInventoryCard(
               item = item,
               gramsPerPound = state.gramsPerPound,
               primaryCurrency = state.primaryCurrency,
               onClick = { onOpenProductDetail(item.product.id) },
               onAdjustClick = { adjustingItem = item },
+              onReactivateClick = if (state.showArchived) {
+                { viewModel.reactivateProduct(item.product.id) }
+              } else {
+                null
+              },
             )
           }
         }
@@ -339,6 +361,8 @@ private fun ProductInventoryCard(
   primaryCurrency: String,
   onClick: () -> Unit,
   onAdjustClick: () -> Unit,
+  // (1.3.21, H4) En la lista de archivados muestra Reactivar en vez de Ajustar.
+  onReactivateClick: (() -> Unit)? = null,
 ) {
   val product = item.product
   val isWeight = product.modality == ProductModality.WEIGHT.code
@@ -472,15 +496,26 @@ private fun ProductInventoryCard(
             }
           }
 
-          OutlinedButton(
-            onClick = onAdjustClick,
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.height(36.dp).testTag("product_adjust_btn_${product.id}"),
-          ) {
-            Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Ajustar", style = MaterialTheme.typography.labelMedium)
+          if (onReactivateClick != null) {
+            OutlinedButton(
+              onClick = onReactivateClick,
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+              modifier = Modifier.height(36.dp).testTag("product_reactivate_btn_${product.id}"),
+            ) {
+              Text("Reactivar", style = MaterialTheme.typography.labelMedium)
+            }
+          } else {
+            OutlinedButton(
+              onClick = onAdjustClick,
+              shape = RoundedCornerShape(10.dp),
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+              modifier = Modifier.height(36.dp).testTag("product_adjust_btn_${product.id}"),
+            ) {
+              Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
+              Spacer(Modifier.width(4.dp))
+              Text("Ajustar", style = MaterialTheme.typography.labelMedium)
+            }
           }
         }
       }

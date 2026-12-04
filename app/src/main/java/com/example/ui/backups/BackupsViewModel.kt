@@ -9,15 +9,18 @@ import com.example.core.security.BackupFileEnvelope
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BackupRepository
 import com.example.data.repository.BusinessRepository
+import com.example.data.repository.ExcludedImage
 import com.example.data.repository.RestoreSummary
-import kotlinx.coroutines.Dispatchers
+import com.example.ui.MODULE_UI_STATE_KEEP_ALIVE_MS
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 data class BackupsUiState(
@@ -77,15 +80,31 @@ class BackupsViewModel(
       isBusy = busy,
       feedbackMessage = msg,
     )
-  }.stateIn(
+  }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(30_000),
+    // (1.3.21) El cálculo pesado (filtros, totales, agregados de
+    // Room) corre en Default, no en el hilo principal, y el flujo
+    // sigue vivo 5 min tras salir del módulo: volver a él no
+    // re-suscribe ni recalcula nada durante la transición.
+    started = SharingStarted.WhileSubscribed(MODULE_UI_STATE_KEEP_ALIVE_MS),
     initialValue = BackupsUiState(),
   )
 
   fun clearFeedback() {
     feedbackMessage.value = null
   }
+
+  /** (1.3.21, M3) Aviso visible con las fotos/logos que NO entraron en el respaldo. */
+  private fun exclusionNote(excludedPhotos: List<ExcludedImage>, excludedLogos: List<ExcludedImage>): String =
+    buildString {
+      if (excludedPhotos.isNotEmpty()) {
+        append(" Aviso: ${excludedPhotos.size} foto(s) NO incluida(s): ")
+        append(excludedPhotos.joinToString { "${it.name} (${it.reason})" })
+      }
+      if (excludedLogos.isNotEmpty()) {
+        append(" Aviso: ${excludedLogos.size} logo(s) NO incluido(s).")
+      }
+    }
 
   fun clearPendingRestore() {
     pendingRestoreBytes.value = null
@@ -98,21 +117,23 @@ class BackupsViewModel(
     viewModelScope.launch {
       isBusy.value = true
       try {
-        val bytes = withContext(Dispatchers.IO) {
-          backupRepository.exportEncryptedBackup(
+        val result = withContext(Dispatchers.IO) {
+          backupRepository.exportEncryptedBackupWithReport(
             businessId = bizId,
             passphrase = passphrase,
             actorUserId = currentUserIdProvider(),
             context = context,
           )
         }
+        val bytes = result.bytes
         withContext(Dispatchers.IO) {
           context.contentResolver.openOutputStream(uri)?.use { out ->
             out.write(bytes)
             out.flush()
           } ?: error("No se pudo abrir el destino seleccionado para guardar el respaldo.")
         }
-        feedbackMessage.value = "Respaldo cifrado exportado correctamente (${bytes.size / 1024} KB)"
+        feedbackMessage.value = "Respaldo cifrado exportado correctamente (${bytes.size / 1024} KB)" +
+          exclusionNote(result.excludedPhotos, result.excludedLogos)
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "Error al exportar el respaldo."
       } finally {
@@ -127,21 +148,23 @@ class BackupsViewModel(
     viewModelScope.launch {
       isBusy.value = true
       try {
-        val bytes = withContext(Dispatchers.IO) {
-          backupRepository.exportEncryptedBackup(
+        val result = withContext(Dispatchers.IO) {
+          backupRepository.exportEncryptedBackupWithReport(
             businessId = bizId,
             passphrase = passphrase,
             actorUserId = currentUserIdProvider(),
             context = context,
           )
         }
+        val bytes = result.bytes
         val destFile = withContext(Dispatchers.IO) {
           val dir = File(context.filesDir, "manual_backups").apply { mkdirs() }
           File(dir, "respaldo_${System.currentTimeMillis()}.gcbk").apply {
             writeBytes(bytes)
           }
         }
-        feedbackMessage.value = "Copia local guardada (${destFile.name})"
+        feedbackMessage.value = "Copia local guardada (${destFile.name})" +
+          exclusionNote(result.excludedPhotos, result.excludedLogos)
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "Error al generar copia local."
       } finally {
@@ -187,7 +210,14 @@ class BackupsViewModel(
         lastRestoreSummary.value = summary
         pendingRestoreBytes.value = null
         pendingEnvelope.value = null
-        feedbackMessage.value = "Respaldo completo restaurado: ${summary.businessName} (${summary.usersCount} usu., ${summary.productsCount} prod., ${summary.salesCount} ventas)"
+        // (1.3.21, M3) Avisar qué fotos no se pudieron restaurar.
+        val missingNote = if (summary.photosMissingCount > 0) {
+          " Aviso: ${summary.photosMissingCount} foto(s) no se restauraron: " +
+            summary.photosMissingNames.joinToString()
+        } else {
+          ""
+        }
+        feedbackMessage.value = "Respaldo completo restaurado: ${summary.businessName} (${summary.usersCount} usu., ${summary.productsCount} prod., ${summary.salesCount} ventas)" + missingNote
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "No se pudo restaurar el respaldo."
       } finally {

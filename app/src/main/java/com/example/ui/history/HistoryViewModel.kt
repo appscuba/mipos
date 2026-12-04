@@ -9,6 +9,7 @@ import com.example.data.repository.BusinessRepository
 import com.example.data.repository.BusinessWorkspaceSnapshot
 import com.example.data.repository.SaleRepository
 import com.example.data.repository.SaleWithDetails
+import com.example.ui.MODULE_UI_STATE_KEEP_ALIVE_MS
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,7 +18,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import java.math.BigDecimal
 
 enum class SaleHistoryFilter(val label: String) {
@@ -122,9 +125,13 @@ class HistoryViewModel(
         feedbackMessage = msg,
       )
     }
-  }.stateIn(
+  }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(30_000),
+    // (1.3.21) El cálculo pesado (filtros, totales, agregados de
+    // Room) corre en Default, no en el hilo principal, y el flujo
+    // sigue vivo 5 min tras salir del módulo: volver a él no
+    // re-suscribe ni recalcula nada durante la transición.
+    started = SharingStarted.WhileSubscribed(MODULE_UI_STATE_KEEP_ALIVE_MS),
     initialValue = HistoryUiState(),
   )
 

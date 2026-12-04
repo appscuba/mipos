@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -116,8 +117,13 @@ fun ProductFormDialog(
   var photoPath by remember { mutableStateOf(editingItem?.product?.imagePath) }
   var removePhoto by remember { mutableStateOf(false) }
   var errorText by remember { mutableStateOf<String?>(null) }
+  // (1.3.21, M6) La copia de la foto es asíncrona: mientras está en
+  // curso, Guardar queda deshabilitado para no guardar el photoPath
+  // anterior y perder la foto nueva.
+  var isCopyingPhoto by remember { mutableStateOf(false) }
 
-  fun copyPhoto(uri: android.net.Uri) {
+  fun copyPhoto(uri: android.net.Uri, sourceFileToDelete: File? = null) {
+    isCopyingPhoto = true
     scope.launch {
       try {
         photoPath = ProductPhotoStorage.saveTempPhoto(context, uri)
@@ -125,6 +131,11 @@ fun ProductFormDialog(
         errorText = null
       } catch (e: Exception) {
         errorText = e.message ?: "No se pudo leer la imagen."
+      } finally {
+        isCopyingPhoto = false
+        // (1.3.21, B2) El archivo de la cámara ya se copió (o falló):
+        // no dejar huérfanos en cacheDir/images.
+        sourceFileToDelete?.let { runCatching { it.delete() } }
       }
     }
   }
@@ -133,10 +144,24 @@ fun ProductFormDialog(
   // pide y, al concederlo, se lanza la acción que lo pidió.
   var pendingCameraAction by remember { mutableStateOf<String?>(null) }
   var pendingCameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
+  // (1.3.21, B2) Archivo temporal de la cámara, para borrarlo si se
+  // cancela la foto o después de copiarla.
+  var pendingCameraFile by remember { mutableStateOf<File?>(null) }
   val takePictureLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.TakePicture(),
   ) { success ->
-    if (success) pendingCameraUri?.let { copyPhoto(it) }
+    if (success) {
+      val uri = pendingCameraUri
+      val file = pendingCameraFile
+      pendingCameraUri = null
+      pendingCameraFile = null
+      uri?.let { copyPhoto(it, file) }
+    } else {
+      // (1.3.21, B2) Foto cancelada o fallida: borrar el temporal.
+      pendingCameraFile?.let { runCatching { it.delete() } }
+      pendingCameraUri = null
+      pendingCameraFile = null
+    }
   }
   // (1.3.18) Escáner en hoja inferior (no a pantalla completa).
   var showScanner by remember { mutableStateOf(false) }
@@ -145,6 +170,7 @@ fun ProductFormDialog(
     val file = File(imagesDir, "product_photo_${System.currentTimeMillis()}.jpg")
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     pendingCameraUri = uri
+    pendingCameraFile = file
     takePictureLauncher.launch(uri)
   }
   val cameraPermissionLauncher = rememberLauncherForActivityResult(
@@ -394,6 +420,7 @@ fun ProductFormDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   OutlinedButton(
                     onClick = { withCamera("photo") { launchCameraPhoto() } },
+                    enabled = !isCopyingPhoto,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(44.dp).testTag("product_photo_camera_button"),
                   ) {
@@ -403,6 +430,7 @@ fun ProductFormDialog(
                   }
                   OutlinedButton(
                     onClick = { galleryLauncher.launch("image/*") },
+                    enabled = !isCopyingPhoto,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(44.dp).testTag("product_photo_gallery_button"),
                   ) {
@@ -411,12 +439,28 @@ fun ProductFormDialog(
                     Text("Galería")
                   }
                 }
+                // (1.3.21, M6) Indicador visible mientras la foto se copia.
+                if (isCopyingPhoto) {
+                  Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.testTag("product_photo_copying_indicator"),
+                  ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                    Text(
+                      "Copiando foto…",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                }
                 if (photoPath != null) {
                   TextButton(
                     onClick = {
                       photoPath = null
                       removePhoto = true
                     },
+                    enabled = !isCopyingPhoto,
                     modifier = Modifier.height(40.dp).testTag("product_photo_remove_button"),
                   ) {
                     Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -897,6 +941,10 @@ fun ProductFormDialog(
           Spacer(Modifier.width(8.dp))
           Button(
             onClick = {
+              // (1.3.21, M6) Doble seguro: el botón ya está deshabilitado
+              // mientras se copia la foto, pero si se llega aquí, no
+              // guardar con el photoPath anterior.
+              if (isCopyingPhoto) return@Button
               if (name.isBlank()) {
                 errorText = "El nombre del producto es obligatorio."
                 return@Button
@@ -971,6 +1019,7 @@ fun ProductFormDialog(
               )
             },
             shape = RoundedCornerShape(10.dp),
+            enabled = !isCopyingPhoto,
             modifier = Modifier.height(48.dp).testTag("product_save_button"),
           ) {
             Text("Guardar")

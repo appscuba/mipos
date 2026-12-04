@@ -200,6 +200,19 @@ data class CashSessionEntity(
   val totalCashInflowsBase: BigDecimal = BigDecimal.ZERO,
   val totalCashExpensesBase: BigDecimal = BigDecimal.ZERO,
   val totalOwnerWithdrawalsBase: BigDecimal = BigDecimal.ZERO,
+  /**
+   * (1.3.21, H1) Efectivo pagado desde esta caja por compras a
+   * proveedores y abonos a deudas de proveedor. Se resta del
+   * esperado; antes estos pagos no tocaban la caja.
+   */
+  val totalCashPurchasesBase: BigDecimal = BigDecimal.ZERO,
+  /**
+   * (1.3.21, H2/H3) Efectivo devuelto a clientes desde esta caja
+   * por devoluciones parciales y anulaciones de venta. Se resta
+   * del esperado; antes solo se ajustaba expectedCashBase y el
+   * cierre lo recalculaba y «deshacía» el reembolso.
+   */
+  val totalCashRefundsBase: BigDecimal = BigDecimal.ZERO,
   /** OPEN, CLOSED */
   val status: String = "OPEN",
   val notes: String = "",
@@ -239,7 +252,7 @@ data class CashMovementEntity(
   val businessId: Long,
   val cashSessionId: Long,
   val userId: Long? = null,
-  /** OPENING, SALE_CASH, SALE_TRANSFER, EXTRA_INCOME, INVESTMENT, EXPENSE_CASH, OWNER_WITHDRAWAL, DEBT_COLLECTION_CASH, REFUND_CASH */
+  /** OPENING, SALE_CASH, SALE_TRANSFER, EXTRA_INCOME, INVESTMENT, EXPENSE_CASH, OWNER_WITHDRAWAL, DEBT_COLLECTION_CASH, REFUND_CASH, PURCHASE_CASH (1.3.21), SUPPLIER_PAYMENT_CASH (1.3.21), EXPENSE_REVERSAL (1.3.21), SALE_ANNUL_TRANSFER (1.3.21) */
   val movementType: String,
   val affectsPhysicalCash: Boolean,
   val currencyCode: String,

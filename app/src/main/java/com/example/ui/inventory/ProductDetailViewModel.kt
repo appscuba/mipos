@@ -11,10 +11,17 @@ import com.example.data.repository.InventoryRepository
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.SaveProductRequest
 import com.example.data.repository.StockAdjustmentRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -41,15 +48,32 @@ class ProductDetailViewModel(
 
   private val feedback = MutableStateFlow<Pair<String, Boolean>?>(null)
 
+  /**
+   * (1.3.21) Categorías del negocio del producto, con una sola
+   * consulta ligera (`observeCategories`). Antes este ViewModel dejaba
+   * `categories` siempre vacío (código muerto) y `MainAppShell` creaba
+   * un SEGUNDO `InventoryViewModel` entero —con su suscripción completa
+   * al inventario, al workspace y a la tasa elTOQUE— solo para pasarle
+   * las categorías a la pantalla de detalle. Ese segundo ViewModel
+   * pesaba en cada entrada al detalle del producto.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private val categoriesFlow = inventoryRepository.observeProductDetail(productId)
+    .map { it?.product?.businessId ?: 0L }
+    .distinctUntilChanged()
+    .flatMapLatest { bizId ->
+      if (bizId <= 0L) flowOf(emptyList<CategoryEntity>()) else inventoryRepository.observeCategories(bizId)
+    }
+
   val uiState: StateFlow<ProductDetailUiState> = combine(
     inventoryRepository.observeProductDetail(productId),
     inventoryRepository.observeProductMovements(productId),
     businessRepository.observeWorkspaceSnapshot(),
     businessRepository.observeEltoqueUsdRate(),
     feedback,
-  ) { detail, movements, workspace, eltoqueUsdRate, msg ->
+    categoriesFlow,
+  ) { detail, movements, workspace, eltoqueUsdRate, msg, cats ->
     val bizId = workspace.business?.id ?: detail?.product?.businessId ?: 0L
-    val cats = if (bizId > 0L) emptyList<CategoryEntity>() else emptyList()
     ProductDetailUiState(
       isLoading = false,
       businessId = bizId,
@@ -63,7 +87,7 @@ class ProductDetailViewModel(
       feedbackMessage = msg?.first,
       isError = msg?.second ?: false,
     )
-  }.stateIn(
+  }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
     started = SharingStarted.WhileSubscribed(5_000),
     initialValue = ProductDetailUiState(),

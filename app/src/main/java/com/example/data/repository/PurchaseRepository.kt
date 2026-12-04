@@ -7,9 +7,11 @@ import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.AppDatabase
 import com.example.data.local.db.entity.AuditLogEntity
+import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.DebtEntity
 import com.example.data.local.db.entity.InventoryMovementEntity
 import com.example.data.local.db.entity.PaymentEntity
+import com.example.data.local.db.entity.ProductEntity
 import com.example.data.local.db.entity.PurchaseDetailEntity
 import com.example.data.local.db.entity.PurchaseEntity
 import com.example.data.local.db.entity.SupplierEntity
@@ -58,6 +60,7 @@ data class SupplierDetailSnapshot(
 
 class PurchaseRepository(private val db: AppDatabase) {
   private val purchaseDao = db.purchaseDao()
+  private val financeDao = db.financeDao()
   private val inventoryDao = db.inventoryDao()
   private val businessConfigDao = db.businessConfigDao()
   private val securityDao = db.securityDao()
@@ -350,6 +353,38 @@ class PurchaseRepository(private val db: AppDatabase) {
         )
       }
 
+      // (1.3.21, H1) El pago en efectivo de una compra salía del
+      // cajón pero nunca se registraba en la caja: ni movimiento ni
+      // ajuste del esperado. Se exige caja abierta (como confirmSale)
+      // y se descuenta en la misma transacción que la compra.
+      if (paidAmountBase > BigDecimal.ZERO && request.paymentMethod == "CASH") {
+        val openSession = financeDao.getOpenCashSession(request.businessId)
+          ?: error("Abre la caja diaria antes de pagar una compra en efectivo.")
+        financeDao.insertCashMovement(
+          CashMovementEntity(
+            businessId = request.businessId,
+            cashSessionId = openSession.id,
+            userId = request.userId,
+            movementType = "PURCHASE_CASH",
+            affectsPhysicalCash = true,
+            currencyCode = request.currencyCode.trim().uppercase(),
+            originalAmount = request.paidAmountOriginal.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            exchangeRateToBase = request.exchangeRateToBase.setScale(MoneyMath.RATE_SCALE, RoundingMode.HALF_UP),
+            signedAmountBase = paidAmountBase.negate(),
+            description = if (request.invoiceNumber.isNotBlank()) "Compra #${request.invoiceNumber.trim()} pagada en efectivo" else "Compra #$purchaseId pagada en efectivo",
+            referenceType = "PURCHASE",
+            referenceId = purchaseId,
+            timestamp = now,
+          ),
+        )
+        val updatedSession = openSession.copy(
+          totalCashPurchasesBase = MoneyMath.add(openSession.totalCashPurchasesBase, paidAmountBase),
+        )
+        financeDao.updateCashSession(
+          updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+        )
+      }
+
       if (pendingDebtBase > BigDecimal.ZERO && request.supplierId != null) {
         val supplier = purchaseDao.getSupplierById(request.supplierId)
           ?: error("Proveedor no encontrado.")
@@ -407,15 +442,42 @@ class PurchaseRepository(private val db: AppDatabase) {
       val settings = businessConfigDao.getSettings(businessId)
       val allowNegative = settings?.allowNegativeStock ?: false
       val details = purchaseDao.getPurchaseDetails(purchaseId)
+      // (1.3.12) La equivalencia de la libra es fija e internacional.
+      val gramsPerPound = UnitConverter.GRAMS_PER_POUND
 
       for (detail in details) {
-        val product = inventoryDao.getProductById(detail.productId) ?: continue
+        // (1.3.21, B5) Antes un producto inexistente se saltaba con
+        // `?: continue` y esa línea quedaba sin restaurar stock, en
+        // silencio. Ahora la anulación completa falla de forma
+        // explícita y la transacción no deja nada a medias.
+        val product = inventoryDao.getProductById(detail.productId)
+          ?: error(
+            "No se puede anular la compra: el producto #${detail.productId} " +
+              "de la línea «${detail.presentationLabel}» ya no existe. Revisa el inventario antes de reintentarlo.",
+          )
         val newStock = product.stockBaseQty.subtract(detail.baseQuantityAdded)
           .setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP)
         if (!allowNegative && newStock < BigDecimal.ZERO) {
           error("No se puede anular: parte del stock de '${product.name}' ya fue utilizado.")
         }
-        inventoryDao.updateProductStock(product.id, newStock, now)
+        // (1.3.21, M4) Recomputar el costo promedio al quitar esta
+        // compra: inverso exacto del promedio ponderado móvil sobre
+        // el valor contable actual (unidades × costo promedio) menos
+        // el costo real de la línea anulada. Es válido porque la
+        // guarda de stock de arriba garantiza que las unidades de
+        // esta compra siguen en inventario (no se vendieron).
+        val modality = ProductModality.fromCode(product.modality)
+        val removedSaleUnits = CostEngine.toSaleUnits(
+          detail.baseQuantityAdded, modality, product.defaultSaleUnit, gramsPerPound,
+        )
+        val newAvgCost = avgCostAfterRemovingPurchase(product, removedSaleUnits, detail.lineTotalBase, gramsPerPound)
+        inventoryDao.updateProduct(
+          product.copy(
+            stockBaseQty = newStock,
+            avgCostPerSaleUnit = newAvgCost,
+            updatedAt = now,
+          ),
+        )
         inventoryDao.insertMovement(
           InventoryMovementEntity(
             businessId = businessId,
@@ -523,6 +585,38 @@ class PurchaseRepository(private val db: AppDatabase) {
         ),
       )
 
+      // (1.3.21, H1) Igual que el pago inicial de la compra: un abono
+      // en efectivo a un proveedor salía del cajón sin dejar rastro
+      // en la caja. Se exige caja abierta y se descuenta en la misma
+      // transacción que el abono.
+      if (paymentMethod == "CASH") {
+        val openSession = financeDao.getOpenCashSession(businessId)
+          ?: error("Abre la caja diaria antes de pagar a un proveedor en efectivo.")
+        financeDao.insertCashMovement(
+          CashMovementEntity(
+            businessId = businessId,
+            cashSessionId = openSession.id,
+            userId = userId,
+            movementType = "SUPPLIER_PAYMENT_CASH",
+            affectsPhysicalCash = true,
+            currencyCode = currencyCode.trim().uppercase(),
+            originalAmount = amountOriginal.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            exchangeRateToBase = exchangeRateToBase.setScale(MoneyMath.RATE_SCALE, RoundingMode.HALF_UP),
+            signedAmountBase = paymentBase.negate(),
+            description = "Abono a proveedor en efectivo (deuda #${debt.id})",
+            referenceType = "DEBT_SUPPLIER",
+            referenceId = debt.id,
+            timestamp = now,
+          ),
+        )
+        val updatedSession = openSession.copy(
+          totalCashPurchasesBase = MoneyMath.add(openSession.totalCashPurchasesBase, paymentBase),
+        )
+        financeDao.updateCashSession(
+          updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+        )
+      }
+
       securityDao.insertAuditLog(
         AuditLogEntity(
           businessId = businessId,
@@ -535,5 +629,40 @@ class PurchaseRepository(private val db: AppDatabase) {
         ),
       )
     }
+  }
+
+  /**
+   * (1.3.21, M4) Inverso del promedio ponderado móvil de
+   * [CostEngine.computeWeightedAverageCost]: quita del valor contable
+   * actual (unidades en stock × costo promedio) el costo real de la
+   * compra anulada y divide entre las unidades que quedan.
+   *
+   * Si no quedan unidades el costo vuelve a cero (la próxima compra
+   * fijará el promedio desde cero, como en el cálculo directo). El
+   * valor restante se acota a cero: por el redondeo a 4 decimales del
+   * costo promedio guardado puede derivar una milésima (p. ej.
+   * 640.0001 en vez de 640.0000 tras varias compras con decimales
+   * periódicos); es despreciable en dinero y no se acumula más allá
+   * de esa milésima por anulación.
+   */
+  private fun avgCostAfterRemovingPurchase(
+    product: ProductEntity,
+    removedSaleUnits: BigDecimal,
+    removedTotalCostBase: BigDecimal,
+    gramsPerPound: BigDecimal,
+  ): BigDecimal {
+    val modality = ProductModality.fromCode(product.modality)
+    val currentSaleUnits = CostEngine.toSaleUnits(
+      product.stockBaseQty, modality, product.defaultSaleUnit, gramsPerPound,
+    )
+    val remainingSaleUnits = currentSaleUnits.subtract(removedSaleUnits)
+    if (remainingSaleUnits <= BigDecimal.ZERO) {
+      return BigDecimal.ZERO.setScale(CostEngine.COST_SCALE, RoundingMode.HALF_UP)
+    }
+    val currentTotalValue = currentSaleUnits.multiply(
+      product.avgCostPerSaleUnit, MoneyMath.MATH_CONTEXT,
+    )
+    val remainingValue = currentTotalValue.subtract(removedTotalCostBase).max(BigDecimal.ZERO)
+    return remainingValue.divide(remainingSaleUnits, CostEngine.COST_SCALE, RoundingMode.HALF_UP)
   }
 }

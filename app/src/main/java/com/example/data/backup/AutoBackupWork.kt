@@ -25,8 +25,12 @@ import kotlinx.coroutines.flow.first
  * Copias de Seguridad.
  *
  * No necesita red ni licencia: el respaldo es local y 100% offline.
- * Si no hay negocio activo o la exportación falla, no reintenta de
- * forma agresiva: el trabajo periódico vuelve a correr al día siguiente.
+ * Si no hay negocio activo, no hay nada que respaldar y el trabajo
+ * termina bien. Si la exportación falla, NO se reporta éxito: se
+ * devuelve [Result.retry] para que WorkManager reintente con el
+ * backoff exponencial configurado (30 min), y la pantalla de Copias
+ * sigue mostrando la fecha de la última copia automática real, así
+ * que el fallo queda visible en vez de esconderse detrás de un éxito.
  */
 class AutoBackupWorker(
   appContext: Context,
@@ -52,8 +56,11 @@ class AutoBackupWorker(
       app.container.preferences.updateLastAutoBackupTimestamp(System.currentTimeMillis())
       Result.success()
     } catch (e: Exception) {
-      android.util.Log.w("AutoBackupWorker", "No se pudo hacer la copia automática", e)
-      Result.success()
+      // (1.3.21, M7) Nunca éxito silencioso: si la copia falla, se
+      // reintenta con backoff y la fecha de "última copia automática"
+      // no se actualiza, así el fallo queda visible para el usuario.
+      android.util.Log.e("AutoBackupWorker", "No se pudo hacer la copia automática; se reintentará", e)
+      Result.retry()
     }
   }
 

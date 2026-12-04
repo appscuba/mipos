@@ -141,7 +141,15 @@ class ReportsRepository(private val db: AppDatabase) {
     val periodMovements = cashMovements.filter { it.timestamp in startMillis..endMillis }
     val periodPayments = payments.filter {
       it.paymentDate in startMillis..endMillis &&
-        (it.referenceType == "SALE" || it.referenceType == "DEBT_CUSTOMER")
+        // (1.3.21, H3) Los pagos de una venta anulada quedaban en el
+        // desglose aunque la venta ya no contara en ningún total: solo
+        // cuentan los pagos de ventas válidas (periodSaleIds viene de
+        // observeValidSales, que excluye las anuladas). Los cobros de
+        // deuda de cliente (DEBT_CUSTOMER) sí cuentan: ese dinero se
+        // recibió de verdad y, si la venta se anula después, su
+        // reembolso queda como movimiento de caja, no como pago.
+        ((it.referenceType == "SALE" && it.referenceId in periodSaleIds) ||
+          it.referenceType == "DEBT_CUSTOMER")
     }
 
     val netSales = periodSales.fold(MoneyMath.ZERO) { acc, s -> MoneyMath.add(acc, s.totalBase) }

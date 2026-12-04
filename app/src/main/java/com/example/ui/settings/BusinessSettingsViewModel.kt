@@ -6,10 +6,12 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BusinessRepository
 import com.example.ui.theme.ThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -45,7 +47,9 @@ class BusinessSettingsViewModel(
       combine(
         businessRepository.observeWorkspaceSnapshot(),
         preferences.preferencesFlow,
-      ) { workspace, prefs -> workspace to prefs }.collect { (workspace, prefs) ->
+        // (1.3.21) El snapshot agrega todos los productos; que ese
+        // cálculo no corra en el hilo principal al entrar a Ajustes.
+      ) { workspace, prefs -> workspace to prefs }.flowOn(Dispatchers.Default).collect { (workspace, prefs) ->
         val b = workspace.business
         val s = workspace.settings
         if (b != null && !initialized) {

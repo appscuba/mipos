@@ -169,6 +169,29 @@ class InventoryRepository(
   fun observeCategories(businessId: Long): Flow<List<CategoryEntity>> =
     inventoryDao.observeActiveCategories(businessId)
 
+  /**
+   * (1.3.21, H4) Productos archivados con sus detalles, para la lista
+   * de archivados y su reactivación. Las presentaciones activas no
+   * incluyen archivados (el DAO las filtra por isActive=1), así que
+   * un archivado muestra sus datos sin presentaciones: no se vende
+   * hasta reactivarlo.
+   */
+  fun observeArchivedProducts(businessId: Long): Flow<List<ProductWithDetails>> = combine(
+    inventoryDao.observeArchivedProducts(businessId),
+    inventoryDao.observeActiveCategories(businessId),
+    inventoryDao.observeActivePresentationsForBusiness(businessId),
+  ) { products, categories, presentations ->
+    val categoryMap = categories.associateBy { it.id }
+    val presentationsByProduct = presentations.groupBy { it.productId }
+    products.map { product ->
+      ProductWithDetails(
+        product = product,
+        category = product.categoryId?.let { categoryMap[it] },
+        presentations = presentationsByProduct[product.id].orEmpty(),
+      )
+    }
+  }
+
   fun observeProductDetail(productId: Long): Flow<ProductWithDetails?> = combine(
     inventoryDao.observeProductById(productId),
     inventoryDao.observePresentationsForProduct(productId),
@@ -300,10 +323,33 @@ class InventoryRepository(
     require(request.salePrice >= BigDecimal.ZERO) { "El precio de venta no puede ser negativo." }
     require(request.avgCostPerSaleUnit >= BigDecimal.ZERO) { "El costo no puede ser negativo." }
 
+    // (1.3.21, B7) Sin directorio de fotos no se puede finalizar un
+    // temporal: fallar ANTES de tocar la BD para no persistir nunca
+    // una ruta temporal (se purga a las 24 h y la foto se rompería).
+    // La foto anterior, si la había, se conserva intacta.
+    if (ProductPhotoStorage.isTempPhoto(request.imagePath) && photosDir == null) {
+      error("No se pudo guardar la foto: no hay carpeta de fotos disponible. El producto no se guardó.")
+    }
+
     val baseUnit = if (request.modality == ProductModality.WEIGHT) "g" else "u"
     val now = System.currentTimeMillis()
 
-    return db.withTransaction {
+    // Fase 1 (1.3.21, M8): solo base de datos, sin operaciones de
+    // disco. La foto se resuelve DESPUÉS de que esta transacción
+    // confirme (ver fase 2 más abajo).
+    val saved = db.withTransaction {
+      // (1.3.21, M2) Código de barras duplicado: otro producto activo
+      // del mismo negocio con el mismo código. El chequeo vive dentro
+      // de la transacción para que no se cuele entre la comprobación y
+      // la escritura. Sin código (vacío) no se comprueba nada.
+      val cleanBarcode = request.barcode.trim()
+      if (cleanBarcode.isNotEmpty()) {
+        val clash = inventoryDao.getProductByBarcode(request.businessId, cleanBarcode)
+        if (clash != null && clash.id != (request.productId ?: 0L)) {
+          error("Ya existe otro producto con el código de barras '$cleanBarcode'.")
+        }
+      }
+
       if (request.productId == null || request.productId <= 0L) {
         val initialBaseStock = if (request.initialStockEnteredQty > BigDecimal.ZERO) {
           UnitConverter.toBaseUnits(
@@ -387,17 +433,12 @@ class InventoryRepository(
           ),
         )
 
-        // (1.3.17) La foto se mueve a su nombre final cuando ya existe el id.
-        val finalImagePath = resolveProductPhoto(request, currentImagePath = null, productId = productId)
-        if (finalImagePath != null) {
-          inventoryDao.updateProductImagePath(productId, finalImagePath, now)
-        }
-
-        productId
+        Triple(productId, true, null as String?)
       } else {
         val current = inventoryDao.getProductById(request.productId)
           ?: error("Producto no encontrado.")
-        val finalImagePath = resolveProductPhoto(request, current.imagePath, request.productId)
+        // La foto no se toca en esta fase: se resuelve fuera de la
+        // transacción (fase 2) y aquí se conserva la actual.
         inventoryDao.updateProduct(
           current.copy(
             categoryId = request.categoryId,
@@ -414,7 +455,6 @@ class InventoryRepository(
             wholesalePricePerSaleUnit = request.wholesalePricePerSaleUnit?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
             wholesaleMinSaleUnits = request.wholesaleMinSaleUnits?.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
             usdReferencePrice = request.usdReferencePrice?.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
-            imagePath = finalImagePath,
             barcode = request.barcode.trim(),
           ),
         )
@@ -454,9 +494,51 @@ class InventoryRepository(
           ),
         )
 
-        request.productId
+        Triple(request.productId, false, current.imagePath)
       }
     }
+
+    // Fase 2 (1.3.21, M8): operaciones de disco FUERA de la transacción,
+    // solo cuando la BD ya confirmó. La foto anterior no se borra ni se
+    // pisa hasta que la nueva está copiada con éxito (finalizePhoto es
+    // atómico: staging + renombrado).
+    val (productId, isNew, previousImagePath) = saved
+    if (request.removeImage) {
+      if (!isNew && previousImagePath != null) {
+        // Primero la BD a null y DESPUÉS borrar el archivo: si la BD
+        // falla, la foto sigue; si el borrado falla, queda un huérfano
+        // en disco pero la BD ya no apunta a él.
+        inventoryDao.updateProductImagePath(productId, null, System.currentTimeMillis())
+        ProductPhotoStorage.deletePhoto(previousImagePath)
+      }
+      return productId
+    }
+    val tempPath = request.imagePath
+    if (tempPath.isNullOrBlank() || !ProductPhotoStorage.isTempPhoto(tempPath)) return productId
+    val dir = photosDir
+      ?: error("No se pudo guardar la foto: no hay carpeta de fotos disponible.")
+    val finalPath = try {
+      ProductPhotoStorage.finalizePhoto(dir, tempPath, productId)
+    } catch (e: Exception) {
+      if (isNew) {
+        // El producto se creó sin foto: se archiva para no dejar un
+        // producto visible sin foto ni duplicarlo si el usuario
+        // reintenta guardar desde el formulario.
+        runCatching { inventoryDao.deactivateProduct(productId, System.currentTimeMillis()) }
+        throw IllegalStateException(
+          "No se pudo guardar la foto del producto. El producto no se creó; inténtalo de nuevo.",
+          e,
+        )
+      }
+      // Al editar, la foto anterior sigue intacta: finalizePhoto no la
+      // toca si la copia falla, y la BD sigue apuntando a ella.
+      throw IllegalStateException(
+        "El producto se guardó, pero la foto nueva no se pudo guardar. Se conserva la foto anterior.",
+        e,
+      )
+    }
+    inventoryDao.updateProductImagePath(productId, finalPath, System.currentTimeMillis())
+    return productId
   }
 
   suspend fun savePresentation(
@@ -601,11 +683,16 @@ class InventoryRepository(
     }
   }
 
+  /**
+   * (1.3.21, H4) Archivar un producto ya NO borra su foto: la foto se
+   * conserva para que el producto se pueda reactivar después con su
+   * foto intacta (ver [reactivateProduct]). Antes, `deletePhoto` aquí
+   * la borraba para siempre y no existía forma de recuperar el producto.
+   */
   suspend fun archiveProduct(businessId: Long, productId: Long, userId: Long? = null) {
     db.withTransaction {
       val product = inventoryDao.getProductById(productId) ?: return@withTransaction
       inventoryDao.deactivateProduct(productId, System.currentTimeMillis())
-      ProductPhotoStorage.deletePhoto(product.imagePath)
       securityDao.insertAuditLog(
         AuditLogEntity(
           businessId = businessId,
@@ -619,6 +706,48 @@ class InventoryRepository(
     }
   }
 
+  /**
+   * (1.3.21, H4) Reactiva (desarchiva) un producto archivado, con su
+   * foto intacta: archivar ya no borra la foto, así que al reactivar
+   * el producto vuelve a verse igual que antes.
+   *
+   * Si otro producto activo ya usa el mismo código de barras (se creó
+   * mientras este estaba archivado), no se reactiva: se devuelve un
+   * error visible para que el dueño cambie el código antes.
+   *
+   * Nota: la app aún no tiene lista de archivados, así que esta función
+   * queda lista en el repositorio para cuando la UI la exponga (hace
+   * falta una consulta de archivados en el DAO + entrada en la
+   * pantalla de inventario).
+   */
+  suspend fun reactivateProduct(businessId: Long, productId: Long, userId: Long? = null) {
+    db.withTransaction {
+      val product = inventoryDao.getProductById(productId)
+        ?: error("Producto no encontrado.")
+      if (product.isActive) return@withTransaction
+      val cleanBarcode = product.barcode.trim()
+      if (cleanBarcode.isNotEmpty()) {
+        val clash = inventoryDao.getProductByBarcode(businessId, cleanBarcode)
+        if (clash != null && clash.id != productId) {
+          error("Ya existe otro producto activo con el código de barras '$cleanBarcode'. Cambia el código antes de reactivar.")
+        }
+      }
+      inventoryDao.updateProduct(
+        product.copy(isActive = true, updatedAt = System.currentTimeMillis()),
+      )
+      securityDao.insertAuditLog(
+        AuditLogEntity(
+          businessId = businessId,
+          userId = userId,
+          action = "PRODUCT_REACTIVATED",
+          entityType = "PRODUCT",
+          entityId = productId,
+          details = "Producto reactivado: ${product.name}",
+        ),
+      )
+    }
+  }
+
   /** (1.3.17) Busca un producto activo por su código de barras (escaneo en el POS). */
   suspend fun getProductByBarcode(businessId: Long, barcode: String): ProductWithDetails? {
     val clean = barcode.trim()
@@ -627,29 +756,6 @@ class InventoryRepository(
     val category = product.categoryId?.let { inventoryDao.getCategoryById(it) }
     val presentations = inventoryDao.getPresentationsForProduct(product.id)
     return ProductWithDetails(product, category, presentations)
-  }
-
-  /**
-   * (1.3.17) Resuelve la foto final de un producto al guardar: quita la
-   * foto anterior si se pidió, mueve el temporal a `product_<id>.jpg` si
-   * hay foto nueva, o deja la actual si no cambió nada.
-   */
-  private fun resolveProductPhoto(
-    request: SaveProductRequest,
-    currentImagePath: String?,
-    productId: Long,
-  ): String? {
-    if (request.removeImage) {
-      ProductPhotoStorage.deletePhoto(currentImagePath)
-      return null
-    }
-    val path = request.imagePath
-    if (path.isNullOrBlank()) return currentImagePath
-    if (ProductPhotoStorage.isTempPhoto(path)) {
-      val dir = photosDir ?: return path
-      return ProductPhotoStorage.finalizePhoto(dir, path, productId)
-    }
-    return path
   }
 
   companion object {

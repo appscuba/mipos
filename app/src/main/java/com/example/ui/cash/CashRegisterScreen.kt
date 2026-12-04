@@ -303,6 +303,11 @@ private fun OpenCashSummaryCard(
       BreakdownLine("+ Ingresos y cobros en efectivo", MoneyMath.format(session.totalCashInflowsBase, primaryCurrency))
       BreakdownLine("- Gastos desde caja", MoneyMath.format(session.totalCashExpensesBase, primaryCurrency))
       BreakdownLine("- Retiros del propietario", MoneyMath.format(session.totalOwnerWithdrawalsBase, primaryCurrency))
+      // (1.3.21, H1/H2/H3) Las compras en efectivo y los reembolsos
+      // también restan del esperado: sin estas líneas el desglose
+      // visible no sumaba al total.
+      BreakdownLine("- Compras en efectivo", MoneyMath.format(session.totalCashPurchasesBase, primaryCurrency))
+      BreakdownLine("- Reembolsos a clientes", MoneyMath.format(session.totalCashRefundsBase, primaryCurrency))
 
       HorizontalDivider()
 

@@ -10,9 +10,11 @@ import com.example.data.repository.BusinessRepository
 import com.example.data.repository.BusinessWorkspaceSnapshot
 import com.example.data.repository.SecurityRepository
 import com.example.ui.theme.ThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -52,7 +54,10 @@ class MainViewModel(
       workspace = workspace,
       activeSession = session,
     )
-  }.stateIn(
+    // (1.3.21) El snapshot del negocio agrega todos los productos en
+    // el hilo principal si se deja aquí; en Default no frena la
+    // composición del shell ni las transiciones entre módulos.
+  }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
     started = SharingStarted.WhileSubscribed(5_000),
     initialValue = MainAppState(),

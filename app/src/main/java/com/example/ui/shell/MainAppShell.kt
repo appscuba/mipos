@@ -3,8 +3,6 @@ package com.example.ui.shell
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -434,33 +432,23 @@ fun MainAppShell(
             navController = navController,
             startDestination = AppDestination.Home,
             modifier = Modifier.weight(1f).fillMaxSize(),
-            // (1.3.10) Transiciones suaves entre módulos: deslizamiento
-            // de un cuarto de ancho + fundido, 280 ms, como en la PR #6.
-            // Antes el NavHost no tenía transiciones explícitas y el
-            // cambio entre módulos era instantáneo/brusco.
+            // (1.3.21) Transiciones ligeras entre módulos: solo fundido
+            // de 180 ms, sin deslizamiento. El deslizamiento de 280 ms
+            // con fundido obligaba a componer y animar las dos pantallas
+            // a la vez justo cuando la entrante cargaba sus datos, y el
+            // cambio se notaba lento y poco fluido. El fundido es una
+            // animación de capa (alfa) barata y se percibe más rápido.
             enterTransition = {
-              slideInHorizontally(
-                initialOffsetX = { it / 4 },
-                animationSpec = tween(280),
-              ) + fadeIn(animationSpec = tween(280))
+              fadeIn(animationSpec = tween(180))
             },
             exitTransition = {
-              slideOutHorizontally(
-                targetOffsetX = { -it / 4 },
-                animationSpec = tween(280),
-              ) + fadeOut(animationSpec = tween(280))
+              fadeOut(animationSpec = tween(180))
             },
             popEnterTransition = {
-              slideInHorizontally(
-                initialOffsetX = { -it / 4 },
-                animationSpec = tween(280),
-              ) + fadeIn(animationSpec = tween(280))
+              fadeIn(animationSpec = tween(180))
             },
             popExitTransition = {
-              slideOutHorizontally(
-                targetOffsetX = { it / 4 },
-                animationSpec = tween(280),
-              ) + fadeOut(animationSpec = tween(280))
+              fadeOut(animationSpec = tween(180))
             },
           ) {
             composable<AppDestination.Home> {
@@ -510,14 +498,11 @@ fun MainAppShell(
             }
             composable<AppDestination.ProductDetail> { backStackEntry ->
               val route = backStackEntry.toRoute<AppDestination.ProductDetail>()
-              val inventoryVm: InventoryViewModel = viewModel(
-                factory = InventoryViewModel.Factory(
-                  businessIdFlow = activeBusinessIdFlow,
-                  inventoryRepository = container.inventoryRepository,
-                  businessRepository = container.businessRepository,
-                ),
-              )
-              val invState by inventoryVm.uiState.collectAsStateWithLifecycle()
+              // (1.3.21) Antes se creaba aquí un segundo
+              // InventoryViewModel entero solo para las categorías, con
+              // su suscripción completa al inventario y al workspace.
+              // Las categorías ya las expone ProductDetailViewModel con
+              // una sola consulta ligera (observeCategories).
               val detailVm: ProductDetailViewModel = viewModel(
                 key = "product_detail_${route.productId}",
                 factory = ProductDetailViewModel.Factory(
@@ -526,9 +511,10 @@ fun MainAppShell(
                   businessRepository = container.businessRepository,
                 ),
               )
+              val detailState by detailVm.uiState.collectAsStateWithLifecycle()
               ProductDetailScreen(
                 viewModel = detailVm,
-                categories = invState.categories,
+                categories = detailState.categories,
                 onNavigateBack = { navController.popBackStack() },
               )
             }

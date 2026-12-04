@@ -45,6 +45,10 @@ interface InventoryDao {
   @Query("SELECT * FROM products WHERE businessId = :businessId AND isActive = 1 ORDER BY name ASC")
   fun observeActiveProducts(businessId: Long): Flow<List<ProductEntity>>
 
+  /** (1.3.21, H4) Productos archivados, para la lista de archivados y su reactivación. */
+  @Query("SELECT * FROM products WHERE businessId = :businessId AND isActive = 0 ORDER BY name ASC")
+  fun observeArchivedProducts(businessId: Long): Flow<List<ProductEntity>>
+
   @Query("SELECT * FROM products WHERE id = :productId LIMIT 1")
   fun observeProductById(productId: Long): Flow<ProductEntity?>
 

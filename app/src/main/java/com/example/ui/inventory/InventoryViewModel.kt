@@ -17,6 +17,7 @@ import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
 import com.example.data.repository.SaveProductRequest
 import com.example.data.repository.StockAdjustmentRequest
+import com.example.ui.MODULE_UI_STATE_KEEP_ALIVE_MS
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,8 +26,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import java.math.BigDecimal
 
 enum class StockStatusFilter(val label: String) {
@@ -44,6 +47,9 @@ data class InventoryUiState(
   val stockFilter: StockStatusFilter = StockStatusFilter.ALL,
   val items: List<ProductWithDetails> = emptyList(),
   val filteredItems: List<ProductWithDetails> = emptyList(),
+  /** (1.3.21, H4) Productos archivados (con foto conservada) y si se está viendo esa lista. */
+  val archivedItems: List<ProductWithDetails> = emptyList(),
+  val showArchived: Boolean = false,
   val categories: List<CategoryEntity> = emptyList(),
   val productCountsByCategory: Map<Long, Int> = emptyMap(),
   val gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
@@ -65,6 +71,8 @@ private data class InventoryFilters(
   val selectedCategoryId: Long? = null,
   val selectedModality: ProductModality? = null,
   val stockFilter: StockStatusFilter = StockStatusFilter.ALL,
+  /** (1.3.21, H4) Ver la lista de archivados en vez de la de activos. */
+  val showArchived: Boolean = false,
 )
 
 class InventoryViewModel(
@@ -96,13 +104,23 @@ class InventoryViewModel(
     }
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private val archivedFlow = businessIdFlow.flatMapLatest { bizId ->
+    if (bizId <= 0L) {
+      flowOf(emptyList())
+    } else {
+      inventoryRepository.observeArchivedProducts(bizId)
+    }
+  }
+
   val uiState: StateFlow<InventoryUiState> = combine(
     businessIdFlow,
     overviewFlow,
     filters,
     feedback,
     businessRepository?.observeEltoqueUsdRate() ?: flowOf(null),
-  ) { bizId, overview, currentFilters, msg, eltoqueUsdRate ->
+    archivedFlow,
+  ) { bizId, overview, currentFilters, msg, eltoqueUsdRate, archived ->
     val q = currentFilters.searchQuery.trim().lowercase()
     val filtered = overview.items.filter { item ->
       val matchesSearch = q.isEmpty() ||
@@ -126,6 +144,14 @@ class InventoryViewModel(
       .groupingBy { it }
       .eachCount()
 
+    // (1.3.21, H4) Los archivados se filtran solo por la búsqueda.
+    val archivedFiltered = archived.filter { item ->
+      q.isEmpty() ||
+        item.product.name.lowercase().contains(q) ||
+        item.product.sku.lowercase().contains(q) ||
+        item.product.barcode.lowercase().contains(q)
+    }
+
     InventoryUiState(
       businessId = bizId,
       isLoading = bizId <= 0L,
@@ -135,6 +161,8 @@ class InventoryViewModel(
       stockFilter = currentFilters.stockFilter,
       items = overview.items,
       filteredItems = filtered,
+      archivedItems = archivedFiltered,
+      showArchived = currentFilters.showArchived,
       categories = overview.categories,
       productCountsByCategory = countsByCat,
       gramsPerPound = overview.gramsPerPound,
@@ -148,9 +176,13 @@ class InventoryViewModel(
       feedbackMessage = msg?.first,
       isError = msg?.second ?: false,
     )
-  }.stateIn(
+  }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(30_000),
+    // (1.3.21) El cálculo pesado (filtros, totales, agregados de
+    // Room) corre en Default, no en el hilo principal, y el flujo
+    // sigue vivo 5 min tras salir del módulo: volver a él no
+    // re-suscribe ni recalcula nada durante la transición.
+    started = SharingStarted.WhileSubscribed(MODULE_UI_STATE_KEEP_ALIVE_MS),
     initialValue = InventoryUiState(),
   )
 
@@ -158,7 +190,23 @@ class InventoryViewModel(
   fun selectCategory(categoryId: Long?) = filters.update { it.copy(selectedCategoryId = categoryId) }
   fun selectModality(modality: ProductModality?) = filters.update { it.copy(selectedModality = modality) }
   fun selectStockFilter(filter: StockStatusFilter) = filters.update { it.copy(stockFilter = filter) }
+  /** (1.3.21, H4) Cambia entre la lista de activos y la de archivados. */
+  fun toggleShowArchived() = filters.update { it.copy(showArchived = !it.showArchived) }
   fun clearFeedback() { feedback.value = null }
+
+  /** (1.3.21, H4) Reactiva un producto archivado (conserva su foto). */
+  fun reactivateProduct(productId: Long) {
+    val bizId = businessIdFlow.value
+    if (bizId <= 0L) return
+    viewModelScope.launch {
+      try {
+        inventoryRepository.reactivateProduct(bizId, productId)
+        feedback.value = "Producto reactivado." to false
+      } catch (e: Exception) {
+        feedback.value = (e.message ?: "No se pudo reactivar el producto.") to true
+      }
+    }
+  }
 
   fun saveProduct(request: SaveProductRequest, onSaved: (Long) -> Unit = {}) {
     viewModelScope.launch {

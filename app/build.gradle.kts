@@ -14,8 +14,8 @@ android {
     applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
-    versionCode = 25
-    versionName = "1.3.20"
+    versionCode = 26
+    versionName = "1.3.21"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

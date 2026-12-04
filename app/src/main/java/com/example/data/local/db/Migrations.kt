@@ -98,5 +98,62 @@ object Migrations {
     }
   }
 
-  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+  /**
+   * Migración 4→5 (v1.3.21, auditoría):
+   * - Caja: acumulados nuevos en `cash_sessions` para que el arqueo
+   *   cuadre — `totalCashPurchasesBase` (H1: compras en efectivo y
+   *   abonos a proveedores) y `totalCashRefundsBase` (H2/H3:
+   *   devoluciones parciales y anulaciones de venta). BigDecimal se
+   *   guarda como TEXT (ver Converters), por eso son TEXT '0'.
+   * - Recibos únicos (B1): índice único `index_sales_businessId_
+   *   receiptNumber` sobre `sales (businessId, receiptNumber)`. El
+   *   nº de recibo se generaba como count+1 dentro de una transacción,
+   *   así que en la práctica no hay duplicados; aun así, antes de
+   *   crear el índice se renumera cualquier duplicado existente
+   *   (se conserva la venta más antigua y las demás pasan a
+   *   V-xxxxx por encima del máximo del negocio) para que la
+   *   migración no falle en ninguna base.
+   * - Sin cambio para M2 (código de barras): el duplicado se controla
+   *   a nivel de app en `saveProduct()`; un índice único en BD
+   *   exigiría `barcode` nullable y reconstruir la tabla, fuera del
+   *   alcance seguro de esta versión.
+   */
+  val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL("ALTER TABLE `cash_sessions` ADD COLUMN `totalCashPurchasesBase` TEXT NOT NULL DEFAULT '0'")
+      db.execSQL("ALTER TABLE `cash_sessions` ADD COLUMN `totalCashRefundsBase` TEXT NOT NULL DEFAULT '0'")
+      dedupeReceiptNumbers(db)
+      db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sales_businessId_receiptNumber` ON `sales` (`businessId`, `receiptNumber`)")
+    }
+
+    private fun dedupeReceiptNumbers(db: SupportSQLiteDatabase) {
+      val cursor = db.query("SELECT `id`, `businessId`, `receiptNumber` FROM `sales` ORDER BY `businessId`, `id`")
+      val idIndex = cursor.getColumnIndex("id")
+      val bizIndex = cursor.getColumnIndex("businessId")
+      val receiptIndex = cursor.getColumnIndex("receiptNumber")
+      val rows = mutableListOf<Triple<Long, Long, String>>()
+      while (cursor.moveToNext()) {
+        rows.add(Triple(cursor.getLong(idIndex), cursor.getLong(bizIndex), cursor.getString(receiptIndex)))
+      }
+      cursor.close()
+      if (rows.isEmpty()) return
+      val seen = HashSet<Pair<Long, String>>()
+      val maxSuffix = HashMap<Long, Int>()
+      for ((_, bizId, receipt) in rows) {
+        val n = receipt.removePrefix("V-").toIntOrNull() ?: 0
+        maxSuffix[bizId] = maxOf(maxSuffix[bizId] ?: 0, n)
+      }
+      for ((id, bizId, receipt) in rows) {
+        if (!seen.add(bizId to receipt)) {
+          val next = (maxSuffix[bizId] ?: 0) + 1
+          maxSuffix[bizId] = next
+          val newReceipt = "V-" + next.toString().padStart(5, '0')
+          db.execSQL("UPDATE `sales` SET `receiptNumber` = ? WHERE `id` = ?", arrayOf<Any?>(newReceipt, id))
+          seen.add(bizId to newReceipt)
+        }
+      }
+    }
+  }
+
+  val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

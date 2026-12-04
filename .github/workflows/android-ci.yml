@@ -28,6 +28,7 @@ on:
       - fix/freemium-v1318-escaner
       - fix/freemium-v1319-busqueda-chips
       - fix/freemium-v1320-imagen-producto
+      - fix/freemium-v1321-todo-auditoria
   workflow_dispatch:
 
 permissions:

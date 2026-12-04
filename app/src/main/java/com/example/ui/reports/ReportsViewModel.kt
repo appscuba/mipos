@@ -9,6 +9,8 @@ import com.example.data.repository.BusinessReportSnapshot
 import com.example.data.repository.BusinessRepository
 import com.example.data.repository.ReportPeriodPreset
 import com.example.data.repository.ReportsRepository
+import com.example.ui.MODULE_UI_STATE_KEEP_ALIVE_MS
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 data class ReportsUiState(
@@ -60,17 +64,22 @@ class ReportsViewModel(
     }
   }
 
-  val uiState: StateFlow<ReportsUiState> = domainFlow.mapOrDefault()
+  // (1.3.21) El reporte agrega TODO el historial (13 flujos de Room,
+  // filtros y sumas BigDecimal en Kotlin). Antes ese cálculo corría en
+  // el hilo principal dentro de `stateIn(viewModelScope)` y la entrada
+  // a Reportes se tragaba la animación de cambio de módulo. Con
+  // `flowOn(Default)` la agregación corre en segundo plano y la
+  // pantalla compone de inmediato su estado inicial (reporte null:
+  // cabecera y filtros visibles, contenido al llegar los datos). El
+  // flujo sigue vivo 5 min tras salir, así al volver no se reagrega.
+  val uiState: StateFlow<ReportsUiState> = domainFlow
+    .map { it ?: ReportsUiState() }
+    .flowOn(Dispatchers.Default)
     .stateIn(
       scope = viewModelScope,
-      started = SharingStarted.WhileSubscribed(30_000),
+      started = SharingStarted.WhileSubscribed(MODULE_UI_STATE_KEEP_ALIVE_MS),
       initialValue = ReportsUiState(),
     )
-
-  private fun kotlinx.coroutines.flow.Flow<ReportsUiState?>.mapOrDefault(): kotlinx.coroutines.flow.Flow<ReportsUiState> =
-    kotlinx.coroutines.flow.flow {
-      collect { value -> emit(value ?: ReportsUiState()) }
-    }
 
   fun selectPreset(preset: ReportPeriodPreset) {
     customRange.value = null

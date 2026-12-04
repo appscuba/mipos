@@ -111,13 +111,13 @@ class FinanceRepository(private val db: AppDatabase) {
     val netProfit = CostEngine.computeNetProfit(grossProfit, operatingExpenses)
 
     val investments = movements
-      .filter { it.movementType == "INVESTMENT" }
+      .filter { it.movementType == "INVESTMENT" && it.affectsPhysicalCash }
       .fold(MoneyMath.ZERO) { acc, m -> MoneyMath.add(acc, m.signedAmountBase) }
     val extraIncome = movements
-      .filter { it.movementType == "EXTRA_INCOME" }
+      .filter { it.movementType == "EXTRA_INCOME" && it.affectsPhysicalCash }
       .fold(MoneyMath.ZERO) { acc, m -> MoneyMath.add(acc, m.signedAmountBase) }
     val withdrawals = movements
-      .filter { it.movementType == "OWNER_WITHDRAWAL" }
+      .filter { it.movementType == "OWNER_WITHDRAWAL" && it.affectsPhysicalCash }
       .fold(MoneyMath.ZERO) { acc, m -> MoneyMath.add(acc, m.signedAmountBase.abs()) }
 
     val receivable = customers.fold(MoneyMath.ZERO) { acc, c -> MoneyMath.add(acc, c.debtBalanceBase) }
@@ -366,7 +366,10 @@ class FinanceRepository(private val db: AppDatabase) {
               businessId = businessId,
               cashSessionId = session.id,
               userId = userId,
-              movementType = "EXTRA_INCOME",
+              // (1.3.21, M5) Tipo propio de reversión: antes se usaba
+              // EXTRA_INCOME y el reverso se sumaba como «ingreso
+              // extra» fantasma en Finanzas y en Reportes.
+              movementType = "EXPENSE_REVERSAL",
               affectsPhysicalCash = true,
               currencyCode = expense.currencyCode,
               originalAmount = expense.originalAmount,
@@ -375,6 +378,24 @@ class FinanceRepository(private val db: AppDatabase) {
               description = "Reverso gasto anulado: ${expense.description}",
               referenceType = "EXPENSE_ANNUL",
               referenceId = expenseId,
+              timestamp = now,
+            ),
+          )
+        } else if (session != null && session.status != "OPEN") {
+          // La caja de la que salió el gasto ya está cerrada: su
+          // arqueo es historia cerrada y no se puede reabrir para
+          // devolver el efectivo. El gasto queda anulado (ya no
+          // cuenta como gasto operativo) pero el efectivo no se
+          // reversa en ninguna caja; queda constancia aquí.
+          securityDao.insertAuditLog(
+            AuditLogEntity(
+              businessId = businessId,
+              userId = userId,
+              action = "EXPENSE_ANNUL_CLOSED_SESSION",
+              entityType = "EXPENSE",
+              entityId = expenseId,
+              details = "Gasto #${expense.id} anulado con su caja #${session.id} ya cerrada: " +
+                "el efectivo (${expense.convertedAmountBase}) no se reversó en el arqueo.",
               timestamp = now,
             ),
           )
@@ -759,11 +780,17 @@ class FinanceRepository(private val db: AppDatabase) {
       )
 
       val openSession = financeDao.getOpenCashSession(businessId)
-      if (isPhysicalCash && openSession != null) {
+      // (1.3.21, M1) Un cobro en efectivo sin caja abierta dejaba el
+      // dinero fuera de todo arqueo, en silencio. Se exige la caja
+      // como en confirmSale/recordExpense; los cobros no en efectivo
+      // no necesitan caja y siguen funcionando igual.
+      if (isPhysicalCash) {
+        val session = openSession
+          ?: error("Abre la caja diaria antes de cobrar en efectivo. El cobro no se registró.")
         financeDao.insertCashMovement(
           CashMovementEntity(
             businessId = businessId,
-            cashSessionId = openSession.id,
+            cashSessionId = session.id,
             userId = userId,
             movementType = "DEBT_COLLECTION_CASH",
             affectsPhysicalCash = true,
@@ -777,8 +804,8 @@ class FinanceRepository(private val db: AppDatabase) {
             timestamp = now,
           ),
         )
-        val updatedSession = openSession.copy(
-          totalCashInflowsBase = MoneyMath.add(openSession.totalCashInflowsBase, paymentBase),
+        val updatedSession = session.copy(
+          totalCashInflowsBase = MoneyMath.add(session.totalCashInflowsBase, paymentBase),
         )
         financeDao.updateCashSession(
           updatedSession.copy(expectedCashBase = computeExpectedCash(updatedSession)),
@@ -993,7 +1020,11 @@ class FinanceRepository(private val db: AppDatabase) {
 
   companion object {
     /**
-     * Exact formula: expectedCash = initial + cashSales + cashInflows - cashExpenses - ownerWithdrawals
+     * Exact formula: expectedCash = initial + cashSales + cashInflows
+     *   - cashExpenses - ownerWithdrawals - cashPurchases - cashRefunds
+     * (1.3.21) Los dos últimos términos son nuevos: las compras en
+     * efectivo (H1) y los reembolsos por devolución/anulación (H2/H3)
+     * antes no existían como acumulados y el cierre los perdía.
      */
     fun computeExpectedCash(session: CashSessionEntity): BigDecimal =
       session.openingCashBase
@@ -1001,6 +1032,8 @@ class FinanceRepository(private val db: AppDatabase) {
         .add(session.totalCashInflowsBase)
         .subtract(session.totalCashExpensesBase)
         .subtract(session.totalOwnerWithdrawalsBase)
+        .subtract(session.totalCashPurchasesBase)
+        .subtract(session.totalCashRefundsBase)
         .setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
   }
 }

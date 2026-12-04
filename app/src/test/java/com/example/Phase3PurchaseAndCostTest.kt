@@ -10,6 +10,7 @@ import com.example.data.local.db.entity.ExchangeRateEntity
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BusinessRepository
 import com.example.data.repository.ConfirmPurchaseRequest
+import com.example.data.repository.FinanceRepository
 import com.example.data.repository.InitialBusinessSetupRequest
 import com.example.data.repository.InventoryRepository
 import com.example.data.repository.PresentationDraft
@@ -40,6 +41,7 @@ class Phase3PurchaseAndCostTest {
   private lateinit var businessRepo: BusinessRepository
   private lateinit var inventoryRepo: InventoryRepository
   private lateinit var purchaseRepo: PurchaseRepository
+  private lateinit var financeRepo: FinanceRepository
   private var businessId: Long = 0L
 
   @Before
@@ -52,6 +54,7 @@ class Phase3PurchaseAndCostTest {
     businessRepo = BusinessRepository(db = db, preferences = prefs)
     inventoryRepo = InventoryRepository(db = db)
     purchaseRepo = PurchaseRepository(db = db)
+    financeRepo = FinanceRepository(db = db)
 
     businessId = businessRepo.completeInitialSetup(
       InitialBusinessSetupRequest(
@@ -67,6 +70,11 @@ class Phase3PurchaseAndCostTest {
         allowNegativeStock = false,
       ),
     )
+
+    // (1.3.21, H1) Los pagos en efectivo exigen caja abierta: la
+    // sesión de pruebas se abre aquí para que las compras en
+    // efectivo del test descuenten de ella.
+    financeRepo.openCashSession(businessId, BigDecimal("100000.00"), "Caja de pruebas")
   }
 
   @After
