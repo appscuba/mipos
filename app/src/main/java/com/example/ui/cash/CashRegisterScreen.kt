@@ -153,7 +153,8 @@ fun CashRegisterScreen(
                       openingNotes = ""
                     }
                   },
-                  enabled = !state.isSaving,
+                  // No permitir una apertura antes de que el ViewModel reciba el negocio activo.
+                  enabled = !state.isSaving && state.businessId > 0L,
                   shape = RoundedCornerShape(12.dp),
                   modifier = Modifier
                     .fillMaxWidth()
