@@ -602,7 +602,7 @@ private fun PosProductCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.primary,
           ),
-          modifier = Modifier.height(42.dp).testTag("pos_quick_add_${product.id}").testTag("pos_quick_add_button"),
+          modifier = Modifier.height(42.dp).testTag("pos_quick_add_button"),
         ) {
           Text(quickButtonLabel, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
