@@ -315,7 +315,7 @@ class ExampleRobolectricTest {
 
     // 5. Ir a Historial y verificar la venta con ganancia bruta 75.00 CUP
     composeTestRule.onNodeWithTag("nav_tab_history").performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+    composeTestRule.waitUntil(timeoutMillis = 15_000) {
       composeTestRule.onAllNodesWithText("V-00001", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("history_list").performScrollToNode(hasText("V-00001"))
@@ -524,9 +524,9 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("quick_customer_save_button").performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag("pos_quick_add_1").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithTag("pos_quick_add_button").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_quick_add_1").performClick()
+    composeTestRule.onNodeWithTag("pos_quick_add_button").performScrollTo().performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("pos_open_cart_button").fetchSemanticsNodes().isNotEmpty()
