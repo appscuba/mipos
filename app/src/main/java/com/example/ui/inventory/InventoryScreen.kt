@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -468,7 +469,7 @@ private fun ProductInventoryCard(
             onClick = onAdjustClick,
             shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.height(36.dp).testTag("product_adjust_btn_${product.id}"),
+            modifier = Modifier.heightIn(min = 44.dp).testTag("product_adjust_btn_${product.id}"),
           ) {
             Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
