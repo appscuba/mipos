@@ -315,13 +315,14 @@ class ExampleRobolectricTest {
 
     // 5. Ir a Historial y verificar la venta con ganancia bruta 75.00 CUP
     composeTestRule.onNodeWithTag("nav_tab_history").performClick()
-    // Wait for the History destination to become active before observing its
-    // Room-backed sales flow. Robolectric can need extra frames after navigation.
+    // Wait for the History destination and its Room-backed summary to update.
+    // The sale row is inside a LazyColumn and is not composed until scrolled into view,
+    // so waiting for the off-screen receipt text before scrolling causes a false timeout.
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
       composeTestRule.onAllNodesWithTag("history_list").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.waitUntil(timeoutMillis = 30_000) {
-      composeTestRule.onAllNodesWithText("V-00001", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithText("1 activas").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("history_list").performScrollToNode(hasText("V-00001"))
     composeTestRule.onNodeWithText("V-00001").assertIsDisplayed()
