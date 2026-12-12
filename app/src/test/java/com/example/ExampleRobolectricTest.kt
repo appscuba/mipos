@@ -315,7 +315,12 @@ class ExampleRobolectricTest {
 
     // 5. Ir a Historial y verificar la venta con ganancia bruta 75.00 CUP
     composeTestRule.onNodeWithTag("nav_tab_history").performClick()
-    composeTestRule.waitUntil(timeoutMillis = 15_000) {
+    // Wait for the History destination to become active before observing its
+    // Room-backed sales flow. Robolectric can need extra frames after navigation.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithTag("history_list").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.waitUntil(timeoutMillis = 30_000) {
       composeTestRule.onAllNodesWithText("V-00001", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("history_list").performScrollToNode(hasText("V-00001"))
