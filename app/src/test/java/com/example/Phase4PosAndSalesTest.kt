@@ -77,6 +77,7 @@ class Phase4PosAndSalesTest {
     // an explicit opening, exactly like the production workflow.
     com.example.data.repository.FinanceRepository(db)
       .openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
+    Unit // JUnit @Before methods must return void.
   }
 
   @After
