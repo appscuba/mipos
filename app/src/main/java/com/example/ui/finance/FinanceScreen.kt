@@ -150,31 +150,30 @@ fun FinanceScreen(
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               Text("Resumen Financiero", style = MaterialTheme.typography.titleMedium)
-              Row(
+              Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 FinanceMetricBox(
                   label = "Ganancia bruta",
                   value = MoneyMath.format(state.grossProfitBase, state.primaryCurrency),
                   color = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.fillMaxWidth(),
                 )
                 FinanceMetricBox(
                   label = "Gastos operativos",
                   value = MoneyMath.format(state.operatingExpensesBase, state.primaryCurrency),
                   color = MaterialTheme.colorScheme.error,
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.fillMaxWidth(),
                   valueTag = "finance_operating_expenses",
                 )
               }
               HorizontalDivider()
-              Row(
+              Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
                     "Ganancia neta",
                     style = MaterialTheme.typography.labelMedium,
@@ -190,20 +189,31 @@ fun FinanceScreen(
                       MaterialTheme.colorScheme.error
                     },
                     modifier = Modifier.fillMaxWidth().testTag("finance_net_profit"),
+                    softWrap = true,
                   )
                 }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                HorizontalDivider()
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
-                    "Por cobrar / Por pagar",
+                    "Por cobrar",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                   Text(
-                    text = "${MoneyMath.format(state.customerReceivableBase, state.primaryCurrency)} / ${MoneyMath.format(state.supplierPayableBase, state.primaryCurrency)}",
+                    text = MoneyMath.format(state.customerReceivableBase, state.primaryCurrency),
                     style = MonoMetricMedium,
-                    maxLines = 2,
                     softWrap = true,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                  )
+                  Spacer(Modifier.height(4.dp))
+                  Text(
+                    "Por pagar",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                  Text(
+                    text = MoneyMath.format(state.supplierPayableBase, state.primaryCurrency),
+                    style = MonoMetricMedium,
+                    softWrap = true,
                   )
                 }
               }
@@ -438,6 +448,7 @@ private fun FinanceMetricBox(
       style = MonoMetricMedium,
       fontWeight = FontWeight.Bold,
       color = color,
+      softWrap = true,
       modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier,
     )
   }
