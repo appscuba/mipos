@@ -111,7 +111,7 @@ fun InventoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("inventory_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 152.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Inventory Valuation & Alerts Strip
@@ -373,15 +373,14 @@ private fun ProductInventoryCard(
       modifier = Modifier.padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(
+      Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
-          modifier = Modifier.weight(1f),
+          modifier = Modifier.fillMaxWidth(),
         ) {
           Box(
             modifier = Modifier
@@ -389,8 +388,12 @@ private fun ProductInventoryCard(
               .clip(CircleShape)
               .background(parseHexColor(item.category?.colorHex ?: "#FFA510")),
           )
-          Column {
-            Text(product.name, style = MaterialTheme.typography.titleMedium)
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              product.name,
+              style = MaterialTheme.typography.titleMedium,
+              softWrap = true,
+            )
             val meta = listOfNotNull(
               item.category?.name,
               modality.label,
@@ -400,21 +403,26 @@ private fun ProductInventoryCard(
               text = meta,
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
+              softWrap = true,
             )
           }
         }
-
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(start = 18.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
           Text(
-            text = "${MoneyMath.format(product.salePrice, primaryCurrency)}$saleUnitSuffix",
+            text = "Venta: ${MoneyMath.format(product.salePrice, primaryCurrency)}$saleUnitSuffix",
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
+            softWrap = true,
           )
           Text(
             text = "Costo: ${MoneyMath.format(product.avgCostPerSaleUnit, primaryCurrency)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            softWrap = true,
           )
         }
       }
@@ -439,6 +447,7 @@ private fun ProductInventoryCard(
             text = stockDisplay,
             style = MonoMetricMedium,
             color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            softWrap = true,
           )
         }
 
