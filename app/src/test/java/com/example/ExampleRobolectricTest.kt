@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -52,6 +53,11 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("drawer_cash_register").performScrollTo().performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("cash_open_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    // El botón aparece antes de que el flujo del negocio activo termine de cargar.
+    // Esperar a que esté habilitado evita un clic que el ViewModel descartaría.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      runCatching { composeTestRule.onNodeWithTag("cash_open_button").assertIsEnabled() }.isSuccess
     }
     composeTestRule.onNodeWithTag("cash_open_button").performScrollTo().performClick()
     // Confirmar que el estado de caja abierta ya llegó al UI. El botón de cierre
