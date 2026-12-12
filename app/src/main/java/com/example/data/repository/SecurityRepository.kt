@@ -44,11 +44,12 @@ data class ActiveUserSession(
 ) {
   val isOwner: Boolean get() = role?.code == "OWNER"
   val hasPinConfigured: Boolean get() = !user?.pinHash.isNullOrBlank()
-  fun hasPermission(code: String): Boolean {
-    if (user == null) return true // Before onboarding finishes or uninitialized
-    if (isOwner) return true
-    return code in permissionCodes
-  }
+  /**
+   * Stock+ es gratuito y todos los perfiles tienen acceso a todos los módulos.
+   * Se conserva el usuario y el PIN como controles de identidad y seguridad,
+   * pero los permisos del rol no bloquean funciones de la aplicación.
+   */
+  fun hasPermission(code: String): Boolean = true
 }
 
 class SecurityRepository(
@@ -123,15 +124,12 @@ class SecurityRepository(
     return null
   }
 
+  /**
+   * Los perfiles no limitan las operaciones de Stock+. La autenticación,
+   * validación de PIN y registro de auditoría siguen funcionando por separado.
+   */
   suspend fun requirePermission(userId: Long?, permissionCode: String) {
-    if (userId == null || userId <= 0L) return
-    val user = securityDao.getUserById(userId) ?: return
-    val role = securityDao.getRoleById(user.roleId) ?: return
-    if (role.code == "OWNER") return
-    val perms = securityDao.getPermissionsForRole(role.id).map { it.code }.toSet()
-    require(permissionCode in perms) {
-      "Tu perfil (${role.name}) no tiene permiso para realizar esta operación ($permissionCode)."
-    }
+    // Intencionalmente sin bloqueo por rol: todos los usuarios tienen acceso total.
   }
 
   suspend fun createUser(
