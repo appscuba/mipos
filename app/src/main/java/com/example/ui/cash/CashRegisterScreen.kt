@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -328,20 +329,20 @@ private fun OpenCashSummaryCard(
       ) {
         OutlinedButton(
           onClick = onAdjustmentClick,
-          modifier = Modifier.weight(1f).height(48.dp).testTag("cash_adjustment_button"),
+          modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("cash_adjustment_button"),
         ) {
           Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
-          Text("Ingreso / Retiro")
+          Text("Ingreso / Retiro", maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         Button(
           onClick = onCloseClick,
           colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-          modifier = Modifier.weight(1f).height(48.dp).testTag("cash_close_button"),
+          modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("cash_close_button"),
         ) {
           Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
-          Text("Cerrar Caja")
+          Text("Cerrar Caja", maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
       }
     }
