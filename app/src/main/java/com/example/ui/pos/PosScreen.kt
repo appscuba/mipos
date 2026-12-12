@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -220,7 +221,7 @@ fun PosScreen(
                 onClick = { showCheckoutDialog = true },
                 enabled = state.cartItems.isNotEmpty(),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.height(48.dp).testTag("pos_open_cart_button"),
+                modifier = Modifier.heightIn(min = 52.dp).testTag("pos_open_cart_button"),
               ) {
                 Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
