@@ -86,6 +86,7 @@ class Phase8BackupAndRestoreTest {
         allowNegativeStock = false,
       ),
     )
+    financeRepo.openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
   }
 
   @After
