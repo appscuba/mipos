@@ -86,7 +86,6 @@ class Phase8BackupAndRestoreTest {
         allowNegativeStock = false,
       ),
     )
-    financeRepo.openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
     Unit // JUnit @Before methods must return void.
   }
 
@@ -112,6 +111,10 @@ class Phase8BackupAndRestoreTest {
         initialStockFactorToBase = BigDecimal("500"),
       ),
     )
+
+    // La venta en efectivo requiere caja abierta; se abre aquí para no
+    // dejar una sesión previa que choque con la apertura del segundo escenario.
+    financeRepo.openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
 
     saleRepo.confirmSale(
       ConfirmSaleRequest(
