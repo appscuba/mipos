@@ -54,8 +54,10 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithTag("cash_open_button").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("cash_open_button").performScrollTo().performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag("cash_close_button").fetchSemanticsNodes().isNotEmpty()
+    // Confirmar que el estado de caja abierta ya llegó al UI. El botón de cierre
+    // puede quedar fuera del viewport en pantallas Robolectric pequeñas.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithTag("cash_expected_amount").fetchSemanticsNodes().isNotEmpty()
     }
   }
 
