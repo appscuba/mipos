@@ -44,6 +44,21 @@ class ExampleRobolectricTest {
   @get:Rule
   val ruleChain: RuleChain = RuleChain.outerRule(resetDbRule).around(composeTestRule)
 
+  private fun openCashSessionForTest() {
+    composeTestRule.onNodeWithTag("top_bar_menu_button").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("drawer_cash_register").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("drawer_cash_register").performScrollTo().performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_open_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("cash_open_button").performScrollTo().performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_close_button").fetchSemanticsNodes().isNotEmpty()
+    }
+  }
+
   @Test
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
@@ -258,6 +273,8 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 productos").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // Abrir la caja diaria antes de vender.
+    openCashSessionForTest()
     // 2. Ir al POS -> seleccionar Arroz -> ½ lb (0.5 lb = 275.00 CUP)
     composeTestRule.onNodeWithTag("nav_tab_pos").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -484,6 +501,8 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 productos").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // La caja debe estar abierta antes de confirmar una venta al crédito.
+    openCashSessionForTest()
     // Ir al POS -> crear cliente rápido directo en la barra superior -> añadir con 1 toque -> vender fiado
     composeTestRule.onNodeWithTag("nav_tab_pos").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -574,6 +593,8 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 productos").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // Abrir la caja diaria antes de confirmar la venta.
+    openCashSessionForTest()
     // 3. POS -> añadir Jugo (80 CUP) -> probar vuelto con 100 en Efectivo y en Transferencia
     composeTestRule.onNodeWithTag("nav_tab_pos").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
