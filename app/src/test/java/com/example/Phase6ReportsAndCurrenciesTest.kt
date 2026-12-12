@@ -77,6 +77,7 @@ class Phase6ReportsAndCurrenciesTest {
       ),
     )
     financeRepo.openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
+    Unit // JUnit @Before methods must return void.
   }
 
   @After
