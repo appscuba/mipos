@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Context
 import com.example.data.backup.AutoBackupScheduler
 import com.example.data.local.db.AppDatabase
+import com.example.data.license.LicenseRepository
+import com.example.data.license.LicenseValidator
+import com.example.data.license.NetworkChecker
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.rates.RateSyncRepository
 import com.example.data.rates.RatesSyncScheduler
@@ -19,6 +22,10 @@ import com.example.data.repository.SecurityRepository
 class AppContainer(context: Context) {
   val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
   val preferences: AppPreferencesDataStore by lazy { AppPreferencesDataStore(context) }
+  // Se conserva la dependencia para compatibilidad interna; no se inicializa ni se usa como requisito de acceso.
+  val licenseRepository: LicenseRepository by lazy {
+    LicenseRepository(preferences, LicenseValidator(networkChecker = NetworkChecker(context)))
+  }
   val rateSyncRepository: RateSyncRepository by lazy {
     RateSyncRepository(
       businessRepository = businessRepository,
