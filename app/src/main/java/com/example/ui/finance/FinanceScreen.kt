@@ -196,28 +196,34 @@ fun FinanceScreen(
                   )
                 }
                 HorizontalDivider()
-                Column(modifier = Modifier.fillMaxWidth()) {
-                  Text(
-                    "Por cobrar",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                  Text(
-                    text = MoneyMath.format(state.customerReceivableBase, state.primaryCurrency),
-                    style = MonoMetricMedium,
-                    softWrap = true,
-                  )
-                  Spacer(Modifier.height(4.dp))
-                  Text(
-                    "Por pagar",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                  Text(
-                    text = MoneyMath.format(state.supplierPayableBase, state.primaryCurrency),
-                    style = MonoMetricMedium,
-                    softWrap = true,
-                  )
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      "Por cobrar",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                      text = MoneyMath.format(state.customerReceivableBase, state.primaryCurrency),
+                      style = MonoMetricMedium,
+                      softWrap = true,
+                    )
+                  }
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      "Por pagar",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                      text = MoneyMath.format(state.supplierPayableBase, state.primaryCurrency),
+                      style = MonoMetricMedium,
+                      softWrap = true,
+                    )
+                  }
                 }
               }
               Text(
