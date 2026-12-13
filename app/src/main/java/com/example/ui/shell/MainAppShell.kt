@@ -85,16 +85,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.AppContainer
 import com.example.BuildConfig
-import com.example.data.license.LicenseSnapshot
-import com.example.data.license.PlanStatus
 import com.example.data.update.AppUpdateChecker
 import com.example.data.update.UPDATE_PAGE_URL
 import com.example.data.update.UpdateCheckResult
 import com.example.data.update.isNewerVersion
-import com.example.ui.license.LicenseActivationScreen
-import com.example.ui.license.LicenseRequiredScreen
-import com.example.ui.license.PlansScreen
-import com.example.ui.license.LicenseViewModel
 import com.example.data.repository.AppPermissions
 import com.example.ui.MainAppState
 import com.example.ui.backups.BackupsScreen
@@ -149,7 +143,6 @@ private val DRAWER_ENTRIES = listOf(
   DrawerMenuEntry("Monedas y Tasas", Icons.Filled.CurrencyExchange, AppDestination.Currencies, "drawer_currencies", AppPermissions.SETTINGS_MANAGE),
   DrawerMenuEntry("Reportes y Ganancias", Icons.Filled.Assessment, AppDestination.Reports, "drawer_reports", AppPermissions.REPORTS_COST_PROFIT),
   DrawerMenuEntry("Usuarios y Auditoría", Icons.Filled.AdminPanelSettings, AppDestination.UsersAudit, "drawer_users_audit"),
-  DrawerMenuEntry("Planes y licencias", Icons.Filled.Star, AppDestination.Plans, "drawer_plans"),
   DrawerMenuEntry("Configuración", Icons.Filled.Settings, AppDestination.BusinessSettings, "drawer_settings", AppPermissions.SETTINGS_MANAGE),
 )
 
@@ -589,8 +582,7 @@ fun MainAppShell(
               CashRegisterScreen(viewModel = cashVm)
             }
             composable<AppDestination.Currencies> {
-              val prefs = appState.preferences
-              val isFree = LicenseSnapshot(prefs.installationId, prefs.licenseKey, prefs.licenseStatus, prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt).plan() == PlanStatus.FREE
+              val isFree = false
               if (isFree) {
                 LicenseRequiredScreen("Monedas y tasas", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
               } else {
