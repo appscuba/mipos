@@ -533,7 +533,9 @@ private fun SupportContactRow(
 
 private fun openExternalUri(context: android.content.Context, url: String) {
   runCatching {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+    val uri = Uri.parse(url)
+    require(uri.scheme == "https" || uri.scheme == "mailto")
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(intent)

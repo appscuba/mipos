@@ -2,6 +2,7 @@ package com.example.ui.backups
 
 import android.content.Context
 import android.net.Uri
+import com.example.core.security.BackupCrypto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -152,7 +153,7 @@ class BackupsViewModel(
       isBusy.value = true
       try {
         val bytes = withContext(Dispatchers.IO) {
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+          context.contentResolver.openInputStream(uri)?.use { BackupCrypto.readLimited(it) }
             ?: error("No se pudo leer el archivo seleccionado.")
         }
         val envelope = backupRepository.inspectBackup(bytes)

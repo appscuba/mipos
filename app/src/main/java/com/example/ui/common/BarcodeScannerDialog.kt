@@ -167,7 +167,7 @@ private fun BarcodeCameraPreview(
               val image = InputImage.fromMediaImage(mediaImage, proxy.imageInfo.rotationDegrees)
               scanner.process(image)
                 .addOnSuccessListener { codes ->
-                  val value = codes.firstNotNullOfOrNull { it.rawValue?.takeIf(String::isNotBlank) }
+                  val value = codes.firstNotNullOfOrNull { it.rawValue?.trim()?.takeIf { value -> value.isNotBlank() && value.length <= 512 } }
                   if (value != null && delivered.compareAndSet(false, true)) onBarcodeScanned(value)
                 }
                 .addOnCompleteListener { proxy.close() }

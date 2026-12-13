@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - maintenance/stockplus-free-all-modules
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -15,9 +12,12 @@ permissions:
 jobs:
   verify-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -44,14 +44,14 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon testDebugUnitTest --stacktrace
 
-      - name: Build single debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Build single universal optimized APK
+        run: ./gradlew --no-daemon assembleRelease
 
       - name: Upload single APK
         uses: actions/upload-artifact@v4
         with:
-          name: stockplus-free-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: stockplus-free-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
 
