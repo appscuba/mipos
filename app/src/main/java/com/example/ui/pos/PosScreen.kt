@@ -346,7 +346,7 @@ private fun PosCatalogPane(
           leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
           singleLine = true,
           shape = RoundedCornerShape(14.dp),
-          modifier = Modifier.weight(1f).testTag("pos_search_input"),
+          modifier = Modifier.weight(1f).widthIn(max = 240.dp).testTag("pos_search_input"),
         )
         androidx.compose.material3.FilledTonalIconButton(
           onClick = { showBarcodeScanner = true },
