@@ -483,7 +483,7 @@ private fun ProductInventoryCard(
         ) {
           Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
           Spacer(Modifier.width(8.dp))
-          Text("Ajustar Stock", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+          Text("Ajustar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
       }
     }
