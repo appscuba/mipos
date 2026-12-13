@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -186,6 +185,7 @@ fun PosScreen(
 
           // Bottom Cart Bar
           Surface(
+            modifier = Modifier.fillMaxWidth(),
             tonalElevation = 6.dp,
             shadowElevation = 6.dp,
             color = MaterialTheme.colorScheme.surface,
@@ -193,7 +193,7 @@ fun PosScreen(
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isCompact) 10.dp else 16.dp, vertical = 8.dp),
+                .padding(horizontal = if (isCompact) 8.dp else 12.dp, vertical = 6.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -223,7 +223,8 @@ fun PosScreen(
                 onClick = { showCheckoutDialog = true },
                 enabled = state.cartItems.isNotEmpty(),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.heightIn(min = 52.dp).testTag("pos_open_cart_button"),
+                contentPadding = PaddingValues(horizontal = if (isCompact) 12.dp else 16.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("pos_open_cart_button"),
               ) {
                 Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
