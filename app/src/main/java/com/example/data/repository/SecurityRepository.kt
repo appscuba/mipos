@@ -68,7 +68,7 @@ class SecurityRepository(
       val state = pinAttempts.getOrPut(user.id) { PinAttempts() }
       if (now < state.lockedUntilMs) return false
     }
-    val ok = verifyPinWithThrottle(user, pinInput)
+    val ok = PinHasher.verifyPin(pinInput, user.pinHash)
     synchronized(pinAttempts) {
       val state = pinAttempts.getOrPut(user.id) { PinAttempts() }
       if (ok) {
