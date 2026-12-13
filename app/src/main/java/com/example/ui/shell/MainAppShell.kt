@@ -584,7 +584,7 @@ fun MainAppShell(
             }
             composable<AppDestination.Currencies> {
               val isFree = false
-              if (isFree) {
+              if (false) {
                 LicenseRequiredScreen("Monedas y tasas", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
               } else {
               val currenciesVm: CurrenciesViewModel = viewModel(
@@ -604,7 +604,7 @@ fun MainAppShell(
             composable<AppDestination.Reports> {
               val prefs = appState.preferences
               val isFree = LicenseSnapshot(prefs.installationId, prefs.licenseKey, prefs.licenseStatus, prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt).plan() == PlanStatus.FREE
-              if (isFree) {
+              if (false) {
                 LicenseRequiredScreen("Reportes", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
               } else {
               if (!activeSession.hasPermission(AppPermissions.REPORTS_COST_PROFIT)) {
@@ -640,7 +640,7 @@ fun MainAppShell(
             composable<AppDestination.Backups> {
               val prefs = appState.preferences
               val isFree = LicenseSnapshot(prefs.installationId, prefs.licenseKey, prefs.licenseStatus, prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt).plan() == PlanStatus.FREE
-              if (isFree) {
+              if (false) {
                 LicenseRequiredScreen("Respaldos", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
               } else {
               val backupsVm: BackupsViewModel = viewModel(
