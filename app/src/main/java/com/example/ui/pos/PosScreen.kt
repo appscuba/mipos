@@ -433,7 +433,7 @@ private fun PosCatalogPane(
           onQueryChange = onSearchChange,
           modifier = Modifier
             .weight(1f)
-            .widthIn(max = 420.dp)
+            .widthIn(max = 280.dp)
             .testTag("pos_search_input"),
         )
         IconButton(
