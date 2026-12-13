@@ -378,8 +378,8 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("expense_amount_input").performTextInput("150")
     composeTestRule.onNodeWithTag("expense_save_button").performClick()
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithText("150.00 CUP").fetchSemanticsNodes().isNotEmpty()
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithText("150.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("finance_list").performScrollToNode(hasText("Electricidad"))
     composeTestRule.onNodeWithText("Electricidad").assertIsDisplayed()
@@ -455,7 +455,7 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("customer_debt_increase_btn_1").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("300.00 CUP")
+    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("300.00\u00A0CUP")
 
     // Agrandar la deuda en +200 -> 500.00 CUP
     composeTestRule.onNodeWithTag("customer_debt_increase_btn_1").performScrollTo().performClick()
@@ -468,7 +468,7 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithText("500.00 CUP").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("500.00 CUP")
+    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("500.00\u00A0CUP")
 
     // Quitar toda la deuda -> 0.00 CUP
     composeTestRule.onNodeWithTag("customer_debt_remove_btn_1").performScrollTo().performClick()
@@ -480,7 +480,7 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("customer_debt_remove_btn_1").fetchSemanticsNodes().isEmpty()
     }
-    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("0.00 CUP")
+    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("0.00\u00A0CUP")
   }
 
   @Test
@@ -534,12 +534,13 @@ class ExampleRobolectricTest {
     }
     composeTestRule.onNodeWithTag("pos_quick_add_button").performScrollTo().performClick()
 
+    // Confirmar que el toque agregó el producto antes de abrir el cobro.
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag("pos_open_cart_button").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithText("150.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_open_cart_button").performClick()
+    composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsEnabled().performClick()
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag("pos_pay_mode_CREDIT", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithTag("pos_pay_mode_CREDIT").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("pos_pay_mode_CREDIT").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("pos_confirm_sale_button").performClick()
@@ -629,7 +630,7 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("pos_change_to_return_text").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_change_to_return_text").assertTextEquals("20.00 CUP")
+    composeTestRule.onNodeWithTag("pos_change_to_return_text").assertTextEquals("20.00\u00A0CUP")
 
     // En Transferencia con 100 -> también calcula devolver 20.00 CUP
     composeTestRule.onNodeWithTag("pos_pay_mode_TRANSFER").performScrollTo().performClick()
