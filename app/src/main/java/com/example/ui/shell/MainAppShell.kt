@@ -104,6 +104,7 @@ import com.example.ui.finance.FinanceViewModel
 import com.example.ui.history.HistoryScreen
 import com.example.ui.history.HistoryViewModel
 import com.example.ui.home.HomeScreen
+import com.example.ui.license.LicenseRequiredScreen
 import com.example.ui.inventory.InventoryScreen
 import com.example.ui.inventory.InventoryViewModel
 import com.example.ui.inventory.ProductDetailScreen
