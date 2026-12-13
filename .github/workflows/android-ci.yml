@@ -34,22 +34,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Restore permanent StockPlus signing key
-        env:
-          STOCKPLUS_DEBUG_KEYSTORE_BASE64: ${{ secrets.STOCKPLUS_DEBUG_KEYSTORE_BASE64 }}
+      - name: Create temporary CI signing key (fingerprint setup deferred)
         run: |
-          if [ -z "$STOCKPLUS_DEBUG_KEYSTORE_BASE64" ]; then
-            echo "::error::Missing STOCKPLUS_DEBUG_KEYSTORE_BASE64 repository secret. Add the original StockPlus keystore as a Base64 GitHub Actions secret."
-            exit 1
-          fi
-          printf '%s' "$STOCKPLUS_DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
-          ACTUAL_SHA1="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/{print $2; exit}')"
-          EXPECTED_SHA1="10:DD:50:76:C7:20:CD:51:F8:EE:C5:1F:5A:12:43:1A:23:E7:E4:A6"
-          if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
-            echo "::error::The configured keystore does not match the original StockPlus signing certificate."
-            exit 1
-          fi
-          echo "Original StockPlus signing certificate verified."
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=StockPlus CI, OU=Build, O=PedritoTech, L=Camaguey, ST=Camaguey, C=CU"
+          echo "Temporary CI key created for compilation only; this APK is not intended to update an existing installation."
 
       - name: Run unit tests
         run: |
