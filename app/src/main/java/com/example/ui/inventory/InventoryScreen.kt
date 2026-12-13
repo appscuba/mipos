@@ -429,34 +429,33 @@ private fun ProductInventoryCard(
         }
       }
 
-      Row(
+      Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          modifier = Modifier.weight(1f),
-        ) {
-          Icon(
-            imageVector = if (isWeight) Icons.Filled.Scale else Icons.Filled.Inventory2,
-            contentDescription = null,
-            tint = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(16.dp),
-          )
-          Text(
-            text = stockDisplay,
-            style = MonoMetricMedium,
-            color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            softWrap = true,
-          )
-        }
-
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(
+              imageVector = if (isWeight) Icons.Filled.Scale else Icons.Filled.Inventory2,
+              contentDescription = null,
+              tint = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = stockDisplay,
+              style = MonoMetricMedium,
+              color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+              softWrap = true,
+            )
+          }
           if (item.isOutOfStock || item.isLowStock) {
             Surface(
               color = if (item.isOutOfStock) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
@@ -475,17 +474,16 @@ private fun ProductInventoryCard(
               }
             }
           }
-
-          OutlinedButton(
-            onClick = onAdjustClick,
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.heightIn(min = 44.dp).testTag("product_adjust_btn_${product.id}"),
-          ) {
-            Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Ajustar", style = MaterialTheme.typography.labelMedium)
-          }
+        }
+        OutlinedButton(
+          onClick = onAdjustClick,
+          shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).testTag("product_adjust_btn_${product.id}"),
+        ) {
+          Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+          Spacer(Modifier.width(8.dp))
+          Text("Ajustar Stock", style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
       }
     }
