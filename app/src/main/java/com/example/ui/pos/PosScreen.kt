@@ -515,6 +515,7 @@ private fun PosCatalogPane(
       onDismiss = { showBarcodeScanner = false },
     )
   }
+}
 
 @Composable
 private fun PosProductCard(
