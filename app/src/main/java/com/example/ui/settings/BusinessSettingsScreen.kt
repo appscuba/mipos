@@ -101,13 +101,17 @@ fun BusinessSettingsScreen(
       Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
-          modifier = Modifier.padding(16.dp),
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          ) {
             FilterChip(
               selected = state.themeMode == ThemeMode.DARK,
               onClick = { viewModel.setThemeMode(ThemeMode.DARK) },
