@@ -34,19 +34,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure debug signing key exists
+      - name: Restore permanent StockPlus signing key
+        env:
+          STOCKPLUS_DEBUG_KEYSTORE_BASE64: ${{ secrets.STOCKPLUS_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000
+          if [ -z "$STOCKPLUS_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing STOCKPLUS_DEBUG_KEYSTORE_BASE64 repository secret. Add the original StockPlus keystore as a Base64 GitHub Actions secret."
+            exit 1
           fi
+          printf '%s' "$STOCKPLUS_DEBUG_KEYSTORE_BASE64" | base64 --decode > debug.keystore
+          ACTUAL_SHA1="$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA1:/{print $2; exit}')"
+          EXPECTED_SHA1="10:DD:50:76:C7:20:CD:51:F8:EE:C5:1F:5A:12:43:1A:23:E7:E4:A6"
+          if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
+            echo "::error::The configured keystore does not match the original StockPlus signing certificate."
+            exit 1
+          fi
+          echo "Original StockPlus signing certificate verified."
 
       - name: Run unit tests
         run: |
