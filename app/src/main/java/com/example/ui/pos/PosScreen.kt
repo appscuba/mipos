@@ -72,6 +72,8 @@ import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.common.BarcodeScannerDialog
+import androidx.compose.material.icons.filled.QrCodeScanner
 import com.example.ui.history.SaleReceiptDialog
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -324,22 +326,35 @@ private fun PosCatalogPane(
   onQuickAdd: (ProductWithDetails) -> Unit,
   onQuickDecrement: (ProductWithDetails) -> Unit,
   modifier: Modifier = Modifier,
-) {
+ ) {
+  var showBarcodeScanner by remember { mutableStateOf(false) }
   LazyColumn(
     modifier = modifier.testTag("pos_catalog_list"),
     contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
-      OutlinedTextField(
-        value = state.searchQuery,
-        onValueChange = onSearchChange,
-        placeholder = { Text("Buscar producto por nombre o SKU...") },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().testTag("pos_search_input"),
-      )
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = state.searchQuery,
+          onValueChange = onSearchChange,
+          placeholder = { Text("Buscar por nombre o código...") },
+          leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+          singleLine = true,
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.weight(1f).testTag("pos_search_input"),
+        )
+        androidx.compose.material3.FilledTonalIconButton(
+          onClick = { showBarcodeScanner = true },
+          modifier = Modifier.size(56.dp).testTag("pos_scan_barcode_button"),
+        ) {
+          Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear código de barras")
+        }
+      }
     }
 
     // Barra rápida de Cliente para asignar ventas sin buscar en el checkout
@@ -490,7 +505,16 @@ private fun PosCatalogPane(
       }
     }
   }
-}
+  
+  if (showBarcodeScanner) {
+    BarcodeScannerDialog(
+      onBarcodeScanned = { code ->
+        onSearchChange(code)
+        showBarcodeScanner = false
+      },
+      onDismiss = { showBarcodeScanner = false },
+    )
+  }
 
 @Composable
 private fun PosProductCard(
