@@ -34,18 +34,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Create temporary CI signing key (fingerprint setup deferred)
+      - name: Restore original StockPlus signing key
         run: |
-          keytool -genkeypair -v \
-            -keystore debug.keystore \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=StockPlus CI, OU=Build, O=PedritoTech, L=Camaguey, ST=Camaguey, C=CU"
-          echo "Temporary CI key created for compilation only; this APK is not intended to update an existing installation."
+          base64 --decode signing/stockplus-debug-keystore.base64 > debug.keystore
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1:|SHA-1:"
 
       - name: Run unit tests
         run: |
