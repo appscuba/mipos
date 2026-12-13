@@ -1,6 +1,7 @@
 package com.example.ui.pos
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -71,6 +72,8 @@ import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CustomerEntity
 import com.example.data.repository.ProductModality
 import com.example.data.repository.ProductWithDetails
+import com.example.ui.common.BarcodeScannerDialog
+import androidx.compose.material.icons.filled.QrCodeScanner
 import com.example.ui.history.SaleReceiptDialog
 import com.example.ui.theme.MonoMetricMedium
 import java.math.BigDecimal
@@ -102,6 +105,7 @@ fun PosScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
     BoxWithConstraints(
@@ -183,6 +187,7 @@ fun PosScreen(
 
           // Bottom Cart Bar
           Surface(
+            modifier = Modifier.fillMaxWidth(),
             tonalElevation = 6.dp,
             shadowElevation = 6.dp,
             color = MaterialTheme.colorScheme.surface,
@@ -190,7 +195,7 @@ fun PosScreen(
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = if (isCompact) 10.dp else 16.dp, vertical = 8.dp),
+                .padding(horizontal = if (isCompact) 8.dp else 12.dp, vertical = 6.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -220,7 +225,8 @@ fun PosScreen(
                 onClick = { showCheckoutDialog = true },
                 enabled = state.cartItems.isNotEmpty(),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.height(48.dp).testTag("pos_open_cart_button"),
+                contentPadding = PaddingValues(horizontal = if (isCompact) 12.dp else 16.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("pos_open_cart_button"),
               ) {
                 Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -320,22 +326,35 @@ private fun PosCatalogPane(
   onQuickAdd: (ProductWithDetails) -> Unit,
   onQuickDecrement: (ProductWithDetails) -> Unit,
   modifier: Modifier = Modifier,
-) {
+ ) {
+  var showBarcodeScanner by remember { mutableStateOf(false) }
   LazyColumn(
     modifier = modifier.testTag("pos_catalog_list"),
-    contentPadding = PaddingValues(14.dp),
+    contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 104.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     item {
-      OutlinedTextField(
-        value = state.searchQuery,
-        onValueChange = onSearchChange,
-        placeholder = { Text("Buscar producto por nombre o SKU...") },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().testTag("pos_search_input"),
-      )
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = state.searchQuery,
+          onValueChange = onSearchChange,
+          placeholder = { Text("Buscar por nombre o código...") },
+          leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+          singleLine = true,
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.weight(1f).widthIn(max = 240.dp).testTag("pos_search_input"),
+        )
+        androidx.compose.material3.FilledTonalIconButton(
+          onClick = { showBarcodeScanner = true },
+          modifier = Modifier.size(56.dp).testTag("pos_scan_barcode_button"),
+        ) {
+          Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear código de barras")
+        }
+      }
     }
 
     // Barra rápida de Cliente para asignar ventas sin buscar en el checkout
@@ -486,6 +505,16 @@ private fun PosCatalogPane(
       }
     }
   }
+  
+  if (showBarcodeScanner) {
+    BarcodeScannerDialog(
+      onBarcodeScanned = { code ->
+        onSearchChange(code)
+        showBarcodeScanner = false
+      },
+      onDismiss = { showBarcodeScanner = false },
+    )
+  }
 }
 
 @Composable
@@ -601,7 +630,7 @@ private fun PosProductCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.primary,
           ),
-          modifier = Modifier.height(42.dp).testTag("pos_quick_add_${product.id}"),
+          modifier = Modifier.height(42.dp).testTag("pos_quick_add_button"),
         ) {
           Text(quickButtonLabel, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }

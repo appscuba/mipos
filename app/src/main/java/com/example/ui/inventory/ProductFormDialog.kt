@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.common.BarcodeScannerDialog
+import androidx.compose.material.icons.filled.QrCodeScanner
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.entity.CategoryEntity
@@ -104,6 +106,7 @@ fun ProductFormDialog(
     )
   }
   var trackInventory by remember { mutableStateOf(editingItem?.product?.trackInventory ?: true) }
+  var showBarcodeScanner by remember { mutableStateOf(false) }
 
   LaunchedEffect(categories) {
     if (selectedCategoryId == null && categories.isNotEmpty()) {
@@ -215,9 +218,14 @@ fun ProductFormDialog(
           OutlinedTextField(
             value = sku,
             onValueChange = { sku = it },
-            label = { Text("SKU", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text("Código de barras / SKU", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            trailingIcon = {
+              IconButton(onClick = { showBarcodeScanner = true }) {
+                Icon(Icons.Filled.QrCodeScanner, contentDescription = "Escanear código de barras")
+              }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("product_barcode_input"),
           )
 
           if (categories.isNotEmpty()) {
@@ -589,4 +597,15 @@ fun ProductFormDialog(
       }
     }
   }
+  
+  if (showBarcodeScanner) {
+    BarcodeScannerDialog(
+      onBarcodeScanned = { code ->
+        sku = code
+        showBarcodeScanner = false
+      },
+      onDismiss = { showBarcodeScanner = false },
+    )
+  }
+
 }

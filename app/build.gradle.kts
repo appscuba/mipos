@@ -11,10 +11,10 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.gestorcomercial.rtxqpm"
+    applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
+    versionCode = 2
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -41,7 +41,9 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 and resource shrinking remove unreachable code/resources without removing reachable features.
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -64,17 +66,8 @@ android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
-      all { test ->
-        val localRepo = file("/home/appuser/.m2/repository")
-        if (localRepo.exists()) {
-          test.systemProperty("maven.repo.local", localRepo.absolutePath)
-          test.systemProperty("robolectric.offline", "true")
-          test.systemProperty(
-            "robolectric.dependency.dir",
-            "${localRepo.absolutePath}/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7",
-          )
-        }
-      }
+      // Let Robolectric resolve supported Android SDK artifacts from Maven Central.
+      // Do not point CI at a developer-specific local Maven repository.
     }
   }
   dependenciesInfo {
@@ -103,10 +96,11 @@ dependencies {
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
-  // implementation(libs.androidx.camera.camera2)
-  // implementation(libs.androidx.camera.core)
-  // implementation(libs.androidx.camera.lifecycle)
-  // implementation(libs.androidx.camera.view)
+  implementation(libs.mlkit.barcode)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)

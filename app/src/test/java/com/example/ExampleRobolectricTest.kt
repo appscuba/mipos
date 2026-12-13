@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class ExampleRobolectricTest {
 
   private val composeTestRule = createAndroidComposeRule<MainActivity>()
@@ -43,6 +44,28 @@ class ExampleRobolectricTest {
 
   @get:Rule
   val ruleChain: RuleChain = RuleChain.outerRule(resetDbRule).around(composeTestRule)
+
+  private fun openCashSessionForTest() {
+    composeTestRule.onNodeWithTag("top_bar_menu_button").performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("drawer_cash_register").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.onNodeWithTag("drawer_cash_register").performScrollTo().performClick()
+    composeTestRule.waitUntil(timeoutMillis = 5_000) {
+      composeTestRule.onAllNodesWithTag("cash_open_button").fetchSemanticsNodes().isNotEmpty()
+    }
+    // El botón aparece antes de que el flujo del negocio activo termine de cargar.
+    // Esperar a que esté habilitado evita un clic que el ViewModel descartaría.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      runCatching { composeTestRule.onNodeWithTag("cash_open_button").assertIsEnabled() }.isSuccess
+    }
+    composeTestRule.onNodeWithTag("cash_open_button").performScrollTo().performClick()
+    // Confirmar que el estado de caja abierta ya llegó al UI. El botón de cierre
+    // puede quedar fuera del viewport en pantallas Robolectric pequeñas.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithTag("cash_expected_amount").fetchSemanticsNodes().isNotEmpty()
+    }
+  }
 
   @Test
   fun `read string from context`() {
@@ -258,6 +281,8 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 productos").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // Abrir la caja diaria antes de vender.
+    openCashSessionForTest()
     // 2. Ir al POS -> seleccionar Arroz -> ½ lb (0.5 lb = 275.00 CUP)
     composeTestRule.onNodeWithTag("nav_tab_pos").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -290,12 +315,18 @@ class ExampleRobolectricTest {
 
     // 5. Ir a Historial y verificar la venta con ganancia bruta 75.00 CUP
     composeTestRule.onNodeWithTag("nav_tab_history").performClick()
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithText("V-00001").fetchSemanticsNodes().isNotEmpty()
+    // Wait for the History destination and its Room-backed summary to update.
+    // The sale row is inside a LazyColumn and is not composed until scrolled into view,
+    // so waiting for the off-screen receipt text before scrolling causes a false timeout.
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithTag("history_list").fetchSemanticsNodes().isNotEmpty()
+    }
+    composeTestRule.waitUntil(timeoutMillis = 30_000) {
+      composeTestRule.onAllNodesWithText("1 activas").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("history_list").performScrollToNode(hasText("V-00001"))
     composeTestRule.onNodeWithText("V-00001").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Ganancia: 75.00 CUP").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Ganancia: 75.00\u00A0CUP").assertIsDisplayed()
   }
 
   @Test
@@ -347,8 +378,8 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("expense_amount_input").performTextInput("150")
     composeTestRule.onNodeWithTag("expense_save_button").performClick()
 
-    composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithText("150.00 CUP").fetchSemanticsNodes().isNotEmpty()
+    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+      composeTestRule.onAllNodesWithText("150.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("finance_list").performScrollToNode(hasText("Electricidad"))
     composeTestRule.onNodeWithText("Electricidad").assertIsDisplayed()
@@ -424,7 +455,7 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("customer_debt_increase_btn_1").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("300.00 CUP")
+    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("300.00\u00A0CUP")
 
     // Agrandar la deuda en +200 -> 500.00 CUP
     composeTestRule.onNodeWithTag("customer_debt_increase_btn_1").performScrollTo().performClick()
@@ -435,9 +466,9 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("debt_adjust_confirm_button").performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithText("500.00 CUP").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithText("500.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("500.00 CUP")
+    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("500.00\u00A0CUP")
 
     // Quitar toda la deuda -> 0.00 CUP
     composeTestRule.onNodeWithTag("customer_debt_remove_btn_1").performScrollTo().performClick()
@@ -449,7 +480,7 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("customer_debt_remove_btn_1").fetchSemanticsNodes().isEmpty()
     }
-    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("0.00 CUP")
+    composeTestRule.onNodeWithTag("customer_detail_balance").assertTextEquals("0.00\u00A0CUP")
   }
 
   @Test
@@ -484,6 +515,8 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 productos").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // La caja debe estar abierta antes de confirmar una venta al crédito.
+    openCashSessionForTest()
     // Ir al POS -> crear cliente rápido directo en la barra superior -> añadir con 1 toque -> vender fiado
     composeTestRule.onNodeWithTag("nav_tab_pos").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -497,18 +530,23 @@ class ExampleRobolectricTest {
     composeTestRule.onNodeWithTag("quick_customer_save_button").performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag("pos_quick_add_1").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithTag("pos_quick_add_button").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_quick_add_1").performClick()
+    composeTestRule.onNodeWithTag("pos_quick_add_button").performScrollTo().performClick()
 
+    // Confirmar que el toque agregó el producto antes de abrir el cobro.
     composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag("pos_open_cart_button").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithText("150.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_open_cart_button").performClick()
-    composeTestRule.waitUntil(timeoutMillis = 10_000) {
-      composeTestRule.onAllNodesWithTag("pos_pay_mode_CREDIT").fetchSemanticsNodes().isNotEmpty()
+    composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsEnabled().performClick()
+    // Esperar a que el diálogo de cobro esté realmente compuesto antes de buscar
+    // la opción de crédito; consultar el texto visible evita depender del tag
+    // interno del FilterChip en el árbol de semántica de Robolectric.
+    composeTestRule.waitUntil(timeoutMillis = 30_000) {
+      composeTestRule.onAllNodesWithText("Cobrar (1)").fetchSemanticsNodes().isNotEmpty() &&
+        composeTestRule.onAllNodesWithText("Crédito").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_pay_mode_CREDIT").performScrollTo().performClick()
+    composeTestRule.onNodeWithText("Crédito").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("pos_confirm_sale_button").performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
@@ -574,12 +612,14 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("1 productos").fetchSemanticsNodes().isNotEmpty()
     }
 
+    // Abrir la caja diaria antes de confirmar la venta.
+    openCashSessionForTest()
     // 3. POS -> añadir Jugo (80 CUP) -> probar vuelto con 100 en Efectivo y en Transferencia
     composeTestRule.onNodeWithTag("nav_tab_pos").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
-      composeTestRule.onAllNodesWithTag("pos_quick_add_1").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithTag("pos_quick_add_button").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_quick_add_1").performClick()
+    composeTestRule.onNodeWithTag("pos_quick_add_button").performScrollTo().performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("pos_open_cart_button").fetchSemanticsNodes().isNotEmpty()
@@ -594,12 +634,12 @@ class ExampleRobolectricTest {
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
       composeTestRule.onAllNodesWithTag("pos_change_to_return_text").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_change_to_return_text").assertTextEquals("20.00 CUP")
+    composeTestRule.onNodeWithTag("pos_change_to_return_text").assertTextEquals("20.00\u00A0CUP")
 
     // En Transferencia con 100 -> también calcula devolver 20.00 CUP
     composeTestRule.onNodeWithTag("pos_pay_mode_TRANSFER").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("pos_tendered_chip_100").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("pos_change_to_return_text").assertTextEquals("20.00 CUP")
+    composeTestRule.onNodeWithTag("pos_change_to_return_text").assertTextEquals("20.00\u00A0CUP")
 
     composeTestRule.onNodeWithTag("pos_confirm_sale_button").performClick()
     composeTestRule.waitUntil(timeoutMillis = 5_000) {

@@ -1,6 +1,7 @@
 package com.example.ui.history
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,6 +96,7 @@ fun HistoryScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
     Box(
@@ -108,7 +110,7 @@ fun HistoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("history_list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary Card
@@ -121,12 +123,11 @@ fun HistoryScreen(
               modifier = Modifier.padding(16.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Row(
+              Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Column {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
                     text = "Ventas Netas",
                     style = MaterialTheme.typography.labelMedium,
@@ -136,10 +137,11 @@ fun HistoryScreen(
                     text = MoneyMath.format(state.totalSalesNetBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("history_total_sales"),
+                    modifier = Modifier.fillMaxWidth().testTag("history_total_sales"),
+                    softWrap = true,
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
                     text = "Ganancia Bruta",
                     style = MaterialTheme.typography.labelMedium,
@@ -150,6 +152,7 @@ fun HistoryScreen(
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.tertiary,
+                    softWrap = true,
                   )
                 }
               }

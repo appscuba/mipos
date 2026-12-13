@@ -58,11 +58,13 @@ class MainViewModel(
     initialValue = MainAppState(),
   )
 
-  val activeBusinessId: StateFlow<Long> = appState
-    .map { it.workspace.business?.id ?: 0L }
+  // Keep the active business identity independent from appState's UI subscribers.
+  // Destination ViewModels (POS, History, Inventory) must receive the current ID
+  // even while navigation changes or the parent UI briefly stops collecting state.
+  val activeBusinessId: StateFlow<Long> = businessIdFlow
     .stateIn(
       scope = viewModelScope,
-      started = SharingStarted.WhileSubscribed(5_000),
+      started = SharingStarted.Eagerly,
       initialValue = 0L,
     )
 
