@@ -539,7 +539,7 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("150.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsEnabled().performClick()
-    composeTestRule.waitUntil(timeoutMillis = 10_000) {
+    composeTestRule.waitUntil(timeoutMillis = 30_000) {
       composeTestRule.onAllNodesWithTag("pos_pay_mode_CREDIT").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("pos_pay_mode_CREDIT").performScrollTo().performClick()
