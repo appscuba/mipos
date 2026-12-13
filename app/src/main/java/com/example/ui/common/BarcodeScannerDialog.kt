@@ -119,6 +119,7 @@ fun BarcodeScannerDialog(
   }
 }
 
+@OptIn(androidx.camera.core.ExperimentalGetImage::class)
 @Composable
 private fun BarcodeCameraPreview(
   lifecycleOwner: androidx.lifecycle.LifecycleOwner,
@@ -127,6 +128,7 @@ private fun BarcodeCameraPreview(
   val context = LocalContext.current
   val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
   val delivered = remember { AtomicBoolean(false) }
+  var boundProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
   val scanner = remember {
     BarcodeScanning.getClient(
       BarcodeScannerOptions.Builder()
@@ -152,6 +154,7 @@ private fun BarcodeCameraPreview(
         val providerFuture = ProcessCameraProvider.getInstance(ctx)
         providerFuture.addListener({
           val provider = providerFuture.get()
+          boundProvider = provider
           val preview = Preview.Builder().build().also { it.surfaceProvider = surfaceProvider }
           val analysis = ImageAnalysis.Builder()
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -183,6 +186,7 @@ private fun BarcodeCameraPreview(
 
   DisposableEffect(Unit) {
     onDispose {
+      boundProvider?.unbindAll()
       scanner.close()
       cameraExecutor.shutdown()
     }
