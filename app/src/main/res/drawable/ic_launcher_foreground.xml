@@ -1,8 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="66dp"
-        android:height="66dp"
-        android:drawable="@drawable/ic_gestor_comercial_app_fg"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- StockPlus: S blanca con acento naranja, centrada en la zona segura adaptativa. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 70,31 C 62,24 48,23 39,29 C 28,36 31,46 43,50 L 62,57 C 77,62 75,75 64,81 C 53,87 39,83 32,76"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="10" />
+
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M 75,63 L 81,63 L 81,69 L 87,69 L 87,75 L 81,75 L 81,81 L 75,81 L 75,75 L 69,75 L 69,69 L 75,69 Z" />
+</vector>
