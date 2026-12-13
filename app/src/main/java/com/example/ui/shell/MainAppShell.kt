@@ -89,6 +89,8 @@ import com.example.data.update.AppUpdateChecker
 import com.example.data.update.UPDATE_PAGE_URL
 import com.example.data.update.UpdateCheckResult
 import com.example.data.update.isNewerVersion
+import com.example.data.license.LicenseSnapshot
+import com.example.data.license.PlanStatus
 import com.example.data.repository.AppPermissions
 import com.example.ui.MainAppState
 import com.example.ui.backups.BackupsScreen
@@ -105,6 +107,9 @@ import com.example.ui.history.HistoryScreen
 import com.example.ui.history.HistoryViewModel
 import com.example.ui.home.HomeScreen
 import com.example.ui.license.LicenseRequiredScreen
+import com.example.ui.license.LicenseActivationScreen
+import com.example.ui.license.LicenseViewModel
+import com.example.ui.license.PlansScreen
 import com.example.ui.inventory.InventoryScreen
 import com.example.ui.inventory.InventoryViewModel
 import com.example.ui.inventory.ProductDetailScreen
