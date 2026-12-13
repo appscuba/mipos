@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fondo del icono adaptativo de Stock+: mismo color oscuro del tile del
-     icono (#181623), para que el foreground se funda con él sin costuras. -->
+<!-- Fondo del icono adaptativo de Stock+: azul marino muestreado del arte
+     aprobado (#080C3C), a sangre completa para cualquier máscara. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#181623" />
+    <solid android:color="#080C3C" />
 </shape>
