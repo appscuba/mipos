@@ -124,6 +124,7 @@ import com.example.ui.suppliers.SuppliersScreen
 import com.example.ui.suppliers.SuppliersViewModel
 import com.example.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -593,9 +594,7 @@ fun MainAppShell(
                   currentUserIdProvider = currentUserIdProvider,
                   preferences = container.preferences,
                   rateSyncRepository = container.rateSyncRepository,
-                  licenseActiveFlow = container.licenseRepository.snapshot.map {
-                    it.plan() == PlanStatus.LICENSED
-                  },
+                  licenseActiveFlow = flowOf(true),
                   ratesSyncScheduler = container.ratesSyncScheduler,
                 ),
               )
