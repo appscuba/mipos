@@ -543,7 +543,7 @@ fun BusinessSettingsScreen(
 
       Text(
         text = "Versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().testTag("settings_app_version"),

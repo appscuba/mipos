@@ -398,7 +398,7 @@ fun PosSearchField(
     singleLine = true,
     textStyle = MaterialTheme.typography.bodyMedium,
     shape = RoundedCornerShape(14.dp),
-    modifier = modifier.heightIn(min = 48.dp),
+    modifier = modifier.height(56.dp),
   )
 }
 
@@ -433,7 +433,6 @@ private fun PosCatalogPane(
           onQueryChange = onSearchChange,
           modifier = Modifier
             .weight(1f)
-            .widthIn(max = 280.dp)
             .testTag("pos_search_input"),
         )
         IconButton(
@@ -763,11 +762,11 @@ private fun PosCustomerPickerDialog(
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
-          placeholder = { Text("Buscar por nombre o teléfono...") },
+          placeholder = { Text("Buscar por nombre o teléfono...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
           leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
           singleLine = true,
           shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth().testTag("pos_customer_picker_search"),
+          modifier = Modifier.fillMaxWidth().height(56.dp).testTag("pos_customer_picker_search"),
         )
 
         OutlinedButton(
