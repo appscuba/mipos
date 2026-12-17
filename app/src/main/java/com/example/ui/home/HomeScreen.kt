@@ -312,7 +312,7 @@ fun HomeScreen(
                   style = MaterialTheme.typography.bodyMedium,
                   modifier = Modifier.weight(1f),
                 )
-                Text(
+                MoneyText(
                   text = if (rate.isBaseCurrency) {
                     "Base (1.0000)"
                   } else {
@@ -320,6 +320,8 @@ fun HomeScreen(
                   },
                   style = MonoMetricMedium,
                   color = MaterialTheme.colorScheme.primary,
+                  textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                  modifier = Modifier.weight(1f),
                 )
               }
             }
@@ -358,6 +360,7 @@ private fun KpiStatCard(
           text = title,
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
         )
         Surface(
           shape = CircleShape,
