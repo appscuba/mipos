@@ -342,11 +342,11 @@ private fun PosCatalogPane(
         OutlinedTextField(
           value = state.searchQuery,
           onValueChange = onSearchChange,
-          placeholder = { Text("Buscar por nombre o código...") },
+          placeholder = { Text("Buscar por nombre o código...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
           leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
           singleLine = true,
           shape = RoundedCornerShape(14.dp),
-          modifier = Modifier.weight(1f).widthIn(max = 240.dp).testTag("pos_search_input"),
+          modifier = Modifier.weight(1f).height(56.dp).testTag("pos_search_input"),
         )
         androidx.compose.material3.FilledTonalIconButton(
           onClick = { showBarcodeScanner = true },
@@ -689,11 +689,11 @@ private fun PosCustomerPickerDialog(
         OutlinedTextField(
           value = query,
           onValueChange = { query = it },
-          placeholder = { Text("Buscar por nombre o teléfono...") },
+          placeholder = { Text("Buscar por nombre o teléfono...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
           leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
           singleLine = true,
           shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth().testTag("pos_customer_picker_search"),
+          modifier = Modifier.fillMaxWidth().height(56.dp).testTag("pos_customer_picker_search"),
         )
 
         OutlinedButton(
