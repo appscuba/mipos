@@ -165,7 +165,7 @@ fun UsersAuditScreen(
                 ) {
                   Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("Bloquear")
+                  Text("Bloquear", maxLines = 1, softWrap = false)
                 }
               }
             }
@@ -269,7 +269,7 @@ fun UsersAuditScreen(
                   ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Editar")
+                    Text("Editar", maxLines = 1, softWrap = false)
                   }
                   if (!isCurrent) {
                     OutlinedButton(
@@ -279,7 +279,7 @@ fun UsersAuditScreen(
                     ) {
                       Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                       Spacer(Modifier.width(6.dp))
-                      Text("Eliminar")
+                      Text("Eliminar", maxLines = 1, softWrap = false)
                     }
                   }
                 }
