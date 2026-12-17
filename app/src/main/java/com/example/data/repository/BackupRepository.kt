@@ -101,7 +101,7 @@ data class FullBackupPayload(
 @Serializable data class PurchaseDetailDto(val id: Long, val purchaseId: Long, val productId: Long, val presentationLabel: String, val enteredQuantity: String, val appliedEquivalence: String, val baseQuantityAdded: String, val unitPriceOriginal: String, val allocatedExtraCostBase: String, val realUnitCostBase: String, val lineTotalBase: String)
 @Serializable data class CustomerDto(val id: Long, val businessId: Long, val name: String, val phone: String, val address: String, val notes: String, val debtBalanceBase: String, val isActive: Boolean, val createdAt: Long)
 @Serializable data class SaleDto(val id: Long, val businessId: Long, val customerId: Long?, val userId: Long?, val cashSessionId: Long?, val receiptNumber: String, val clientRequestId: String, val saleDate: Long, val currencyCode: String, val exchangeRateToBase: String, val subtotalBase: String, val discountBase: String, val totalBase: String, val totalOriginal: String, val paidBase: String, val pendingDebtBase: String, val totalCostOfGoodsBase: String, val grossProfitBase: String, val isCreditSale: Boolean, val status: String, val notes: String, val createdAt: Long)
-@Serializable data class SaleDetailDto(val id: Long, val saleId: Long, val productId: Long, val productNameSnapshot: String, val unitLabel: String, val enteredQuantity: String, val appliedEquivalence: String, val baseQuantityDeducted: String, val returnedBaseQuantity: String, val unitSalePriceBase: String, val historicalUnitCostBase: String, val lineTotalBase: String, val lineCostBase: String, val lineGrossProfitBase: String)
+@Serializable data class SaleDetailDto(val id: Long, val saleId: Long, val productId: Long, val productNameSnapshot: String, val unitLabel: String, val enteredQuantity: String, val appliedEquivalence: String, val baseQuantityDeducted: String, val returnedBaseQuantity: String, val unitSalePriceBase: String, val historicalUnitCostBase: String, val lineTotalBase: String, val lineCostBase: String, val lineGrossProfitBase: String, val isWholesale: Boolean = false)
 @Serializable data class PaymentDto(val id: Long, val businessId: Long, val userId: Long?, val referenceType: String, val referenceId: Long, val paymentMethod: String, val currencyCode: String, val originalAmount: String, val exchangeRateToBase: String, val convertedAmountBase: String, val isPhysicalCash: Boolean, val paymentDate: Long, val note: String)
 @Serializable data class DebtDto(val id: Long, val businessId: Long, val partyType: String, val partyId: Long, val referenceType: String, val referenceId: Long, val currencyCode: String, val originalAmount: String, val exchangeRateToBase: String, val totalBase: String, val paidBase: String, val remainingBase: String, val status: String, val dueDate: Long?, val createdAt: Long)
 @Serializable data class ExpenseCategoryDto(val id: Long, val businessId: Long, val name: String, val isSystemDefault: Boolean, val isActive: Boolean)
@@ -174,6 +174,7 @@ class BackupRepository(
     actorUserId: Long? = null,
     recordAuditAndTimestamp: Boolean = true,
     context: Context? = null,
+    deviceBound: Boolean = false,
   ): ByteArray =
     exportEncryptedBackupWithReport(
       businessId = businessId,
@@ -181,6 +182,7 @@ class BackupRepository(
       actorUserId = actorUserId,
       recordAuditAndTimestamp = recordAuditAndTimestamp,
       context = context,
+      deviceBound = deviceBound,
     ).bytes
 
   /**
@@ -195,6 +197,7 @@ class BackupRepository(
     actorUserId: Long? = null,
     recordAuditAndTimestamp: Boolean = true,
     context: Context? = null,
+    deviceBound: Boolean = false,
   ): BackupExportResult {
     val built = buildFullPayload(context)
     val payload = built.payload
@@ -202,7 +205,11 @@ class BackupRepository(
       ?: payload.businesses.firstOrNull()?.name
       ?: "Stock+"
     val plainJson = json.encodeToString(payload)
-    val encrypted = BackupCrypto.encryptBackup(plainJson, businessName, passphrase)
+    val encrypted = if (deviceBound) {
+      BackupCrypto.encryptBackupDeviceBound(plainJson, businessName)
+    } else {
+      BackupCrypto.encryptBackup(plainJson, businessName, passphrase)
+    }
 
     if (recordAuditAndTimestamp) {
       val now = System.currentTimeMillis()
@@ -257,6 +264,7 @@ class BackupRepository(
     require(payload.businesses.isNotEmpty()) {
       "El respaldo no contiene ningún negocio válido."
     }
+    validateBackupPayload(payload)
 
     // Automatic pre-restore safety snapshot stored internally before replacing DB
     var safetyPath: String? = null
@@ -269,6 +277,7 @@ class BackupRepository(
         actorUserId = actorUserId,
         recordAuditAndTimestamp = false,
         context = context,
+        deviceBound = true,
       )
       val dir = File(context.filesDir, "auto_backups").apply { mkdirs() }
       val file = File(dir, "pre_restore_${System.currentTimeMillis()}.gcbk")
@@ -671,6 +680,70 @@ class BackupRepository(
     return failed
   }
 
+
+  /**
+   * (1.3.23) Validación del respaldo ANTES de tocar la BD: versión,
+   * ids duplicados (antes se pisaban en silencio con REPLACE),
+   * referencias a negocios inexistentes e importes negativos donde
+   * no tienen sentido. Si algo falla, se cancela sin borrar nada.
+   */
+  private fun validateBackupPayload(payload: FullBackupPayload) {
+    require(payload.schemaVersion in 1..BackupFileEnvelope.CURRENT_SCHEMA_VERSION) {
+      "Versión de respaldo incompatible (${payload.schemaVersion})."
+    }
+    fun checkIds(name: String, ids: List<Long>) {
+      require(ids.all { it > 0L }) { "Respaldo corrupto: id no válido en $name." }
+      require(ids.size == ids.toSet().size) { "Respaldo corrupto: ids duplicados en $name." }
+    }
+    checkIds("negocios", payload.businesses.map { it.id })
+    checkIds("roles", payload.roles.map { it.id })
+    checkIds("permisos", payload.permissions.map { it.id })
+    checkIds("usuarios", payload.users.map { it.id })
+    checkIds("productos", payload.products.map { it.id })
+    checkIds("categorías", payload.categories.map { it.id })
+    checkIds("clientes", payload.customers.map { it.id })
+    checkIds("proveedores", payload.suppliers.map { it.id })
+    checkIds("ventas", payload.sales.map { it.id })
+    checkIds("líneas de venta", payload.saleDetails.map { it.id })
+    checkIds("compras", payload.purchases.map { it.id })
+    checkIds("líneas de compra", payload.purchaseDetails.map { it.id })
+    checkIds("pagos", payload.payments.map { it.id })
+    checkIds("deudas", payload.debts.map { it.id })
+    checkIds("gastos", payload.expenses.map { it.id })
+    checkIds("cajas", payload.cashSessions.map { it.id })
+    val businessIds = payload.businesses.map { it.id }.toSet()
+    fun checkBusiness(name: String, ids: List<Long>) {
+      require(ids.all { it in businessIds }) {
+        "Respaldo corrupto: $name referencia un negocio que no viene en el respaldo."
+      }
+    }
+    checkBusiness("usuarios", payload.users.map { it.businessId })
+    checkBusiness("productos", payload.products.map { it.businessId })
+    checkBusiness("ventas", payload.sales.map { it.businessId })
+    checkBusiness("compras", payload.purchases.map { it.businessId })
+    checkBusiness("clientes", payload.customers.map { it.businessId })
+    checkBusiness("proveedores", payload.suppliers.map { it.businessId })
+    fun nonNegative(name: String, values: List<String>) {
+      for (v in values) {
+        val parsed = MoneyMath.parseDecimalOrNull(v)
+          ?: throw IllegalArgumentException("Respaldo corrupto: importe ilegible en $name («$v»).")
+        require(parsed >= BigDecimal.ZERO) {
+          "Respaldo corrupto: importe negativo en $name («$v»)."
+        }
+      }
+    }
+    nonNegative("precios de producto", payload.products.map { it.salePrice })
+    nonNegative("totales de venta", payload.sales.map { it.totalBase })
+    nonNegative("pagado en ventas", payload.sales.map { it.paidBase })
+    nonNegative("pendiente en ventas", payload.sales.map { it.pendingDebtBase })
+    nonNegative("totales de compra", payload.purchases.map { it.totalConvertedBase })
+    nonNegative("pagado en compras", payload.purchases.map { it.paidAmountBase })
+    nonNegative("pendiente en compras", payload.purchases.map { it.pendingDebtBase })
+    nonNegative("deudas", payload.debts.map { it.remainingBase })
+    nonNegative("gastos", payload.expenses.map { it.convertedAmountBase })
+    nonNegative("tasas de cambio", payload.exchangeRates.map { it.rateToBase })
+  }
+
   companion object {
     /** (1.3.17) Tamaño máximo por imagen incrustada en el respaldo. */
     const val MAX_EMBEDDED_IMAGE_BYTES = 1_500_000
@@ -678,7 +751,8 @@ class BackupRepository(
 }
 
 private fun BigDecimal.str(): String = toPlainString()
-private fun String.bd(): BigDecimal = MoneyMath.parseDecimalOrNull(this) ?: BigDecimal.ZERO
+private fun String.bd(): BigDecimal = MoneyMath.parseDecimalOrNull(this)
+  ?: throw IllegalArgumentException("Importe corrupto en el respaldo: «$this». Restauración cancelada sin tocar los datos.")
 
 private fun BusinessEntity.toDto() = BusinessDto(id, name, businessType, logoUri, phone, email, address, taxId, primaryCurrency, isActive, createdAt, updatedAt)
 private fun BusinessDto.toEntity() = BusinessEntity(id, name, businessType, logoUri, phone, email, address, taxId, primaryCurrency, isActive, createdAt, updatedAt)
@@ -722,8 +796,8 @@ private fun CustomerDto.toEntity() = CustomerEntity(id, businessId, name, phone,
 private fun SaleEntity.toDto() = SaleDto(id, businessId, customerId, userId, cashSessionId, receiptNumber, clientRequestId, saleDate, currencyCode, exchangeRateToBase.str(), subtotalBase.str(), discountBase.str(), totalBase.str(), totalOriginal.str(), paidBase.str(), pendingDebtBase.str(), totalCostOfGoodsBase.str(), grossProfitBase.str(), isCreditSale, status, notes, createdAt)
 private fun SaleDto.toEntity() = SaleEntity(id, businessId, customerId, userId, cashSessionId, receiptNumber, clientRequestId, saleDate, currencyCode, exchangeRateToBase.bd(), subtotalBase.bd(), discountBase.bd(), totalBase.bd(), totalOriginal.bd(), paidBase.bd(), pendingDebtBase.bd(), totalCostOfGoodsBase.bd(), grossProfitBase.bd(), isCreditSale, status, notes, createdAt)
 
-private fun SaleDetailEntity.toDto() = SaleDetailDto(id, saleId, productId, productNameSnapshot, unitLabel, enteredQuantity.str(), appliedEquivalence.str(), baseQuantityDeducted.str(), returnedBaseQuantity.str(), unitSalePriceBase.str(), historicalUnitCostBase.str(), lineTotalBase.str(), lineCostBase.str(), lineGrossProfitBase.str())
-private fun SaleDetailDto.toEntity() = SaleDetailEntity(id, saleId, productId, productNameSnapshot, unitLabel, enteredQuantity.bd(), appliedEquivalence.bd(), baseQuantityDeducted.bd(), returnedBaseQuantity.bd(), unitSalePriceBase.bd(), historicalUnitCostBase.bd(), lineTotalBase.bd(), lineCostBase.bd(), lineGrossProfitBase.bd())
+private fun SaleDetailEntity.toDto() = SaleDetailDto(id, saleId, productId, productNameSnapshot, unitLabel, enteredQuantity.str(), appliedEquivalence.str(), baseQuantityDeducted.str(), returnedBaseQuantity.str(), unitSalePriceBase.str(), historicalUnitCostBase.str(), lineTotalBase.str(), lineCostBase.str(), lineGrossProfitBase.str(), isWholesale)
+private fun SaleDetailDto.toEntity() = SaleDetailEntity(id, saleId, productId, productNameSnapshot, unitLabel, enteredQuantity.bd(), appliedEquivalence.bd(), baseQuantityDeducted.bd(), returnedBaseQuantity.bd(), unitSalePriceBase.bd(), historicalUnitCostBase.bd(), lineTotalBase.bd(), lineCostBase.bd(), lineGrossProfitBase.bd(), isWholesale)
 
 private fun PaymentEntity.toDto() = PaymentDto(id, businessId, userId, referenceType, referenceId, paymentMethod, currencyCode, originalAmount.str(), exchangeRateToBase.str(), convertedAmountBase.str(), isPhysicalCash, paymentDate, note)
 private fun PaymentDto.toEntity() = PaymentEntity(id, businessId, userId, referenceType, referenceId, paymentMethod, currencyCode, originalAmount.bd(), exchangeRateToBase.bd(), convertedAmountBase.bd(), isPhysicalCash, paymentDate, note)

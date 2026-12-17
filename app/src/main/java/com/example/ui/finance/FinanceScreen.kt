@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -66,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -270,37 +272,48 @@ fun FinanceScreen(
               modifier = Modifier.padding(14.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+              // (1.3.23) El monto va en su propia línea a todo el ancho y
+              // el botón conserva su ancho intrínseco en una sola línea:
+              // antes compartían fila y con fuente grande «Ir a Caja» se
+              // partía/cortaba junto a «Efectivo esperado: 128,000.00 CUP».
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Icon(
-                    Icons.AutoMirrored.Filled.ReceiptLong,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                  )
-                  Column {
-                    Text(
-                      text = if (state.openCashSession != null) "Caja diaria ABIERTA" else "Caja diaria CERRADA",
-                      style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                      text = state.openCashSession?.let {
-                        "Efectivo esperado: ${MoneyMath.format(it.expectedCashBase, state.primaryCurrency)}"
-                      } ?: "Abre la caja para controlar entradas y salidas de efectivo",
-                      style = MaterialTheme.typography.bodySmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  }
-                }
+                Icon(
+                  Icons.AutoMirrored.Filled.ReceiptLong,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                  text = if (state.openCashSession != null) "Caja diaria ABIERTA" else "Caja diaria CERRADA",
+                  style = MaterialTheme.typography.titleSmall,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f),
+                )
                 OutlinedButton(
                   onClick = onOpenCashRegister,
-                  modifier = Modifier.height(48.dp).testTag("finance_open_cash_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("finance_open_cash_button"),
                 ) {
-                  Text("Ir a Caja")
+                  Text("Ir a Caja", maxLines = 1, softWrap = false)
                 }
+              }
+              val openSession = state.openCashSession
+              if (openSession != null) {
+                MoneyText(
+                  text = "Efectivo esperado: ${MoneyMath.format(openSession.expectedCashBase, state.primaryCurrency)}",
+                  style = MaterialTheme.typography.bodyMedium.merge(MonoMetricMedium),
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              } else {
+                Text(
+                  text = "Abre la caja para controlar entradas y salidas de efectivo",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               }
 
               FlowRow(
@@ -309,7 +322,7 @@ fun FinanceScreen(
               ) {
                 OutlinedButton(
                   onClick = { showAdjustmentDialog = true },
-                  modifier = Modifier.height(48.dp).testTag("finance_cash_adjustment_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("finance_cash_adjustment_button"),
                 ) {
                   Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -317,7 +330,7 @@ fun FinanceScreen(
                 }
                 OutlinedButton(
                   onClick = { showSalaryDialog = true },
-                  modifier = Modifier.height(48.dp).testTag("finance_salary_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("finance_salary_button"),
                 ) {
                   Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -325,7 +338,7 @@ fun FinanceScreen(
                 }
                 OutlinedButton(
                   onClick = { showCategoriesDialog = true },
-                  modifier = Modifier.height(48.dp).testTag("finance_categories_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("finance_categories_button"),
                 ) {
                   Icon(Icons.Filled.Category, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -333,7 +346,7 @@ fun FinanceScreen(
                 }
                 OutlinedButton(
                   onClick = onOpenCustomers,
-                  modifier = Modifier.height(48.dp).testTag("finance_open_customers_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("finance_open_customers_button"),
                 ) {
                   Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -360,7 +373,7 @@ fun FinanceScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.statusFilter == filter,
                 onClick = { viewModel.setStatusFilter(filter) },
-                label = { Text(filter.label) },
+                label = { Text(filter.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }
@@ -543,7 +556,7 @@ private fun SalaryExpenseDialog(
         Text("Modalidad de pago", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           listOf("FIXED" to "Fijo", "PERCENT" to "% de ventas", "DAILY" to "Por jornada").forEach { (key, label) ->
-            FilterChip(colors = SelectedGreenChipColors(), selected = mode == key, onClick = { mode = key }, label = { Text(label) })
+            FilterChip(colors = SelectedGreenChipColors(), selected = mode == key, onClick = { mode = key }, label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
           }
         }
         when (mode) {
@@ -732,7 +745,7 @@ private fun ExpenseFormDialog(
               colors = SelectedGreenChipColors(),
               selected = selectedCatId == cat.id,
               onClick = { selectedCatId = cat.id },
-              label = { Text(cat.name) },
+              label = { Text(cat.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -755,7 +768,7 @@ private fun ExpenseFormDialog(
                 val newRate = if (rate.isBaseCurrency) BigDecimal.ONE else rate.rateToBase
                 rateText = MoneyMath.formatQuantity(newRate)
               },
-              label = { Text(rate.currencyCode) },
+              label = { Text(rate.currencyCode, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -795,7 +808,7 @@ private fun ExpenseFormDialog(
                 paymentMethod = code
                 if (code != "CASH") paidFromDrawer = false
               },
-              label = { Text(label) },
+              label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -985,7 +998,7 @@ private fun CashAdjustmentDialog(
               colors = SelectedGreenChipColors(),
               selected = selectedType == t,
               onClick = { selectedType = t },
-              label = { Text(t.label) },
+              label = { Text(t.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               leadingIcon = {
                 Icon(
                   if (t.isInflow) Icons.AutoMirrored.Filled.TrendingUp else Icons.AutoMirrored.Filled.TrendingDown,
@@ -1006,7 +1019,7 @@ private fun CashAdjustmentDialog(
                 val newRate = if (rate.isBaseCurrency) BigDecimal.ONE else rate.rateToBase
                 rateText = MoneyMath.formatQuantity(newRate)
               },
-              label = { Text(rate.currencyCode) },
+              label = { Text(rate.currencyCode, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }

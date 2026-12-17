@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,6 +86,8 @@ fun BackupsScreen(
       viewModel.loadBackupFromUri(context, uri)
     }
   }
+
+  LaunchedEffect(Unit) { viewModel.refreshPreRestoreBackup(context) }
 
   LaunchedEffect(state.feedbackMessage) {
     val msg = state.feedbackMessage
@@ -173,20 +176,25 @@ fun BackupsScreen(
               OutlinedTextField(
                 value = exportPassphrase,
                 onValueChange = { exportPassphrase = it },
-                label = { Text("Contraseña de cifrado (opcional)") },
-                placeholder = { Text("Déjala vacía para cifrado portátil automático") },
+                label = { Text("Contraseña de cifrado (obligatoria, mín. 6)") },
+                placeholder = { Text("Guárdala bien: sin ella no se puede restaurar") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().testTag("backup_export_passphrase_input"),
+              )
+              Text(
+                text = "El respaldo lleva usuarios y PIN: sin contraseña, quien consiga el archivo podría leer todo el negocio. Por eso la contraseña es obligatoria al exportar. La copia automática diaria se cifra con la clave de este teléfono y solo se abre aquí.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
               )
               Button(
                 onClick = {
                   val fileStamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                   createDocumentLauncher.launch("stock_plus_$fileStamp.gcbk")
                 },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && exportPassphrase.trim().length >= 6,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_saf_button"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_export_saf_button"),
               ) {
                 Icon(Icons.Filled.SaveAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -194,9 +202,9 @@ fun BackupsScreen(
               }
               OutlinedButton(
                 onClick = { viewModel.exportInternalLocalCopy(context, exportPassphrase.ifBlank { null }) },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && exportPassphrase.trim().length >= 6,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_local_button"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_export_local_button"),
               ) {
                 Text("Crear Copia Rápida en el Dispositivo")
               }
@@ -227,11 +235,44 @@ fun BackupsScreen(
                 onClick = { openDocumentLauncher.launch(arrayOf("*/*")) },
                 enabled = !state.isBusy,
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_import_saf_button"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_import_saf_button"),
               ) {
                 Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Seleccionar Archivo (.gcbk)")
+              }
+            }
+          }
+        }
+
+
+        if (state.preRestoreBackupAt > 0L) {
+          item {
+            Card(
+              shape = MaterialTheme.shapes.large,
+              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+              Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Icon(Icons.Filled.Restore, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                  Text("Deshacer última restauración", style = MaterialTheme.typography.titleMedium)
+                }
+                Text(
+                  text = "Antes de la última restauración se guardó una copia del estado anterior (${dateFmt.format(Date(state.preRestoreBackupAt))}). Puedes volver a ese estado; se guardará otra copia previa del estado actual.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                  onClick = { viewModel.restorePreRestoreBackup(context) },
+                  enabled = !state.isBusy,
+                  shape = RoundedCornerShape(12.dp),
+                  modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backup_pre_restore_button"),
+                ) {
+                  Text("Restaurar copia previa")
+                }
               }
             }
           }

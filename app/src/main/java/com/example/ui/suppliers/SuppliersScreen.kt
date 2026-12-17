@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -463,7 +464,7 @@ private fun SupplierDetailDialog(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedButton(
             onClick = onEdit,
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
           ) {
             Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -472,7 +473,7 @@ private fun SupplierDetailDialog(
           OutlinedButton(
             onClick = onArchive,
             enabled = supplier.balanceOwedBase <= BigDecimal.ZERO,
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
           ) {
             Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -509,7 +510,7 @@ private fun SupplierDetailDialog(
                   Button(
                     onClick = { onPayDebt(debt) },
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("debt_pay_btn_${debt.id}"),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("debt_pay_btn_${debt.id}"),
                   ) {
                     Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -610,7 +611,7 @@ private fun PaySupplierDebtDialog(
                 val equivFull = debt.remainingBase.divide(newRate, 2, RoundingMode.HALF_UP)
                 amountText = MoneyMath.formatQuantity(equivFull)
               },
-              label = { Text(rate.currencyCode) },
+              label = { Text(rate.currencyCode, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -647,7 +648,7 @@ private fun PaySupplierDebtDialog(
               colors = SelectedGreenChipColors(),
               selected = paymentMethod == code,
               onClick = { paymentMethod = code },
-              label = { Text(label) },
+              label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }

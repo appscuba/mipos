@@ -96,6 +96,40 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      # (1.3.23) Release con R8 + shrinkResources, firmado con la misma
+      # llave que el debug (debug.keystore commiteado, 10:DD) para que
+      # instale encima de la versión anterior sin perder datos. Es el
+      # artefacto principal de distribución; el debug queda aparte.
+      - name: Assemble release APK (R8)
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Verify debug and release share the same signing key
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          RELEASE_APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          DEBUG_CERT=$("$APKSIGNER" verify --print-certs "$DEBUG_APK" | grep -i "SHA-256 digest" | head -n 1)
+          RELEASE_CERT=$("$APKSIGNER" verify --print-certs "$RELEASE_APK" | grep -i "SHA-256 digest" | head -n 1)
+          echo "debug:   $DEBUG_CERT"
+          echo "release: $RELEASE_CERT"
+          ls -lh "$DEBUG_APK" "$RELEASE_APK"
+          test -n "$DEBUG_CERT" && test "$DEBUG_CERT" = "$RELEASE_CERT"
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockplus-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload R8 mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockplus-release-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

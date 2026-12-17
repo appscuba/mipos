@@ -21,8 +21,10 @@ import com.example.ui.theme.MonoMetricMedium
 
 /**
  * Texto de dinero con cifras tabulares (JetBrains Mono) que se encoge
- * automáticamente hasta [minFontSize] para caber en una sola línea; solo
- * como último recurso recorta con elipsis. Las cifras nunca se montan
+ * automáticamente hasta [minFontSize] (suelo legible de 12sp) para caber
+ * en una sola línea; solo como último recurso recorta con elipsis, por
+ * lo que el llamador debe darle todo el ancho o apilar la fila para que
+ * ninguna cifra quede oculta. Las cifras nunca se montan
  * sobre el texto vecino: si el contenedor es demasiado estrecho, el
  * llamador debe apilar los bloques en dos filas en vez de ponerlos
  * lado a lado.
@@ -32,7 +34,7 @@ fun MoneyText(
   text: String,
   modifier: Modifier = Modifier,
   style: TextStyle = MonoMetricMedium,
-  minFontSize: TextUnit = 11.sp,
+  minFontSize: TextUnit = 12.sp,
   color: Color = Color.Unspecified,
   fontWeight: FontWeight? = null,
   textAlign: TextAlign? = null,

@@ -252,7 +252,6 @@ fun CurrenciesScreen(
       isSaving = state.isSaving,
       userDefinedCodes = state.userDefinedRateCodes,
       eltoqueReferenceRates = state.eltoqueReferenceRates,
-      licenseActive = state.licenseActive,
       onSave = { code, name, symbol, rate, updateWithEltoque ->
         viewModel.saveCurrencyRate(code, name, symbol, rate, updateWithEltoque) {
           showFormDialog = false
@@ -274,7 +273,6 @@ private fun CurrencyRateFormDialog(
   isSaving: Boolean,
   userDefinedCodes: Set<String>,
   eltoqueReferenceRates: Map<String, BigDecimal>,
-  licenseActive: Boolean,
   onSave: (code: String, name: String, symbol: String, rate: BigDecimal, updateWithEltoque: Boolean) -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -350,7 +348,6 @@ private fun CurrencyRateFormDialog(
               Text("Actualizar con elTOQUE", style = MaterialTheme.typography.bodyMedium)
               Text(
                 text = when {
-                  !licenseActive -> "Requiere licencia activa."
                   rateFromEltoque -> "Se usará la referencia de elTOQUE y se actualizará sola."
                   referenceRate == null -> "Aún no hay referencia de elTOQUE: se guardará tu tasa y se actualizará en la próxima sincronización."
                   else -> "La tasa se actualizará sola cada vez que elTOQUE cambie."
@@ -362,7 +359,6 @@ private fun CurrencyRateFormDialog(
             Switch(
               checked = updateWithEltoque,
               onCheckedChange = { updateWithEltoque = it },
-              enabled = licenseActive,
               modifier = Modifier.testTag("currency_eltoque_switch"),
             )
           }
@@ -404,9 +400,7 @@ private fun CurrencyRateFormDialog(
  * con su hora de actualización y su fuente. La tasa efectiva de la
  * app es la definida por el usuario en cada moneda: la sincronización
  * (manual o automática) nunca sobrescribe un precio definido por el
- * usuario. Función con licencia: sin licencia activa el botón y el
- * interruptor aparecen bloqueados, con el motivo. Sin internet o sin
- * licencia, las tasas manuales siguen funcionando como siempre.
+ * usuario. Sin internet, las tasas manuales siguen funcionando como siempre.
  */
 @Composable
 private fun RatesElToqueCard(
@@ -484,23 +478,15 @@ private fun RatesElToqueCard(
         Switch(
           checked = state.autoUpdateEnabled,
           onCheckedChange = onAutoUpdateChange,
-          enabled = state.licenseActive,
           modifier = Modifier.testTag("rates_auto_switch"),
         )
       }
       Button(
         onClick = onRefreshNow,
-        enabled = state.licenseActive && !state.isSyncing,
+        enabled = !state.isSyncing,
         modifier = Modifier.fillMaxWidth().testTag("rates_refresh_now"),
       ) {
         Text(if (state.isSyncing) "Actualizando…" else "Actualizar ahora")
-      }
-      if (!state.licenseActive) {
-        Text(
-          text = "Requiere licencia activa. Cuando actives tu licencia, esta función se desbloqueará. Mientras tanto, las tasas manuales siguen funcionando.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
       }
     }
   }

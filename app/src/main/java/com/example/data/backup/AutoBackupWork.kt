@@ -16,15 +16,13 @@ import kotlinx.coroutines.flow.first
 /**
  * Copia de seguridad cifrada automática diaria (1.3.17).
  *
- * Usa exactamente el mismo cifrado que las copias manuales
- * ([com.example.data.repository.BackupRepository.exportEncryptedBackup])
- * y sin contraseña: el respaldo queda protegido igual que una copia
- * manual sin contraseña. Se guarda en almacenamiento interno
+ * Se cifra con la clave del AndroidKeyStore de este teléfono
+ * (1.3.23): solo se puede abrir en este dispositivo. Se guarda en almacenamiento interno
  * (`filesDir/auto_backups/`, las 3 más recientes) y nunca sale del
  * teléfono por sí sola: para sacarla hay que exportarla a mano desde
  * Copias de Seguridad.
  *
- * No necesita red ni licencia: el respaldo es local y 100% offline.
+ * No necesita red: el respaldo es local y 100% offline.
  * Si no hay negocio activo, no hay nada que respaldar y el trabajo
  * termina bien. Si la exportación falla, NO se reporta éxito: se
  * devuelve [Result.retry] para que WorkManager reintente con el
@@ -48,6 +46,7 @@ class AutoBackupWorker(
         actorUserId = prefs.activeUserId.takeIf { it > 0L },
         recordAuditAndTimestamp = false,
         context = applicationContext,
+        deviceBound = true,
       )
       val dir = File(applicationContext.filesDir, "auto_backups").apply { mkdirs() }
       val file = File(dir, "auto_${System.currentTimeMillis()}.gcbk")

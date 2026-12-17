@@ -296,7 +296,7 @@ class PhotoBackupAuditV1321Test {
 
     val result = backupRepo.exportEncryptedBackupWithReport(
       businessId = businessId,
-      passphrase = null,
+      passphrase = "clave123",
       context = context,
     )
     assertTrue(result.bytes.isNotEmpty())
@@ -305,7 +305,7 @@ class PhotoBackupAuditV1321Test {
     assertEquals("Foto grande", result.excludedPhotos.first().name)
     assertTrue(result.excludedPhotos.first().reason.contains("1,5 MB"))
 
-    val plain = BackupCrypto.decryptBackup(result.bytes, null)
+    val plain = BackupCrypto.decryptBackup(result.bytes, "clave123")
     val payload = json.decodeFromString<FullBackupPayload>(plain)
     assertTrue(payload.productPhotosBase64.containsKey(smallId))
     assertFalse(payload.productPhotosBase64.containsKey(bigId))
@@ -321,7 +321,7 @@ class PhotoBackupAuditV1321Test {
 
     val bytes = backupRepo.exportEncryptedBackup(
       businessId = businessId,
-      passphrase = null,
+      passphrase = "clave123",
       context = context,
     )
     // Simular otro teléfono: el archivo ya no existe en disco.
@@ -330,7 +330,7 @@ class PhotoBackupAuditV1321Test {
     val summary = backupRepo.restoreEncryptedBackup(
       context = context,
       fileBytes = bytes,
-      passphrase = null,
+      passphrase = "clave123",
       currentBusinessId = businessId,
     )
     assertEquals(1, summary.photosRestoredCount)
@@ -350,12 +350,12 @@ class PhotoBackupAuditV1321Test {
 
     val bytes = backupRepo.exportEncryptedBackup(
       businessId = businessId,
-      passphrase = null,
+      passphrase = "clave123",
       context = context,
     )
     // Manipular el respaldo: un producto fantasma con un negocio que no
     // existe rompe la clave foránea y la transacción debe fallar.
-    val plain = BackupCrypto.decryptBackup(bytes, null)
+    val plain = BackupCrypto.decryptBackup(bytes, "clave123")
     val payload = json.decodeFromString<FullBackupPayload>(plain)
     val ghost = payload.products.first().copy(
       id = 9999L,
@@ -371,14 +371,14 @@ class PhotoBackupAuditV1321Test {
     val tamperedBytes = BackupCrypto.encryptBackup(
       json.encodeToString(tampered),
       businessName = "Negocio Fotos",
-      passphrase = null,
+      passphrase = "clave123",
     )
 
     try {
       backupRepo.restoreEncryptedBackup(
         context = context,
         fileBytes = tamperedBytes,
-        passphrase = null,
+        passphrase = "clave123",
         currentBusinessId = businessId,
       )
       fail("la restauración con clave foránea rota debe fallar")

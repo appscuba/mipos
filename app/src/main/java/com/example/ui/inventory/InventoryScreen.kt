@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -186,7 +187,7 @@ fun InventoryScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.stockFilter == filter,
                 onClick = { viewModel.selectStockFilter(filter) },
-                label = { Text(filter.label) },
+                label = { Text(filter.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
             item {
@@ -194,7 +195,7 @@ fun InventoryScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.selectedModality == null,
                 onClick = { viewModel.selectModality(null) },
-                label = { Text("Todas modalidades") },
+                label = { Text("Todas modalidades", maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
             items(ProductModality.entries) { mod ->
@@ -204,7 +205,7 @@ fun InventoryScreen(
                 onClick = {
                   viewModel.selectModality(if (state.selectedModality == mod) null else mod)
                 },
-                label = { Text(mod.label) },
+                label = { Text(mod.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
             // (1.3.21, H4) Ver los productos archivados para reactivarlos.
@@ -213,7 +214,7 @@ fun InventoryScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.showArchived,
                 onClick = { viewModel.toggleShowArchived() },
-                label = { Text("Archivados") },
+                label = { Text("Archivados", maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }
@@ -227,7 +228,7 @@ fun InventoryScreen(
                   colors = SelectedGreenChipColors(),
                   selected = state.selectedCategoryId == null,
                   onClick = { viewModel.selectCategory(null) },
-                  label = { Text("Todas categorías") },
+                  label = { Text("Todas categorías", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
               }
               items(state.categories, key = { it.id }) { cat ->
@@ -237,7 +238,7 @@ fun InventoryScreen(
                   onClick = {
                     viewModel.selectCategory(if (state.selectedCategoryId == cat.id) null else cat.id)
                   },
-                  label = { Text(cat.name) },
+                  label = { Text(cat.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
               }
             }
@@ -502,7 +503,7 @@ private fun ProductInventoryCard(
               onClick = onReactivateClick,
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-              modifier = Modifier.height(36.dp).testTag("product_reactivate_btn_${product.id}"),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("product_reactivate_btn_${product.id}"),
             ) {
               Text("Reactivar", style = MaterialTheme.typography.labelMedium)
             }
@@ -511,7 +512,7 @@ private fun ProductInventoryCard(
               onClick = onAdjustClick,
               shape = RoundedCornerShape(10.dp),
               contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-              modifier = Modifier.height(36.dp).testTag("product_adjust_btn_${product.id}"),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("product_adjust_btn_${product.id}"),
             ) {
               Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
               Spacer(Modifier.width(4.dp))

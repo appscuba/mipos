@@ -24,9 +24,6 @@ sealed interface RateSyncResult {
     val source: RateSyncSource,
   ) : RateSyncResult
 
-  /** La función requiere licencia activa; no se hizo ninguna llamada de red. */
-  data object LicenseRequired : RateSyncResult
-
   /** Sin conexión (o elTOQUE no responde): se conservan las tasas manuales. */
   data object NoNetwork : RateSyncResult
 
@@ -61,14 +58,11 @@ sealed interface RateSyncResult {
  *   ACTIVAS. Si el usuario desactivó el EUR, la sincronización no lo
  *   reactiva; si el negocio no tiene MLC, no se crea.
  * - Si la descarga o el parseo fallan, no se toca ninguna tasa.
- * - Sin licencia activa no se hace ninguna llamada de red: [isLicensed]
- *   es el estado del plan de esta rama (licencia activa de Stock+).
  */
 class RateSyncRepository(
   private val businessRepository: BusinessRepository,
   private val preferences: AppPreferencesDataStore,
   private val client: ElToqueRatesClient = ElToqueRatesClient(),
-  private val isLicensed: suspend () -> Boolean = { false },
 ) {
   suspend fun sync(
     businessId: Long,
@@ -76,9 +70,6 @@ class RateSyncRepository(
     source: RateSyncSource,
   ): RateSyncResult {
     if (businessId <= 0L) return RateSyncResult.Failed("Negocio no válido.")
-    if (!isLicensed()) {
-      return RateSyncResult.LicenseRequired
-    }
     val primaryCurrency = businessRepository.getBusinessPrimaryCurrency(businessId)
       ?: return RateSyncResult.Failed("Negocio no encontrado.")
     val fetched = try {

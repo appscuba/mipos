@@ -510,7 +510,7 @@ private fun AddPresentationDialog(
                 colors = SelectedGreenChipColors(),
                 selected = unitOption == unit,
                 onClick = { unitOption = unit },
-                label = { Text(unit) },
+                label = { Text(unit, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }

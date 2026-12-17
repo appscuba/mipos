@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -160,7 +161,7 @@ fun UsersAuditScreen(
               if (state.activeSession.hasPinConfigured) {
                 OutlinedButton(
                   onClick = viewModel::lockNow,
-                  modifier = Modifier.height(48.dp).testTag("security_lock_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("security_lock_button"),
                 ) {
                   Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -299,7 +300,7 @@ fun UsersAuditScreen(
                 onClick = { showClearAuditDialog = true },
                 enabled = state.auditLogs.isNotEmpty() && !state.isSaving,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("audit_clear_button"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("audit_clear_button"),
               ) {
                 Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -474,7 +475,7 @@ private fun CreateUserDialog(
               colors = SelectedGreenChipColors(),
               selected = roleCode == role.code,
               onClick = { roleCode = role.code },
-              label = { Text(role.name) },
+              label = { Text(role.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               modifier = Modifier.testTag("user_role_chip_${role.code}"),
             )
           }
@@ -561,7 +562,7 @@ private fun EditUserDialog(
               colors = SelectedGreenChipColors(),
               selected = roleCode == role.code,
               onClick = { roleCode = role.code },
-              label = { Text(role.name) },
+              label = { Text(role.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               modifier = Modifier.testTag("edit_user_role_chip_${role.code}"),
             )
           }

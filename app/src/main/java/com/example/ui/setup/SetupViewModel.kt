@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.money.MoneyMath
+import com.example.core.security.BackupCrypto
 import com.example.core.security.BackupFileEnvelope
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BackupRepository
@@ -76,8 +77,19 @@ class SetupViewModel(
       _uiState.update { it.copy(isRestoringBackup = true, errorMessage = null) }
       try {
         val bytes = withContext(Dispatchers.IO) {
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("No se pudo leer el archivo seleccionado.")
+          context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(BackupCrypto.MAX_BACKUP_BYTES + 1)
+            var total = 0
+            while (true) {
+              val read = input.read(buffer, total, buffer.size - total)
+              if (read < 0) break
+              total += read
+              if (total > BackupCrypto.MAX_BACKUP_BYTES) {
+                error("El archivo de respaldo es demasiado grande.")
+              }
+            }
+            buffer.copyOf(total)
+          } ?: error("No se pudo leer el archivo seleccionado.")
         }
         val envelope = repo.inspectBackup(bytes)
         _uiState.update {

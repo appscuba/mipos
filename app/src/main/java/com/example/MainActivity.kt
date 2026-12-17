@@ -21,6 +21,23 @@ import com.example.ui.shell.MainAppShell
 import com.example.ui.theme.GestorComercialTheme
 
 class MainActivity : ComponentActivity() {
+  private var stoppedAtMs: Long = 0L
+
+  override fun onStop() {
+    super.onStop()
+    stoppedAtMs = System.currentTimeMillis()
+  }
+
+  override fun onStart() {
+    super.onStart()
+    // (1.3.23) Auto-bloqueo con PIN tras 2 minutos en segundo plano.
+    // Si el usuario activo no tiene PIN, la sesión no se bloquea.
+    if (stoppedAtMs > 0L && System.currentTimeMillis() - stoppedAtMs > 120_000L) {
+      (application as GestorComercialApp).container.securityRepository.lockSession()
+    }
+    stoppedAtMs = 0L
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()

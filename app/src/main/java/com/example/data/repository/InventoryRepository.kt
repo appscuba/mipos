@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import androidx.room.withTransaction
 import com.example.core.common.ProductPhotoStorage
+import com.example.core.cost.CostEngine
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.AppDatabase
@@ -369,7 +370,7 @@ class InventoryRepository(
             modality = request.modality.code,
             baseUnit = baseUnit,
             stockBaseQty = initialBaseStock,
-            avgCostPerSaleUnit = request.avgCostPerSaleUnit.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            avgCostPerSaleUnit = request.avgCostPerSaleUnit.setScale(CostEngine.COST_SCALE, RoundingMode.HALF_UP),
             salePrice = request.salePrice.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
             defaultSaleUnit = request.defaultSaleUnit,
             lowStockThresholdBase = request.lowStockThresholdBase.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
@@ -413,7 +414,7 @@ class InventoryRepository(
               enteredQuantity = request.initialStockEnteredQty.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
               enteredUnitLabel = request.initialStockUnitLabel,
               appliedEquivalence = request.initialStockFactorToBase.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
-              unitCostSnapshot = request.avgCostPerSaleUnit.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+              unitCostSnapshot = request.avgCostPerSaleUnit.setScale(CostEngine.COST_SCALE, RoundingMode.HALF_UP),
               referenceType = "INITIAL",
               referenceId = productId,
               note = "Inventario inicial al crear producto",
@@ -437,6 +438,35 @@ class InventoryRepository(
       } else {
         val current = inventoryDao.getProductById(request.productId)
           ?: error("Producto no encontrado.")
+        // (DINERO) Cambiar peso ↔ unidades con existencias
+        // reinterpreta el stock guardado (gramos pasan a leerse como
+        // unidades o al revés) y descuadra inventario y costos. Se
+        // bloquea hasta dejar el stock en cero con un ajuste.
+        val currentIsWeight = current.modality == ProductModality.WEIGHT.code
+        val newIsWeight = request.modality == ProductModality.WEIGHT
+        if (currentIsWeight != newIsWeight &&
+          current.stockBaseQty.compareTo(BigDecimal.ZERO) != 0
+        ) {
+          error(
+            "No se puede cambiar la modalidad de «${current.name}» de " +
+              "${if (currentIsWeight) "peso a unidades" else "unidades a peso"} con existencias " +
+              "(${MoneyMath.formatQuantity(current.stockBaseQty)} ${current.baseUnit}): el stock se " +
+              "reinterpretaría. Deja el stock en cero con un ajuste y vuelve a intentarlo.",
+          )
+        }
+        // (DINERO) El costo promedio vive a 4 decimales: editar el
+        // producto sin tocar el costo no debe redondearlo a 2. Si el
+        // valor recibido es el actual redondeado a centavos, se
+        // conserva el exacto guardado.
+        val effectiveAvgCost = if (
+          request.avgCostPerSaleUnit.compareTo(
+            current.avgCostPerSaleUnit.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+          ) == 0
+        ) {
+          current.avgCostPerSaleUnit
+        } else {
+          request.avgCostPerSaleUnit.setScale(CostEngine.COST_SCALE, RoundingMode.HALF_UP)
+        }
         // La foto no se toca en esta fase: se resuelve fuera de la
         // transacción (fase 2) y aquí se conserva la actual.
         inventoryDao.updateProduct(
@@ -448,7 +478,7 @@ class InventoryRepository(
             baseUnit = baseUnit,
             defaultSaleUnit = request.defaultSaleUnit,
             salePrice = request.salePrice.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
-            avgCostPerSaleUnit = request.avgCostPerSaleUnit.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
+            avgCostPerSaleUnit = effectiveAvgCost,
             lowStockThresholdBase = request.lowStockThresholdBase.setScale(MoneyMath.QUANTITY_SCALE, RoundingMode.HALF_UP),
             trackInventory = request.trackInventory,
             updatedAt = now,

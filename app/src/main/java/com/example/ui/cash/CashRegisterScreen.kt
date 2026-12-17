@@ -168,7 +168,7 @@ fun CashRegisterScreen(
                   shape = RoundedCornerShape(12.dp),
                   modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("cash_open_button"),
                 ) {
                   Icon(Icons.Filled.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -224,10 +224,12 @@ fun CashRegisterScreen(
     CloseCashDialog(
       session = currentOpen,
       primaryCurrency = state.primaryCurrency,
+      movements = state.openSessionMovements,
+      exchangeRates = state.exchangeRates,
       isSaving = state.isSaving,
-      onConfirm = { counted, counts, notes ->
-        if (counts != null) {
-          viewModel.closeSessionWithCashCount(currentOpen.id, counts, notes) {
+      onConfirm = { counted, countsByCurrency, notes ->
+        if (countsByCurrency != null) {
+          viewModel.closeSessionWithCashCounts(currentOpen.id, countsByCurrency, notes) {
             showCloseDialog = false
           }
         } else {
@@ -474,11 +476,15 @@ private fun ClosedSessionCard(
       )
       // (1.3.17) Arqueo guardado: billetes contados en el cierre.
       if (cashCount != null) {
-        val parts = CashCount.parse(cashCount.countsText)
-          .filter { it.value > 0 }
+        val parts = CashCount.parseByCurrency(cashCount.countsText)
           .entries
-          .sortedByDescending { it.key }
-          .joinToString(" • ") { (denom, qty) -> "$qty × $$denom" }
+          .sortedBy { it.key }
+          .joinToString(" • ") { (currency, counts) ->
+            currency + ": " + counts.entries
+              .filter { it.value > 0 }
+              .sortedByDescending { it.key }
+              .joinToString(", ") { (denom, qty) -> "$qty × $$denom" }
+          }
         if (parts.isNotEmpty()) {
           Text(
             text = "Arqueo: $parts",
@@ -495,21 +501,52 @@ private fun ClosedSessionCard(
 private fun CloseCashDialog(
   session: CashSessionEntity,
   primaryCurrency: String,
+  movements: List<CashMovementEntity>,
+  exchangeRates: List<ExchangeRateEntity>,
   isSaving: Boolean,
-  onConfirm: (countedCashBase: BigDecimal, counts: Map<Int, Int>?, notes: String) -> Unit,
+  onConfirm: (countedCashBase: BigDecimal, countsByCurrency: Map<String, Map<Int, Int>>?, notes: String) -> Unit,
   onDismiss: () -> Unit,
 ) {
-  // (1.3.17) Arqueo: conteo de billetes CUP por denominación. Cuando está
-  // activo, el total contado sale del conteo; si se apaga, se teclea a mano.
+  // (1.3.17 + DINERO) Arqueo por moneda: billetes de la moneda base y
+  // del USD físico que haya en el cajón (esperado desde movimientos).
   var useBillCount by remember { mutableStateOf(true) }
   var counts by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+  var foreignCounts by remember { mutableStateOf<Map<String, Map<Int, Int>>>(emptyMap()) }
   var countedText by remember { mutableStateOf(MoneyMath.formatQuantity(session.expectedCashBase)) }
+  var foreignCountedTexts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
   var notes by remember { mutableStateOf("") }
   var error by remember { mutableStateOf<String?>(null) }
 
+  val expectedByCurrency = remember(movements, primaryCurrency) {
+    CashCount.expectedByCurrency(movements, primaryCurrency)
+  }
+  val foreignExpected = expectedByCurrency.values
+    .filter { it.currencyCode != primaryCurrency && it.expectedOriginal.compareTo(BigDecimal.ZERO) != 0 }
+    .sortedBy { it.currencyCode }
+  fun rateFor(currency: String): BigDecimal =
+    expectedByCurrency[currency]?.lastRateToBase
+      ?: exchangeRates.firstOrNull { it.currencyCode == currency }?.rateToBase
+      ?: BigDecimal.ONE
+
   val billTotal = CashCount.total(counts)
-  val counted = if (useBillCount) billTotal else MoneyMath.parseMoneyOrNull(countedText)
-  val difference = counted?.let { MoneyMath.subtract(it, session.expectedCashBase) }
+  val foreignBillTotalBase = foreignExpected.fold(MoneyMath.ZERO) { acc, expected ->
+    val countedOriginal = CashCount.total(foreignCounts[expected.currencyCode].orEmpty())
+    MoneyMath.add(acc, MoneyMath.convertToBase(countedOriginal, rateFor(expected.currencyCode)))
+  }
+  val manualForeignTotalBase = foreignExpected.fold(MoneyMath.ZERO) { acc, expected ->
+    val countedOriginal = MoneyMath.parseMoneyOrNull(foreignCountedTexts[expected.currencyCode].orEmpty())
+      ?: MoneyMath.ZERO
+    MoneyMath.add(acc, MoneyMath.convertToBase(countedOriginal, rateFor(expected.currencyCode)))
+  }
+  val counted = if (useBillCount) {
+    MoneyMath.add(billTotal, foreignBillTotalBase)
+  } else {
+    MoneyMath.parseMoneyOrNull(countedText)?.let { MoneyMath.add(it, manualForeignTotalBase) }
+  }
+  val expectedTotalBase = foreignExpected.fold(session.expectedCashBase) { acc, expected ->
+    MoneyMath.add(acc, expected.expectedBase)
+  }
+  val difference = counted?.let { MoneyMath.subtract(it, expectedTotalBase) }
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -524,6 +561,16 @@ private fun CloseCashDialog(
           style = MonoMetricMedium,
           fontWeight = FontWeight.Bold,
         )
+        foreignExpected.forEach { expected ->
+          MoneyText(
+            text = "Esperado en ${expected.currencyCode}: " +
+              MoneyMath.format(expected.expectedOriginal, expected.currencyCode) +
+              " (${MoneyMath.format(expected.expectedBase, primaryCurrency)})",
+            style = MonoMetricMedium,
+            fontWeight = FontWeight.Bold,
+            testTag = "cash_expected_${expected.currencyCode.lowercase()}",
+          )
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -542,7 +589,7 @@ private fun CloseCashDialog(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          CashCount.DENOMINATIONS_CUP.forEach { denom ->
+          CashCount.denominationsFor(primaryCurrency).forEach { denom ->
             val qty = counts[denom] ?: 0
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -550,7 +597,7 @@ private fun CloseCashDialog(
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(
-                text = "Billete de $$denom",
+                text = "Billete de $$denom $primaryCurrency",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
               )
@@ -574,11 +621,60 @@ private fun CloseCashDialog(
             }
           }
           MoneyText(
-            text = "Total contado: ${MoneyMath.format(billTotal, primaryCurrency)}",
+            text = "Total contado $primaryCurrency: ${MoneyMath.format(billTotal, primaryCurrency)}",
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
             testTag = "cash_count_bill_total",
           )
+          foreignExpected.forEach { expected ->
+            val currency = expected.currencyCode
+            val currencyCounts = foreignCounts[currency].orEmpty()
+            Text(
+              text = "Billetes en $currency",
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.Bold,
+            )
+            CashCount.denominationsFor(currency).forEach { denom ->
+              val qty = currencyCounts[denom] ?: 0
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = "Billete de $$denom $currency",
+                  style = MaterialTheme.typography.bodyMedium,
+                  modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                  value = if (qty > 0) qty.toString() else "",
+                  onValueChange = { raw ->
+                    val parsed = raw.filter { it.isDigit() }.toIntOrNull() ?: 0
+                    val updated = if (parsed > 0) currencyCounts + (denom to parsed) else currencyCounts - denom
+                    foreignCounts = foreignCounts + (currency to updated)
+                  },
+                  placeholder = { Text("0") },
+                  singleLine = true,
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                  modifier = Modifier.width(84.dp)
+                    .testTag("cash_count_${currency.lowercase()}_denom_$denom"),
+                )
+                MoneyText(
+                  text = MoneyMath.format(MoneyMath.multiply(BigDecimal(denom), BigDecimal(qty)), currency),
+                  style = MonoMetricMedium,
+                  textAlign = TextAlign.End,
+                  modifier = Modifier.weight(1f),
+                )
+              }
+            }
+            MoneyText(
+              text = "Total contado $currency: " +
+                MoneyMath.format(CashCount.total(currencyCounts), currency),
+              style = MonoMetricMedium,
+              fontWeight = FontWeight.Bold,
+              testTag = "cash_count_${currency.lowercase()}_total",
+            )
+          }
         } else {
           OutlinedTextField(
             value = countedText,
@@ -588,11 +684,25 @@ private fun CloseCashDialog(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth().testTag("cash_counted_input"),
           )
+          foreignExpected.forEach { expected ->
+            val currency = expected.currencyCode
+            OutlinedTextField(
+              value = foreignCountedTexts[currency].orEmpty(),
+              onValueChange = { foreignCountedTexts = foreignCountedTexts + (currency to it) },
+              label = { Text("Efectivo físico contado ($currency)") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+              modifier = Modifier.fillMaxWidth()
+                .testTag("cash_counted_${currency.lowercase()}_input"),
+            )
+          }
         }
         if (difference != null) {
           val diffLabel = when {
-            difference.compareTo(BigDecimal.ZERO) == 0 -> "Diferencia: ${MoneyMath.format(difference, primaryCurrency)}"
-            difference < BigDecimal.ZERO -> "Faltante: ${MoneyMath.format(difference.abs(), primaryCurrency)}"
+            difference.compareTo(BigDecimal.ZERO) == 0 ->
+              "Diferencia: ${MoneyMath.format(difference, primaryCurrency)}"
+            difference < BigDecimal.ZERO ->
+              "Faltante: ${MoneyMath.format(difference.abs(), primaryCurrency)}"
             else -> "Sobrante: ${MoneyMath.format(difference, primaryCurrency)}"
           }
           MoneyText(
@@ -625,7 +735,15 @@ private fun CloseCashDialog(
           if (counted == null || counted < BigDecimal.ZERO) {
             error = "Ingresa un monto contado válido (>= 0)."
           } else {
-            onConfirm(counted, if (useBillCount) counts else null, notes)
+            onConfirm(
+              counted,
+              if (useBillCount) {
+                mapOf(primaryCurrency to counts) + foreignCounts
+              } else {
+                null
+              },
+              notes,
+            )
           }
         },
         enabled = !isSaving,
@@ -694,7 +812,7 @@ private fun QuickCashAdjustmentDialog(
               colors = SelectedGreenChipColors(),
               selected = selectedType == t,
               onClick = { selectedType = t },
-              label = { Text(t.label) },
+              label = { Text(t.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -708,7 +826,7 @@ private fun QuickCashAdjustmentDialog(
                 val newRate = if (rate.isBaseCurrency) BigDecimal.ONE else rate.rateToBase
                 rateText = MoneyMath.formatQuantity(newRate)
               },
-              label = { Text(rate.currencyCode) },
+              label = { Text(rate.currencyCode, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }

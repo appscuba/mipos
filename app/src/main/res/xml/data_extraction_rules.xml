@@ -1,9 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- (1.3.23) Igual que backup_rules: nada del negocio a la nube ni
+         a otro teléfono por la copia del sistema. -->
     <cloud-backup>
-        <exclude domain="file" path="datastore/gestor_comercial_prefs.preferences_pb" />
+        <exclude domain="database" path="gestor_comercial.db" />
+        <exclude domain="database" path="gestor_comercial.db-journal" />
+        <exclude domain="database" path="gestor_comercial.db-wal" />
+        <exclude domain="database" path="gestor_comercial.db-shm" />
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="product_photos/" />
+        <exclude domain="file" path="auto_backups/" />
+        <exclude domain="file" path="manual_backups/" />
+        <exclude domain="file" path="restored_logos/" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="datastore/gestor_comercial_prefs.preferences_pb" />
+        <exclude domain="database" path="gestor_comercial.db" />
+        <exclude domain="database" path="gestor_comercial.db-journal" />
+        <exclude domain="database" path="gestor_comercial.db-wal" />
+        <exclude domain="database" path="gestor_comercial.db-shm" />
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="product_photos/" />
+        <exclude domain="file" path="auto_backups/" />
+        <exclude domain="file" path="manual_backups/" />
+        <exclude domain="file" path="restored_logos/" />
     </device-transfer>
 </data-extraction-rules>

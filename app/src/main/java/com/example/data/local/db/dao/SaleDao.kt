@@ -1,6 +1,7 @@
 package com.example.data.local.db.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -14,6 +15,12 @@ import com.example.data.local.db.entity.SaleDetailEntity
 import com.example.data.local.db.entity.SaleEntity
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
+
+/** Pago de abono a la deuda de una venta, con el id de su venta. */
+data class SaleDebtPayment(
+  @Embedded val payment: PaymentEntity,
+  val saleId: Long,
+)
 
 @Dao
 interface SaleDao {
@@ -50,6 +57,18 @@ interface SaleDao {
   @Query("SELECT COUNT(*) FROM sales WHERE businessId = :businessId")
   suspend fun countSalesForBusiness(businessId: Long): Int
 
+  /**
+   * (DINERO) Mayor sufijo numérico de recibo «V-#####» del negocio.
+   * El siguiente recibo es ese máximo + 1: con count+1, un hueco en la
+   * numeración (venta borrada/restaurada) hacía chocar el recibo nuevo
+   * con el índice único y bloqueaba la venta.
+   */
+  @Query(
+    "SELECT COALESCE(MAX(CAST(SUBSTR(receiptNumber, 3) AS INTEGER)), 0) FROM sales " +
+      "WHERE businessId = :businessId AND receiptNumber GLOB 'V-[0-9]*'",
+  )
+  suspend fun maxReceiptSuffixForBusiness(businessId: Long): Long
+
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertSale(sale: SaleEntity): Long
 
@@ -73,6 +92,23 @@ interface SaleDao {
 
   @Query("SELECT * FROM payments WHERE businessId = :businessId AND referenceType = 'SALE'")
   fun observeAllSalePaymentsForBusiness(businessId: Long): Flow<List<PaymentEntity>>
+
+  /** (DINERO) Abonos a deudas nacidas de ventas, para el comprobante. */
+  @Query(
+    "SELECT p.*, d.referenceId AS saleId FROM payments p " +
+      "INNER JOIN debts d ON p.referenceType = 'DEBT_CUSTOMER' AND p.referenceId = d.id " +
+      "WHERE p.businessId = :businessId AND d.referenceType = 'SALE' ORDER BY p.paymentDate ASC, p.id ASC",
+  )
+  fun observeAllSaleDebtPaymentsForBusiness(businessId: Long): Flow<List<SaleDebtPayment>>
+
+  /** (DINERO) Reembolsos ya registrados de una venta (devoluciones). */
+  @Query(
+    "SELECT * FROM cash_movements WHERE referenceType = :referenceType AND referenceId = :referenceId ORDER BY id ASC",
+  )
+  suspend fun getCashMovementsForReference(
+    referenceType: String,
+    referenceId: Long,
+  ): List<CashMovementEntity>
 
   @Query("SELECT * FROM payments WHERE referenceType = :referenceType AND referenceId = :referenceId ORDER BY paymentDate ASC")
   suspend fun getPaymentsForReference(referenceType: String, referenceId: Long): List<PaymentEntity>

@@ -95,12 +95,14 @@ class ReportsRepository(private val db: AppDatabase) {
   ): Flow<BusinessReportSnapshot> = combine(
     businessConfigDao.observeActiveBusiness(),
     businessConfigDao.observeSettings(businessId),
-    reportsDao.observeValidSales(businessId),
-    reportsDao.observeValidSaleDetails(businessId),
-    financeDao.observeExpenses(businessId),
-    reportsDao.observeConfirmedPurchases(businessId),
-    financeDao.observeAllCashMovements(businessId),
-    reportsDao.observePayments(businessId),
+    // (DINERO, velocidad) Filtrado por período en SQL en vez de
+    // traer todo el historial y filtrar en memoria.
+    reportsDao.observeValidSalesInPeriod(businessId, startMillis, endMillis),
+    reportsDao.observeValidSaleDetailsInPeriod(businessId, startMillis, endMillis),
+    reportsDao.observeConfirmedExpensesInPeriod(businessId, startMillis, endMillis),
+    reportsDao.observeConfirmedPurchasesInPeriod(businessId, startMillis, endMillis),
+    reportsDao.observeCashMovementsInPeriod(businessId, startMillis, endMillis),
+    reportsDao.observePaymentsInPeriod(businessId, startMillis, endMillis),
     inventoryDao.observeActiveProducts(businessId),
     financeDao.observeOpenCashSession(businessId),
     financeDao.observeActiveCustomers(businessId),
@@ -216,16 +218,12 @@ class ReportsRepository(private val db: AppDatabase) {
       }
 
       for (line in lines) {
-        val ratioRemaining = if (line.baseQuantityDeducted > BigDecimal.ZERO) {
-          val remainingBase = line.baseQuantityDeducted.subtract(line.returnedBaseQuantity).max(BigDecimal.ZERO)
-          remainingBase.divide(line.baseQuantityDeducted, 6, RoundingMode.HALF_UP)
-        } else {
-          BigDecimal.ONE
-        }
-        val activeLineRev = line.lineTotalBase.multiply(ratioRemaining).setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
-        val activeLineCost = line.lineCostBase.multiply(ratioRemaining).setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
-        rev = MoneyMath.add(rev, activeLineRev)
-        cost = MoneyMath.add(cost, activeLineCost)
+        // (DINERO) lineTotalBase/lineCostBase ya quedan netos de la
+        // devolución al registrarla (returnSaleItem los reduce): la
+        // proporción restante los restaba por segunda vez y la
+        // rentabilidad salía por debajo de la real.
+        rev = MoneyMath.add(rev, line.lineTotalBase)
+        cost = MoneyMath.add(cost, line.lineCostBase)
         netBaseQty = netBaseQty.add(line.baseQuantityDeducted.subtract(line.returnedBaseQuantity).max(BigDecimal.ZERO))
       }
 

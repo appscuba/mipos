@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -71,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -154,7 +156,7 @@ fun SetupScreen(
         ) {
           Box(modifier = Modifier.fillMaxWidth().height(176.dp)) {
             Image(
-              painter = painterResource(id = R.drawable.img_store_onboarding_1795445355086),
+              painter = painterResource(id = R.drawable.img_store_onboarding),
               contentDescription = "Ilustración de gestión comercial",
               modifier = Modifier.fillMaxSize(),
               contentScale = ContentScale.Crop,
@@ -240,7 +242,7 @@ fun SetupScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.themeMode == ThemeMode.DARK,
                 onClick = { viewModel.selectThemeMode(ThemeMode.DARK) },
-                label = { Text("Oscuro") },
+                label = { Text("Oscuro", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.DarkMode, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.testTag("setup_theme_dark"),
               )
@@ -248,7 +250,7 @@ fun SetupScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.themeMode == ThemeMode.LIGHT,
                 onClick = { viewModel.selectThemeMode(ThemeMode.LIGHT) },
-                label = { Text("Claro") },
+                label = { Text("Claro", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.LightMode, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.testTag("setup_theme_light"),
               )
@@ -329,7 +331,7 @@ fun SetupScreen(
                 FilterChip(
                   selected = state.businessType == type,
                   onClick = { viewModel.updateBusinessType(type) },
-                  label = { Text(type) },
+                  label = { Text(type, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                   ),
@@ -372,7 +374,7 @@ fun SetupScreen(
                   colors = SelectedGreenChipColors(),
                   selected = state.primaryCurrency == code,
                   onClick = { viewModel.updatePrimaryCurrency(code) },
-                  label = { Text(code) },
+                  label = { Text(code, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
               }
             }
@@ -486,7 +488,7 @@ fun SetupScreen(
           ),
           modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 54.dp)
             .testTag("setup_submit_button"),
         ) {
           if (state.isSaving) {

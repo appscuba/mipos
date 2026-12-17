@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -305,7 +306,7 @@ fun PurchaseFormDialog(
               onClick = { showQuickSupplierDialog = true },
               shape = RoundedCornerShape(10.dp),
               modifier = Modifier
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .testTag("purchase_quick_supplier_btn"),
             ) {
               Icon(Icons.Filled.PersonAdd, contentDescription = "Crear proveedor rápido", modifier = Modifier.size(18.dp))
@@ -370,7 +371,7 @@ fun PurchaseFormDialog(
                       MoneyMath.formatQuantity(rate.rateToBase)
                     }
                   },
-                  label = { Text("${rate.currencyCode} (${MoneyMath.formatQuantity(rate.rateToBase)})") },
+                  label = { Text("${rate.currencyCode} (${MoneyMath.formatQuantity(rate.rateToBase)})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   modifier = Modifier.testTag("purchase_currency_${rate.currencyCode}"),
                 )
               }
@@ -496,7 +497,7 @@ fun PurchaseFormDialog(
                   shape = RoundedCornerShape(10.dp),
                   modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("purchase_add_line_button"),
                 ) {
                   Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -597,7 +598,7 @@ fun PurchaseFormDialog(
                 colors = SelectedGreenChipColors(),
                 selected = paymentMethod == code,
                 onClick = { paymentMethod = code },
-                label = { Text(label) },
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }
@@ -613,7 +614,7 @@ fun PurchaseFormDialog(
                     paidAmountText = MoneyMath.formatQuantity(totalOriginal.divide(BigDecimal("2"), 2, RoundingMode.HALF_UP))
                   }
                 },
-                label = { Text(mode.label) },
+                label = { Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("purchase_pay_mode_${mode.name}"),
               )
             }
@@ -685,7 +686,7 @@ fun PurchaseFormDialog(
           OutlinedButton(
             onClick = onDismiss,
             shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
           ) {
             Text("Cancelar")
           }
@@ -722,7 +723,7 @@ fun PurchaseFormDialog(
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier
               .weight(1.4f)
-              .height(48.dp)
+              .heightIn(min = 48.dp)
               .testTag("purchase_confirm_button"),
           ) {
             Text("Confirmar Compra", fontWeight = FontWeight.SemiBold)

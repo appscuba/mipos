@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -202,7 +203,7 @@ fun HistoryScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.statusFilter == filter,
                 onClick = { viewModel.selectFilter(filter) },
-                label = { Text(filter.label) },
+                label = { Text(filter.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }
@@ -396,7 +397,7 @@ private fun SaleDetailDialog(
         OutlinedButton(
           onClick = onShowReceipt,
           shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sale_detail_receipt_btn"),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sale_detail_receipt_btn"),
         ) {
           Icon(Icons.Filled.Receipt, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(6.dp))
@@ -470,7 +471,7 @@ private fun SaleDetailDialog(
             Text(returnError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
           }
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { returningDetail = null }, modifier = Modifier.weight(1f).height(48.dp)) {
+            OutlinedButton(onClick = { returningDetail = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
               Text("Cancelar")
             }
             Button(
@@ -484,7 +485,7 @@ private fun SaleDetailDialog(
                 }
               },
               enabled = !isSaving,
-              modifier = Modifier.weight(1f).height(48.dp).testTag("sale_return_confirm_button"),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("sale_return_confirm_button"),
             ) {
               Text("Confirmar")
             }
@@ -515,7 +516,7 @@ private fun SaleDetailDialog(
             onClick = { onAnnulSale(annulReason) },
             enabled = !isSaving,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("sale_annul_confirm_button"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("sale_annul_confirm_button"),
           ) {
             Text("Confirmar Anulación No Destructiva")
           }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -39,7 +40,7 @@ fun ExportFormatDialog(
         Text("Elige el formato del archivo:")
         OutlinedButton(
           onClick = onExcel,
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_format_excel"),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export_format_excel"),
         ) {
           Icon(Icons.Filled.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(8.dp))
@@ -47,7 +48,7 @@ fun ExportFormatDialog(
         }
         OutlinedButton(
           onClick = onPdf,
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_format_pdf"),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("export_format_pdf"),
         ) {
           Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(8.dp))

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -145,7 +146,7 @@ fun ReportsScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.selectedPreset == preset && state.customRangeMillis == null,
                 onClick = { viewModel.selectPreset(preset) },
-                label = { Text(preset.label) },
+                label = { Text(preset.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("report_preset_${preset.name.lowercase()}"),
               )
             }
@@ -318,7 +319,7 @@ fun ReportsHeader(
     if (hasReport) {
       OutlinedButton(
         onClick = onExportClick,
-        modifier = Modifier.height(48.dp).testTag("reports_share_button"),
+        modifier = Modifier.heightIn(min = 48.dp).testTag("reports_share_button"),
       ) {
         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))

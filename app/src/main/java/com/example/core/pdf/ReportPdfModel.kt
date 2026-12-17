@@ -171,6 +171,7 @@ object ReportPdfModel {
     details: List<SaleDetailEntity>,
     payments: List<PaymentEntity>,
     customerName: String?,
+    attendedByLabel: String? = null,
     gramsPerPound: BigDecimal = UnitConverter.GRAMS_PER_POUND,
     logoPath: String? = logoPathFromUri(business?.logoUri),
   ): PdfDocumentModel {
@@ -185,6 +186,8 @@ object ReportPdfModel {
     headerLines += "Comprobante: ${sale.receiptNumber}"
     headerLines += "Fecha: $dateStr"
     headerLines += "Cliente: ${customerName ?: "Cliente al contado"}"
+    // (DINERO) Quién atendió la venta, desde el usuario guardado.
+    attendedByLabel?.takeIf { it.isNotBlank() }?.let { headerLines += "Atendido por: $it" }
     if (sale.status == "ANNULLED") headerLines += "ESTADO: ANULADA"
     if (sale.status == "PARTIALLY_RETURNED") headerLines += "ESTADO: DEVOLUCIÓN PARCIAL"
 

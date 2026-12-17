@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.core.security.BackupCrypto
 import com.example.core.security.BackupFileEnvelope
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.repository.BackupRepository
@@ -34,6 +35,8 @@ data class BackupsUiState(
   val lastRestoreSummary: RestoreSummary? = null,
   val isBusy: Boolean = false,
   val feedbackMessage: String? = null,
+  /** (1.3.23) Fecha de la copia previa a la última restauración, si existe. */
+  val preRestoreBackupAt: Long = 0L,
 )
 
 class BackupsViewModel(
@@ -49,6 +52,7 @@ class BackupsViewModel(
   private val lastRestoreSummary = MutableStateFlow<RestoreSummary?>(null)
   private val isBusy = MutableStateFlow(false)
   private val feedbackMessage = MutableStateFlow<String?>(null)
+  private val preRestoreBackupAt = MutableStateFlow(0L)
 
   val uiState: StateFlow<BackupsUiState> = combine(
     businessIdFlow,
@@ -59,6 +63,7 @@ class BackupsViewModel(
     lastRestoreSummary,
     isBusy,
     feedbackMessage,
+    preRestoreBackupAt,
   ) { values ->
     val bizId = values[0] as Long
     val workspace = values[1] as com.example.data.repository.BusinessWorkspaceSnapshot
@@ -68,6 +73,7 @@ class BackupsViewModel(
     val summary = values[5] as RestoreSummary?
     val busy = values[6] as Boolean
     val msg = values[7] as String?
+    val preRestoreAt = values[8] as Long
 
     BackupsUiState(
       businessId = bizId,
@@ -79,6 +85,7 @@ class BackupsViewModel(
       lastRestoreSummary = summary,
       isBusy = busy,
       feedbackMessage = msg,
+      preRestoreBackupAt = preRestoreAt,
     )
   }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
@@ -178,8 +185,19 @@ class BackupsViewModel(
       isBusy.value = true
       try {
         val bytes = withContext(Dispatchers.IO) {
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("No se pudo leer el archivo seleccionado.")
+          context.contentResolver.openInputStream(uri)?.use { input ->
+            val buffer = ByteArray(BackupCrypto.MAX_BACKUP_BYTES + 1)
+            var total = 0
+            while (true) {
+              val read = input.read(buffer, total, buffer.size - total)
+              if (read < 0) break
+              total += read
+              if (total > BackupCrypto.MAX_BACKUP_BYTES) {
+                error("El archivo de respaldo es demasiado grande.")
+              }
+            }
+            buffer.copyOf(total)
+          } ?: error("No se pudo leer el archivo seleccionado.")
         }
         val envelope = backupRepository.inspectBackup(bytes)
         pendingRestoreBytes.value = bytes
@@ -220,6 +238,55 @@ class BackupsViewModel(
         feedbackMessage.value = "Respaldo completo restaurado: ${summary.businessName} (${summary.usersCount} usu., ${summary.productsCount} prod., ${summary.salesCount} ventas)" + missingNote
       } catch (e: Exception) {
         feedbackMessage.value = e.message ?: "No se pudo restaurar el respaldo."
+      } finally {
+        isBusy.value = false
+      }
+    }
+  }
+
+
+  /** (1.3.23) Busca la copia previa a restaurar más reciente en el teléfono. */
+  fun refreshPreRestoreBackup(context: Context) {
+    viewModelScope.launch {
+      val latest = withContext(Dispatchers.IO) {
+        File(context.filesDir, "auto_backups")
+          .listFiles()
+          ?.filter { it.isFile && it.name.startsWith("pre_restore_") && it.name.endsWith(".gcbk") }
+          ?.maxByOrNull { it.lastModified() }
+      }
+      preRestoreBackupAt.value = latest?.lastModified() ?: 0L
+    }
+  }
+
+  /** (1.3.23) Restaura la copia previa (deshacer la última restauración). */
+  fun restorePreRestoreBackup(context: Context) {
+    val bizId = uiState.value.businessId
+    viewModelScope.launch {
+      isBusy.value = true
+      try {
+        val file = withContext(Dispatchers.IO) {
+          File(context.filesDir, "auto_backups")
+            .listFiles()
+            ?.filter { it.isFile && it.name.startsWith("pre_restore_") && it.name.endsWith(".gcbk") }
+            ?.maxByOrNull { it.lastModified() }
+            ?: error("No hay copia previa guardada en este teléfono.")
+        }
+        val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+        val summary = withContext(Dispatchers.IO) {
+          backupRepository.restoreEncryptedBackup(
+            context = context,
+            fileBytes = bytes,
+            passphrase = null,
+            currentBusinessId = bizId,
+            actorUserId = currentUserIdProvider(),
+          )
+        }
+        lastRestoreSummary.value = summary
+        feedbackMessage.value =
+          "Copia previa restaurada: ${summary.businessName} (${summary.productsCount} prod., ${summary.salesCount} ventas)"
+        refreshPreRestoreBackup(context)
+      } catch (e: Exception) {
+        feedbackMessage.value = e.message ?: "No se pudo restaurar la copia previa."
       } finally {
         isBusy.value = false
       }

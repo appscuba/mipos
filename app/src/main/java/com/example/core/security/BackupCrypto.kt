@@ -1,12 +1,16 @@
 package com.example.core.security
 
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
@@ -23,10 +27,18 @@ data class BackupFileEnvelope(
   val ivBase64: String,
   val payloadSha256: String,
   val cipherTextBase64: String,
+  /** (1.3.23) Iteraciones PBKDF2 usadas; los respaldos viejos no traen el campo y valen 10.000. */
+  val kdfIterations: Int = LEGACY_PBKDF2_ITERATIONS,
+  /** (1.3.23) "passphrase", "device" (clave del teléfono) o "standard" (respaldos viejos sin contraseña). */
+  val keySource: String = KEY_SOURCE_PASSPHRASE,
 ) {
   companion object {
     const val MAGIC_HEADER = "GESTOR_COMERCIAL_BACKUP_V1"
-    const val CURRENT_SCHEMA_VERSION = 1
+    const val CURRENT_SCHEMA_VERSION = 2
+    const val LEGACY_PBKDF2_ITERATIONS = 10_000
+    const val KEY_SOURCE_PASSPHRASE = "passphrase"
+    const val KEY_SOURCE_DEVICE = "device"
+    const val KEY_SOURCE_STANDARD = "standard"
   }
 }
 
@@ -36,7 +48,9 @@ data class BackupFileEnvelope(
  */
 object BackupCrypto {
   private const val STANDARD_BACKUP_SECRET = "GestorComercial-Offline-Portable-Key-2026"
-  private const val PBKDF2_ITERATIONS = 10_000
+  private const val PBKDF2_ITERATIONS = 210_000
+  private const val DEVICE_KEY_ALIAS = "stockplus_auto_backup_key"
+  const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
   private const val KEY_LENGTH_BITS = 256
   private const val GCM_TAG_BITS = 128
 
@@ -49,13 +63,16 @@ object BackupCrypto {
     passphrase: String?,
   ): ByteArray {
     val cleanPass = passphrase?.trim().orEmpty()
-    val requiresPassphrase = cleanPass.isNotEmpty()
-    val secretChars = (if (requiresPassphrase) cleanPass else STANDARD_BACKUP_SECRET).toCharArray()
+    require(cleanPass.length >= 6) {
+      "El respaldo exportado necesita una contraseña de al menos 6 caracteres."
+    }
+    val requiresPassphrase = true
+    val secretChars = cleanPass.toCharArray()
 
     val salt = ByteArray(16).also { secureRandom.nextBytes(it) }
     val iv = ByteArray(12).also { secureRandom.nextBytes(it) }
 
-    val keySpec = deriveKey(secretChars, salt)
+    val keySpec = deriveKey(secretChars, salt, PBKDF2_ITERATIONS)
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.ENCRYPT_MODE, keySpec, GCMParameterSpec(GCM_TAG_BITS, iv))
 
@@ -71,11 +88,63 @@ object BackupCrypto {
       ivBase64 = encoder.encodeToString(iv),
       payloadSha256 = checksum,
       cipherTextBase64 = encoder.encodeToString(cipherBytes),
+      kdfIterations = PBKDF2_ITERATIONS,
+      keySource = BackupFileEnvelope.KEY_SOURCE_PASSPHRASE,
     )
     return json.encodeToString(envelope).toByteArray(Charsets.UTF_8)
   }
 
+
+  /**
+   * (1.3.23) Cifra con una clave AES del AndroidKeyStore de ESTE
+   * teléfono: las copias automáticas y la previa a restaurar ya no
+   * dependen de un secreto dentro del APK. Solo se pueden abrir en
+   * este dispositivo (para llevar el respaldo a otro, exportar con
+   * contraseña).
+   */
+  fun encryptBackupDeviceBound(plaintextJson: String, businessName: String): ByteArray {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, deviceKey())
+    val iv = cipher.iv
+    val plainBytes = plaintextJson.toByteArray(Charsets.UTF_8)
+    val cipherBytes = cipher.doFinal(plainBytes)
+    val encoder = Base64.getEncoder()
+    val envelope = BackupFileEnvelope(
+      businessName = businessName,
+      requiresPassphrase = false,
+      saltBase64 = "",
+      ivBase64 = encoder.encodeToString(iv),
+      payloadSha256 = sha256Hex(plainBytes),
+      cipherTextBase64 = encoder.encodeToString(cipherBytes),
+      kdfIterations = 0,
+      keySource = BackupFileEnvelope.KEY_SOURCE_DEVICE,
+    )
+    return json.encodeToString(envelope).toByteArray(Charsets.UTF_8)
+  }
+
+  private fun deviceKey(): javax.crypto.SecretKey {
+    val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    (keyStore.getEntry(DEVICE_KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
+      return it.secretKey
+    }
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    generator.init(
+      KeyGenParameterSpec.Builder(
+        DEVICE_KEY_ALIAS,
+        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+      )
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(256)
+        .build(),
+    )
+    return generator.generateKey()
+  }
+
   fun inspectEnvelope(fileBytes: ByteArray): BackupFileEnvelope {
+    require(fileBytes.size in 1..MAX_BACKUP_BYTES) {
+      "El archivo de respaldo es demasiado grande o está vacío."
+    }
     val raw = try {
       fileBytes.toString(Charsets.UTF_8)
     } catch (e: Exception) {
@@ -102,23 +171,36 @@ object BackupCrypto {
       throw IllegalArgumentException("Este respaldo está protegido con contraseña. Ingrésala para continuar.")
     }
 
-    val secretChars = if (envelope.requiresPassphrase) {
-      cleanPass.toCharArray()
-    } else {
-      STANDARD_BACKUP_SECRET.toCharArray()
-    }
-
     val decoder = Base64.getDecoder()
-    val salt = decoder.decode(envelope.saltBase64)
     val iv = decoder.decode(envelope.ivBase64)
     val cipherBytes = decoder.decode(envelope.cipherTextBase64)
 
     val plainBytes = try {
-      val keySpec = deriveKey(secretChars, salt)
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-      cipher.init(Cipher.DECRYPT_MODE, keySpec, GCMParameterSpec(GCM_TAG_BITS, iv))
+      if (envelope.keySource == BackupFileEnvelope.KEY_SOURCE_DEVICE) {
+        cipher.init(Cipher.DECRYPT_MODE, deviceKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+      } else {
+        // Respaldos viejos sin contraseña usaban el secreto estándar;
+        // se siguen pudiendo restaurar, pero ya no se crean nuevos así.
+        val secretChars = if (envelope.requiresPassphrase) {
+          cleanPass.toCharArray()
+        } else {
+          STANDARD_BACKUP_SECRET.toCharArray()
+        }
+        val salt = decoder.decode(envelope.saltBase64)
+        val iterations = envelope.kdfIterations.takeIf { it > 0 }
+          ?: BackupFileEnvelope.LEGACY_PBKDF2_ITERATIONS
+        val keySpec = deriveKey(secretChars, salt, iterations)
+        cipher.init(Cipher.DECRYPT_MODE, keySpec, GCMParameterSpec(GCM_TAG_BITS, iv))
+      }
       cipher.doFinal(cipherBytes)
     } catch (e: Exception) {
+      if (envelope.keySource == BackupFileEnvelope.KEY_SOURCE_DEVICE) {
+        throw IllegalArgumentException(
+          "Esta copia automática solo se puede abrir en el teléfono donde se creó.",
+          e,
+        )
+      }
       throw IllegalArgumentException("Contraseña incorrecta o archivo de respaldo alterado.", e)
     }
 
@@ -129,9 +211,9 @@ object BackupCrypto {
     return plainBytes.toString(Charsets.UTF_8)
   }
 
-  private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
+  private fun deriveKey(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {
     val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-    val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS)
+    val spec = PBEKeySpec(password, salt, iterations, KEY_LENGTH_BITS)
     val tmp = factory.generateSecret(spec)
     return SecretKeySpec(tmp.encoded, "AES")
   }

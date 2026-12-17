@@ -262,7 +262,7 @@ fun PosScreen(
                     disabledContainerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f),
                     disabledContentColor = Color.White.copy(alpha = 0.75f),
                   ),
-                  modifier = Modifier.height(48.dp).testTag("pos_open_cart_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("pos_open_cart_button"),
                 ) {
                   Icon(Icons.Filled.ShoppingCart, contentDescription = null, modifier = Modifier.size(18.dp))
                   Spacer(Modifier.width(8.dp))
@@ -461,12 +461,12 @@ private fun PosCatalogPane(
           tonalElevation = 2.dp,
           modifier = Modifier
             .weight(1f)
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onOpenCustomerPicker)
             .testTag("pos_bar_customer_selector"),
         ) {
           Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
@@ -506,7 +506,7 @@ private fun PosCatalogPane(
           onClick = onOpenQuickCustomer,
           shape = RoundedCornerShape(12.dp),
           contentPadding = PaddingValues(horizontal = 12.dp),
-          modifier = Modifier.height(48.dp).testTag("pos_bar_quick_customer_btn"),
+          modifier = Modifier.heightIn(min = 48.dp).testTag("pos_bar_quick_customer_btn"),
         ) {
           Icon(Icons.Filled.PersonAdd, contentDescription = "Nuevo cliente rápido", modifier = Modifier.size(18.dp))
         }
@@ -521,7 +521,7 @@ private fun PosCatalogPane(
               colors = SelectedGreenChipColors(),
               selected = state.selectedCategoryId == null,
               onClick = { onSelectCategory(null) },
-              label = { Text("Todas") },
+              label = { Text("Todas", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
           items(state.categories, key = { it.id }) { cat ->
@@ -529,7 +529,7 @@ private fun PosCatalogPane(
               colors = SelectedGreenChipColors(),
               selected = state.selectedCategoryId == cat.id,
               onClick = { onSelectCategory(if (state.selectedCategoryId == cat.id) null else cat.id) },
-              label = { Text(cat.name) },
+              label = { Text(cat.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -675,7 +675,7 @@ private fun PosProductCard(
           Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
               onClick = onQuickDecrement,
-              modifier = Modifier.size(42.dp).testTag("pos_quick_dec_${product.id}"),
+              modifier = Modifier.size(48.dp).testTag("pos_quick_dec_${product.id}"),
             ) {
               Icon(Icons.Filled.Remove, contentDescription = "Quitar uno", modifier = Modifier.size(18.dp))
             }
@@ -688,7 +688,7 @@ private fun PosProductCard(
             )
             IconButton(
               onClick = onQuickAdd,
-              modifier = Modifier.size(42.dp).testTag("pos_quick_inc_${product.id}"),
+              modifier = Modifier.size(48.dp).testTag("pos_quick_inc_${product.id}"),
             ) {
               Icon(Icons.Filled.Add, contentDescription = "Agregar otro", modifier = Modifier.size(18.dp))
             }
@@ -703,7 +703,7 @@ private fun PosProductCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.primary,
           ),
-          modifier = Modifier.height(42.dp).testTag("pos_quick_add_${product.id}"),
+          modifier = Modifier.heightIn(min = 48.dp).testTag("pos_quick_add_${product.id}"),
         ) {
           Text(quickButtonLabel, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
@@ -772,7 +772,7 @@ private fun PosCustomerPickerDialog(
         OutlinedButton(
           onClick = { onSelectCustomer(null) },
           shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pos_customer_walkin_btn"),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pos_customer_walkin_btn"),
         ) {
           Text(
             text = if (selectedCustomerId == null) "✓ Cliente al contado (Activo)" else "Cliente al contado",
@@ -828,7 +828,7 @@ private fun PosCustomerPickerDialog(
           Button(
             onClick = onCreateNewClick,
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.height(48.dp).testTag("pos_picker_new_customer_btn"),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("pos_picker_new_customer_btn"),
           ) {
             Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))

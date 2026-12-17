@@ -335,7 +335,7 @@ class Phase8BackupAndRestoreTest {
     // Export full backup
     val backupBytes = backupRepo.exportEncryptedBackup(
       businessId = businessId,
-      passphrase = null,
+      passphrase = "clave123",
       actorUserId = clerkId,
       context = context,
     )
@@ -351,7 +351,7 @@ class Phase8BackupAndRestoreTest {
     val summary = backupRepo.restoreEncryptedBackup(
       context = context,
       fileBytes = backupBytes,
-      passphrase = null,
+      passphrase = "clave123",
       currentBusinessId = 0L,
       actorUserId = null,
     )

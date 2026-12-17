@@ -4,9 +4,6 @@ import android.app.Application
 import android.content.Context
 import com.example.data.backup.AutoBackupScheduler
 import com.example.data.local.db.AppDatabase
-import com.example.data.license.LicenseRepository
-import com.example.data.license.LicenseValidator
-import com.example.data.license.NetworkChecker
 import com.example.data.preferences.AppPreferencesDataStore
 import com.example.data.rates.RateSyncRepository
 import com.example.data.rates.RatesSyncScheduler
@@ -18,19 +15,17 @@ import com.example.data.repository.PurchaseRepository
 import com.example.data.repository.ReportsRepository
 import com.example.data.repository.SaleRepository
 import com.example.data.repository.SecurityRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
   val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
   val preferences: AppPreferencesDataStore by lazy { AppPreferencesDataStore(context) }
-  // Se conserva la dependencia para compatibilidad interna; no se inicializa ni se usa como requisito de acceso.
-  val licenseRepository: LicenseRepository by lazy {
-    LicenseRepository(preferences, LicenseValidator(networkChecker = NetworkChecker(context)))
-  }
   val rateSyncRepository: RateSyncRepository by lazy {
     RateSyncRepository(
       businessRepository = businessRepository,
       preferences = preferences,
-      isLicensed = { true },
     )
   }
   val ratesSyncScheduler: RatesSyncScheduler by lazy { RatesSyncScheduler(context) }
@@ -75,5 +70,9 @@ class GestorComercialApp : Application() {
     // (1.3.17) Copia automática diaria: es idempotente (KEEP) y no
     // necesita red; si WorkManager no está listo, no tumba el arranque.
     container.autoBackupScheduler.schedule()
+    // (1.3.23) Limpieza de claves del antiguo sistema de licencias.
+    CoroutineScope(Dispatchers.IO).launch {
+      runCatching { container.preferences.clearLegacyLicenseData() }
+    }
   }
 }

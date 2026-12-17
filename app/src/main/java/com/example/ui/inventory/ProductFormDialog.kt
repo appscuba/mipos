@@ -422,7 +422,7 @@ fun ProductFormDialog(
                     onClick = { withCamera("photo") { launchCameraPhoto() } },
                     enabled = !isCopyingPhoto,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.height(44.dp).testTag("product_photo_camera_button"),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("product_photo_camera_button"),
                   ) {
                     Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -432,7 +432,7 @@ fun ProductFormDialog(
                     onClick = { galleryLauncher.launch("image/*") },
                     enabled = !isCopyingPhoto,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.height(44.dp).testTag("product_photo_gallery_button"),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("product_photo_gallery_button"),
                   ) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -461,7 +461,7 @@ fun ProductFormDialog(
                       removePhoto = true
                     },
                     enabled = !isCopyingPhoto,
-                    modifier = Modifier.height(40.dp).testTag("product_photo_remove_button"),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("product_photo_remove_button"),
                   ) {
                     Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
@@ -483,7 +483,7 @@ fun ProductFormDialog(
                   colors = SelectedGreenChipColors(),
                   selected = selectedCategoryId == cat.id,
                   onClick = { selectedCategoryId = cat.id },
-                  label = { Text(cat.name) },
+                  label = { Text(cat.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
               }
             }
@@ -523,7 +523,7 @@ fun ProductFormDialog(
                   }
                 },
                 enabled = !isEditing,
-                label = { Text(entry.label) },
+                label = { Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("product_modality_${entry.code}"),
               )
             }
@@ -544,7 +544,7 @@ fun ProductFormDialog(
                   colors = SelectedGreenChipColors(),
                   selected = defaultSaleUnit == code,
                   onClick = { defaultSaleUnit = code },
-                  label = { Text(label) },
+                  label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
               }
             }
@@ -728,7 +728,7 @@ fun ProductFormDialog(
                       colors = SelectedGreenChipColors(),
                       selected = presUnitOption == unit,
                       onClick = { presUnitOption = unit },
-                      label = { Text(unit) },
+                      label = { Text(unit, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                       modifier = Modifier.testTag("pres_unit_$unit"),
                     )
                   }
@@ -808,7 +808,7 @@ fun ProductFormDialog(
                   }
                 },
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("pres_add_button"),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("pres_add_button"),
               ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -865,7 +865,7 @@ fun ProductFormDialog(
                   colors = SelectedGreenChipColors(),
                   selected = initialUnitOption == opt,
                   onClick = { initialUnitOption = opt },
-                  label = { Text(opt) },
+                  label = { Text(opt, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   modifier = Modifier.testTag("initial_unit_$opt"),
                 )
               }
@@ -934,7 +934,7 @@ fun ProductFormDialog(
         ) {
           TextButton(
             onClick = onDismiss,
-            modifier = Modifier.height(48.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
           ) {
             Text("Cancelar")
           }
@@ -950,7 +950,8 @@ fun ProductFormDialog(
                 return@Button
               }
               val price = MoneyMath.parseMoneyOrNull(salePriceText)
-              val cost = if (avgCostText.isBlank()) MoneyMath.ZERO else MoneyMath.parseMoneyOrNull(avgCostText)
+              // (DINERO) El costo va a 4 decimales: parsearlo como dinero lo redondeaba a 2 al editar.
+              val cost = if (avgCostText.isBlank()) MoneyMath.ZERO else MoneyMath.parseDecimalOrNull(avgCostText)
               val initQty = if (initialStockText.isBlank()) BigDecimal.ZERO else MoneyMath.parseDecimalOrNull(initialStockText)
               val lowThreshold = if (lowStockText.isBlank()) BigDecimal.ZERO else MoneyMath.parseDecimalOrNull(lowStockText)
               val wholesalePrice = if (wholesalePriceText.isBlank()) null else MoneyMath.parseMoneyOrNull(wholesalePriceText)
@@ -1020,7 +1021,7 @@ fun ProductFormDialog(
             },
             shape = RoundedCornerShape(10.dp),
             enabled = !isCopyingPhoto,
-            modifier = Modifier.height(48.dp).testTag("product_save_button"),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("product_save_button"),
           ) {
             Text("Guardar")
           }

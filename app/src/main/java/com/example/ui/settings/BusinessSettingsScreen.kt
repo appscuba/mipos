@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -69,6 +71,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,6 +101,7 @@ fun BusinessSettingsScreen(
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val scope = rememberCoroutineScope()
   var showResetWarningDialog by remember { mutableStateOf(false) }
+  var showPrivacyDialog by remember { mutableStateOf(false) }
   val picker = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.PickVisualMedia(),
   ) { uri: Uri? ->
@@ -139,21 +143,21 @@ fun BusinessSettingsScreen(
               colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.DARK,
               onClick = { viewModel.setThemeMode(ThemeMode.DARK) },
-              label = { Text("Oscuro") },
+              label = { Text("Oscuro", maxLines = 1, overflow = TextOverflow.Ellipsis) },
               modifier = Modifier.testTag("settings_theme_dark"),
             )
             FilterChip(
               colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.LIGHT,
               onClick = { viewModel.setThemeMode(ThemeMode.LIGHT) },
-              label = { Text("Claro") },
+              label = { Text("Claro", maxLines = 1, overflow = TextOverflow.Ellipsis) },
               modifier = Modifier.testTag("settings_theme_light"),
             )
             FilterChip(
               colors = SelectedGreenChipColors(),
               selected = state.themeMode == ThemeMode.SYSTEM,
               onClick = { viewModel.setThemeMode(ThemeMode.SYSTEM) },
-              label = { Text("Sistema") },
+              label = { Text("Sistema", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -316,7 +320,7 @@ fun BusinessSettingsScreen(
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
           .fillMaxWidth()
-          .height(52.dp)
+          .heightIn(min = 52.dp)
           .testTag("settings_save_button"),
       ) {
         if (state.isSaving) {
@@ -435,7 +439,7 @@ fun BusinessSettingsScreen(
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             modifier = Modifier
               .fillMaxWidth()
-              .height(48.dp)
+              .heightIn(min = 48.dp)
               .testTag("settings_reset_system_button"),
           ) {
             Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -525,6 +529,44 @@ fun BusinessSettingsScreen(
         }
       }
 
+
+      // Privacidad (1.3.23): política dentro de la app, sin salir a la web.
+      Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.testTag("settings_privacy_row"),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { showPrivacyDialog = true }
+            .padding(16.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Column {
+              Text("Privacidad", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+              Text(
+                "Qué datos guarda Stock+ y qué tráfico de red usa",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+          Icon(
+            Icons.Filled.ChevronRight,
+            contentDescription = "Ver política de privacidad",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
       Spacer(Modifier.height(16.dp))
 
       Text(
@@ -535,6 +577,49 @@ fun BusinessSettingsScreen(
         modifier = Modifier.fillMaxWidth().testTag("settings_app_version"),
       )
     }
+  }
+
+
+  if (showPrivacyDialog) {
+    AlertDialog(
+      onDismissRequest = { showPrivacyDialog = false },
+      modifier = Modifier.testTag("settings_privacy_dialog"),
+      title = { Text("Política de privacidad de Stock+") },
+      text = {
+        Column(
+          modifier = Modifier.verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            "Tus datos son tuyos. Stock+ guarda la información de tu negocio (productos, ventas, compras, clientes, deudas, caja, gastos, usuarios y configuración) solo en este teléfono, en su base de datos local. No hay cuentas en la nube ni servidores de PedritoTech con tus datos.",
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            "Tráfico de red: la app solo se conecta para dos cosas opcionales: consultar las tasas de referencia de elTOQUE (si activas la actualización de tasas) y comprobar si hay una versión nueva en pedritotech.cu (una vez al día). En ninguna de las dos se envían datos de tu negocio.",
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            "Sin analítica ni rastreo: Stock+ no incluye publicidad, ni herramientas de medición, ni comparte datos con terceros. La cámara se usa solo para escanear códigos de barras cuando tú lo pides.",
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            "Respaldos: el archivo .gcbk que exportas va cifrado con la contraseña que tú pones; guárdalo donde quieras y compártelo solo con quien tú decidas. La copia automática diaria se cifra con la clave de este teléfono y no sale de él. Los datos del negocio no se incluyen en la copia en la nube del sistema Android.",
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            "PIN: los PIN de usuario se guardan cifrados con PBKDF2, nunca en texto claro. Si borras la app o restableces el sistema desde Configuración, los datos se eliminan del teléfono.",
+            style = MaterialTheme.typography.bodySmall,
+          )
+          Text(
+            "Dudas: soporte en pedritotech.cu o por los contactos de esta pantalla. © 2026 Pedro Martínez Figueredo (PedritoTech).",
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showPrivacyDialog = false }) { Text("Cerrar") }
+      },
+    )
   }
 
   if (showResetWarningDialog) {

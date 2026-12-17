@@ -263,20 +263,32 @@ fun PosCartCheckoutContent(
     CheckoutPaymentMode.USD -> {
       val tenderedUsd = MoneyMath.parseMoneyOrNull(usdTenderedText) ?: MoneyMath.ZERO
       val tenderedBase = MoneyMath.convertToBase(tenderedUsd, usdRate)
-      val appliedUsd = if (tenderedBase > state.totalBase && usdRate > BigDecimal.ZERO) {
-        state.totalBase.divide(usdRate, MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
+      // (DINERO) Cobro exacto en USD: el exacto se redondea a
+      // centavos de USD y al reconvertirlo faltaban centavos de CUP
+      // que quedaban como deuda. Si se entrega el exacto (o más), el
+      // pago aplicado es el exacto con su tasa efectiva, que cubre
+      // el total sin deuda ni vuelto fantasma; el USD en billetes es
+      // efectivo físico del cajón (se arquea por moneda).
+      val coversTotal = exactUsdAmount > BigDecimal.ZERO && tenderedUsd >= exactUsdAmount
+      val appliedUsd = if (coversTotal) exactUsdAmount else tenderedUsd
+      val appliedRate = if (coversTotal) {
+        MoneyMath.exactForeignRate(state.totalBase, exactUsdAmount)
       } else {
-        tenderedUsd
+        usdRate
       }
-      val changeBase = tenderedBase.subtract(state.totalBase).max(MoneyMath.ZERO)
+      val changeBase = if (tenderedUsd > exactUsdAmount) {
+        tenderedBase.subtract(state.totalBase).max(MoneyMath.ZERO)
+      } else {
+        MoneyMath.ZERO
+      }
       val list = if (appliedUsd > BigDecimal.ZERO) {
         listOf(
           SalePaymentInput(
             paymentMethod = "USD",
             currencyCode = "USD",
             originalAmount = appliedUsd,
-            exchangeRateToBase = usdRate,
-            isPhysicalCash = false,
+            exchangeRateToBase = appliedRate,
+            isPhysicalCash = true,
             note = if (changeBase > BigDecimal.ZERO) {
               "Recibido ${MoneyMath.format(tenderedUsd, "USD")} • Devolver ${MoneyMath.format(changeBase, state.primaryCurrency)}"
             } else {
@@ -310,7 +322,15 @@ fun PosCartCheckoutContent(
               remainingToCover
             }
             if (cappedOriginal > BigDecimal.ZERO) {
-              applied.add(entry.copy(originalAmount = cappedOriginal))
+              // (DINERO) Igual que el cobro exacto en USD: la tasa
+              // efectiva hace que la parte aplicada cubra justo lo
+              // que faltaba, sin centavos de deuda por redondeo.
+              applied.add(
+                entry.copy(
+                  originalAmount = cappedOriginal,
+                  exchangeRateToBase = MoneyMath.exactForeignRate(remainingToCover, cappedOriginal),
+                ),
+              )
             }
             remainingToCover = MoneyMath.ZERO
           }
@@ -325,7 +345,7 @@ fun PosCartCheckoutContent(
     MoneyMath.add(acc, MoneyMath.convertToBase(p.originalAmount, p.exchangeRateToBase))
   }
   val changePreview = paymentCalc.changeBase
-  val pendingDebtPreview = MoneyMath.subtract(state.totalBase, paidBasePreview).max(MoneyMath.ZERO)
+  val pendingDebtPreview = MoneyMath.pendingAfterPayment(state.totalBase, paidBasePreview)
   val selectedCustomer = state.customers.firstOrNull { it.id == state.selectedCustomerId }
 
   if (state.cartItems.isEmpty()) {
@@ -406,7 +426,7 @@ fun PosCartCheckoutContent(
             onClick = { showQuickCustomerDialog = true },
             shape = RoundedCornerShape(10.dp),
             contentPadding = PaddingValues(horizontal = 12.dp),
-            modifier = Modifier.height(54.dp).testTag("pos_quick_customer_btn"),
+            modifier = Modifier.heightIn(min = 54.dp).testTag("pos_quick_customer_btn"),
           ) {
             Icon(Icons.Filled.PersonAdd, contentDescription = "Nuevo cliente rápido", modifier = Modifier.size(18.dp))
           }
@@ -492,13 +512,13 @@ fun PosCartCheckoutContent(
                 val exact = if (isUsdMode) exactUsdAmount else state.totalBase
                 onTenderedUpdate(MoneyMath.formatQuantity(exact))
               },
-              label = { Text("Exacto") },
+              label = { Text("Exacto", maxLines = 1, overflow = TextOverflow.Ellipsis) },
               modifier = Modifier.testTag("pos_tendered_chip_exact"),
             )
             quickBills.forEach { bill ->
               SuggestionChip(
                 onClick = { onTenderedUpdate(bill) },
-                label = { Text(if (isUsdMode) "$$bill" else bill) },
+                label = { Text(if (isUsdMode) "$$bill" else bill, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("pos_tendered_chip_$bill"),
               )
             }
@@ -520,7 +540,7 @@ fun PosCartCheckoutContent(
                       mixedMethod = code
                       if (code == "USD") mixedCurrency = "USD" else if (mixedCurrency == "USD" && code == "CASH") mixedCurrency = state.primaryCurrency
                     },
-                    label = { Text(label) },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
               }
@@ -542,7 +562,7 @@ fun PosCartCheckoutContent(
                     colors = SelectedGreenChipColors(),
                     selected = mixedCurrency == r.currencyCode,
                     onClick = { mixedCurrency = r.currencyCode },
-                    label = { Text("${r.currencyCode} (${MoneyMath.formatQuantity(r.rateToBase)})") },
+                    label = { Text("${r.currencyCode} (${MoneyMath.formatQuantity(r.rateToBase)})", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
               }
@@ -567,14 +587,14 @@ fun PosCartCheckoutContent(
                           currencyCode = mixedCurrency,
                           originalAmount = amt,
                           exchangeRateToBase = rate,
-                          isPhysicalCash = mixedMethod == "CASH",
+                          isPhysicalCash = MoneyMath.isPhysicalCashMethod(mixedMethod),
                         ),
                       )
                       mixedAmountText = ""
                     }
                   },
                   shape = RoundedCornerShape(10.dp),
-                  modifier = Modifier.height(52.dp).testTag("pos_mixed_add_button"),
+                  modifier = Modifier.heightIn(min = 52.dp).testTag("pos_mixed_add_button"),
                 ) {
                   Text("Agregar")
                 }
@@ -653,19 +673,19 @@ fun PosCartCheckoutContent(
                 }
                 IconButton(
                   onClick = { onUpdateQty(line.lineId, line.enteredQuantity.subtract(step)) },
-                  modifier = Modifier.size(40.dp),
+                  modifier = Modifier.size(48.dp),
                 ) {
                   Icon(Icons.Filled.Remove, contentDescription = "Disminuir cantidad", modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                   onClick = { onUpdateQty(line.lineId, line.enteredQuantity.add(step)) },
-                  modifier = Modifier.size(40.dp),
+                  modifier = Modifier.size(48.dp),
                 ) {
                   Icon(Icons.Filled.Add, contentDescription = "Aumentar cantidad", modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                   onClick = { onRemoveItem(line.lineId) },
-                  modifier = Modifier.size(40.dp),
+                  modifier = Modifier.size(48.dp),
                 ) {
                   Icon(
                     Icons.Filled.DeleteOutline,
@@ -810,7 +830,7 @@ fun PosCartCheckoutContent(
           onClick = {
             when {
               state.cartItems.isEmpty() -> errorText = "El carrito está vacío."
-              paidBasePreview > state.totalBase -> errorText = "El total pagado supera el total de la venta."
+              paidBasePreview > MoneyMath.add(state.totalBase, MoneyMath.CENT_TOLERANCE) -> errorText = "El total pagado supera el total de la venta."
               pendingDebtPreview > BigDecimal.ZERO && state.selectedCustomerId == null ->
                 errorText = "Selecciona un cliente para registrar el saldo a crédito."
               else -> {
@@ -823,7 +843,7 @@ fun PosCartCheckoutContent(
           shape = RoundedCornerShape(12.dp),
           modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .testTag("pos_confirm_sale_button"),
         ) {
           Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(19.dp))

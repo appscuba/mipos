@@ -35,8 +35,7 @@ data class CurrenciesUiState(
   val rates: List<ExchangeRateEntity> = emptyList(),
   val isSaving: Boolean = false,
   val feedbackMessage: String? = null,
-  // Tasas automáticas desde elTOQUE (función con licencia).
-  val licenseActive: Boolean = false,
+  // Tasas automáticas desde elTOQUE.
   val autoUpdateEnabled: Boolean = false,
   val isSyncing: Boolean = false,
   val lastSyncAt: Long = 0L,
@@ -55,21 +54,12 @@ class CurrenciesViewModel(
   private val currentUserIdProvider: () -> Long? = { null },
   private val preferences: AppPreferencesDataStore? = null,
   private val rateSyncRepository: RateSyncRepository? = null,
-  // Estado del plan de Stock+ (licencia activa) en esta rama.
-  private val licenseActiveFlow: Flow<Boolean> = flowOf(false),
   private val ratesSyncScheduler: RatesSyncScheduler? = null,
 ) : ViewModel() {
 
   private val isSaving = MutableStateFlow(false)
   private val feedbackMessage = MutableStateFlow<String?>(null)
   private val isSyncing = MutableStateFlow(false)
-  private val licenseActive = MutableStateFlow(false)
-
-  init {
-    viewModelScope.launch {
-      licenseActiveFlow.collect { licenseActive.value = it }
-    }
-  }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   private val domainFlow = businessIdFlow.flatMapLatest { bizId ->
@@ -97,16 +87,14 @@ class CurrenciesViewModel(
     val isSaving: Boolean,
     val feedbackMessage: String?,
     val isSyncing: Boolean,
-    val licenseActive: Boolean,
   )
 
   private val flagsFlow: Flow<RatesFlags> = combine(
     isSaving,
     feedbackMessage,
     isSyncing,
-    licenseActive,
-  ) { saving, msg, syncing, licensed ->
-    RatesFlags(saving, msg, syncing, licensed)
+  ) { saving, msg, syncing ->
+    RatesFlags(saving, msg, syncing)
   }
 
   val uiState: StateFlow<CurrenciesUiState> = combine(
@@ -119,7 +107,6 @@ class CurrenciesViewModel(
         isSaving = flags.isSaving,
         feedbackMessage = flags.feedbackMessage,
         isSyncing = flags.isSyncing,
-        licenseActive = flags.licenseActive,
         autoUpdateEnabled = prefs?.ratesAutoUpdateEnabled ?: false,
         lastSyncAt = prefs?.lastRatesSyncAt ?: 0L,
         lastSyncSource = prefs?.lastRatesSyncSource,
@@ -136,7 +123,6 @@ class CurrenciesViewModel(
         isSaving = flags.isSaving,
         feedbackMessage = flags.feedbackMessage,
         isSyncing = flags.isSyncing,
-        licenseActive = flags.licenseActive,
         autoUpdateEnabled = prefs?.ratesAutoUpdateEnabled ?: false,
         lastSyncAt = prefs?.lastRatesSyncAt ?: 0L,
         lastSyncSource = prefs?.lastRatesSyncSource,
@@ -169,7 +155,7 @@ class CurrenciesViewModel(
    * elTOQUE si ya se descargó (si no, se guarda la tasa escrita y
    * la próxima sincronización la pone al día). Sin la opción, el
    * comportamiento es el de siempre: precio fijo del usuario y
-   * elTOQUE ya no lo toca. Solo con licencia activa.
+   * elTOQUE ya no lo toca..
    */
   fun saveCurrencyRate(
     code: String,
@@ -185,9 +171,7 @@ class CurrenciesViewModel(
       isSaving.value = true
       try {
         val cleanCode = code.trim().uppercase()
-        val useEltoque = updateWithEltoque &&
-          uiState.value.licenseActive &&
-          cleanCode in ELTOQUE_RATE_CODES
+        val useEltoque = updateWithEltoque && cleanCode in ELTOQUE_RATE_CODES
         val effectiveRate = if (useEltoque) {
           uiState.value.eltoqueReferenceRates[cleanCode] ?: rateToBase
         } else {
@@ -241,15 +225,10 @@ class CurrenciesViewModel(
     }
   }
 
-  /** Actualización manual desde elTOQUE. Solo con licencia activa. */
+  /** Actualización manual desde elTOQUE. */
   fun refreshRatesNow() {
     val bizId = uiState.value.businessId
     if (bizId <= 0L) return
-    if (!uiState.value.licenseActive) {
-      feedbackMessage.value =
-        "La actualización desde elTOQUE requiere licencia activa."
-      return
-    }
     val repo = rateSyncRepository ?: run {
       feedbackMessage.value = "Actualización desde elTOQUE no disponible."
       return
@@ -265,8 +244,6 @@ class CurrenciesViewModel(
               "Referencia elTOQUE actualizada (${result.updatedCodes.joinToString(", ")}). Tus precios definidos no cambiaron."
             }
           }
-          RateSyncResult.LicenseRequired ->
-            feedbackMessage.value = "La actualización desde elTOQUE requiere licencia activa."
           RateSyncResult.NoNetwork ->
             feedbackMessage.value = "Sin conexión a internet. Se conservan las tasas manuales."
           is RateSyncResult.ServerRejected ->
@@ -284,13 +261,8 @@ class CurrenciesViewModel(
     }
   }
 
-  /** Activa/desactiva la actualización automática cada hora. Solo con licencia. */
+  /** Activa/desactiva la actualización automática cada hora. */
   fun setAutoUpdateEnabled(enabled: Boolean) {
-    if (enabled && !uiState.value.licenseActive) {
-      feedbackMessage.value =
-        "La actualización automática desde elTOQUE requiere licencia activa."
-      return
-    }
     viewModelScope.launch {
       preferences?.setRatesAutoUpdateEnabled(enabled)
       if (enabled) {
@@ -309,7 +281,6 @@ class CurrenciesViewModel(
     private val currentUserIdProvider: () -> Long? = { null },
     private val preferences: AppPreferencesDataStore? = null,
     private val rateSyncRepository: RateSyncRepository? = null,
-    private val licenseActiveFlow: Flow<Boolean> = flowOf(false),
     private val ratesSyncScheduler: RatesSyncScheduler? = null,
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
@@ -320,7 +291,6 @@ class CurrenciesViewModel(
         currentUserIdProvider,
         preferences,
         rateSyncRepository,
-        licenseActiveFlow,
         ratesSyncScheduler,
       ) as T
   }

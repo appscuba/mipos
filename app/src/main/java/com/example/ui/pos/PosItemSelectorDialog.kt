@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -220,7 +221,7 @@ fun PosItemSelectorDialog(
               OutlinedButton(
                 onClick = { qtyText = MoneyMath.formatQuantity(amount) },
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.height(40.dp).testTag("pos_fraction_${MoneyMath.formatQuantity(amount)}"),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("pos_fraction_${MoneyMath.formatQuantity(amount)}"),
               ) {
                 Text(label)
               }
@@ -240,7 +241,7 @@ fun PosItemSelectorDialog(
               OutlinedButton(
                 onClick = { qtyText = amount },
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.height(40.dp).testTag("pos_kg_fraction_$amount"),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("pos_kg_fraction_$amount"),
               ) {
                 Text(label)
               }
@@ -253,7 +254,7 @@ fun PosItemSelectorDialog(
               OutlinedButton(
                 onClick = { qtyText = gramsStr },
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.height(40.dp).testTag("pos_grams_$gramsStr"),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("pos_grams_$gramsStr"),
               ) {
                 Text("$gramsStr g")
               }
@@ -266,7 +267,7 @@ fun PosItemSelectorDialog(
               OutlinedButton(
                 onClick = { qtyText = countStr },
                 shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.height(40.dp),
+                modifier = Modifier.heightIn(min = 48.dp),
               ) {
                 Text(countStr)
               }

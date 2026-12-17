@@ -222,16 +222,29 @@ class CashRegisterViewModel(
     counts: Map<Int, Int>,
     notes: String,
     onSuccess: () -> Unit,
+  ) = closeSessionWithCashCounts(
+    sessionId = sessionId,
+    countsByCurrency = mapOf(uiState.value.primaryCurrency to counts),
+    notes = notes,
+    onSuccess = onSuccess,
+  )
+
+  /** (DINERO) Cierre con arqueo por moneda (CUP + USD físico). */
+  fun closeSessionWithCashCounts(
+    sessionId: Long,
+    countsByCurrency: Map<String, Map<Int, Int>>,
+    notes: String,
+    onSuccess: () -> Unit,
   ) {
     val bizId = uiState.value.businessId
     if (bizId <= 0L) return
     viewModelScope.launch {
       isSaving.value = true
       try {
-        val closed = financeRepository.closeCashSessionWithCount(
+        val closed = financeRepository.closeCashSessionWithCounts(
           businessId = bizId,
           sessionId = sessionId,
-          counts = counts,
+          countsByCurrency = countsByCurrency,
           notes = notes,
           userId = currentUserIdProvider(),
         )

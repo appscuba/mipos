@@ -1,7 +1,6 @@
 package com.example.data.preferences
 
 import android.content.Context
-import android.provider.Settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -16,7 +15,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.math.BigDecimal
-import java.security.MessageDigest
 
 data class UserPreferences(
   val themeMode: ThemeMode = ThemeMode.DARK,
@@ -43,14 +41,6 @@ data class UserPreferences(
    * precio efectivo es siempre el definido por el usuario.
    */
   val userDefinedRateCodes: Set<String> = emptySet(),
-  val installationId: String = "",
-  val licenseKey: String = "",
-  val licenseStatus: String = "",
-  val licenseExpiresAt: Long = 0L,
-  val lastLicenseValidation: Long = 0L,
-  val firstLaunchAt: Long = 0L,
-  /** Cuándo se activó la licencia actual (0 si se activó antes de la 1.3.8). */
-  val licenseActivatedAt: Long = 0L,
   /** Última comprobación de nueva versión (0 = nunca) y versión disponible detectada, si la hay. */
   val lastUpdateCheckAt: Long = 0L,
   val availableUpdateVersion: String? = null,
@@ -61,24 +51,6 @@ class AppPreferencesDataStore(context: Context) {
   private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
     produceFile = { appContext.preferencesDataStoreFile("gestor_comercial_prefs") },
   )
-
-  /**
-   * Fingerprint estable de Android para esta app, firma, usuario y dispositivo.
-   * Se mantiene tras reinstalar la app en el mismo dispositivo (Android 8+).
-   */
-  fun deviceIdentityFingerprint(): String {
-    val androidId = Settings.Secure.getString(
-      appContext.contentResolver,
-      Settings.Secure.ANDROID_ID,
-    ).orEmpty()
-    if (androidId.isBlank() || androidId == "9774d56d682e549c") return ""
-    val seed = "${appContext.packageName}:$androidId"
-    return MessageDigest.getInstance("SHA-256")
-      .digest(seed.toByteArray(Charsets.UTF_8))
-      .joinToString("") { byte ->
-        (byte.toInt() and 0xff).toString(16).padStart(2, '0')
-      }
-  }
 
   private object Keys {
     val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -95,13 +67,6 @@ class AppPreferencesDataStore(context: Context) {
     val RATES_LAST_SYNC_CODES = stringPreferencesKey("rates_last_sync_codes")
     val RATES_ELTOQUE_REFERENCE = stringPreferencesKey("rates_eltoque_reference")
     val USER_DEFINED_RATE_CODES = stringSetPreferencesKey("user_defined_rate_codes")
-    val INSTALLATION_ID = stringPreferencesKey("license_installation_id")
-    val LICENSE_KEY = stringPreferencesKey("license_key")
-    val LICENSE_STATUS = stringPreferencesKey("license_status")
-    val LICENSE_EXPIRES_AT = longPreferencesKey("license_expires_at")
-    val LAST_LICENSE_VALIDATION = longPreferencesKey("last_license_validation")
-    val FIRST_LAUNCH_AT = longPreferencesKey("first_launch_at")
-    val LICENSE_ACTIVATED_AT = longPreferencesKey("license_activated_at")
     val UPDATE_LAST_CHECK_AT = longPreferencesKey("update_last_check_at")
     val UPDATE_AVAILABLE_VERSION = stringPreferencesKey("update_available_version")
   }
@@ -124,13 +89,6 @@ class AppPreferencesDataStore(context: Context) {
         ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList(),
       eltoqueReferenceRates = parseReferenceRates(prefs[Keys.RATES_ELTOQUE_REFERENCE]),
       userDefinedRateCodes = prefs[Keys.USER_DEFINED_RATE_CODES] ?: emptySet(),
-      installationId = prefs[Keys.INSTALLATION_ID] ?: "",
-      licenseKey = prefs[Keys.LICENSE_KEY] ?: "",
-      licenseStatus = prefs[Keys.LICENSE_STATUS] ?: "",
-      licenseExpiresAt = prefs[Keys.LICENSE_EXPIRES_AT] ?: 0L,
-      lastLicenseValidation = prefs[Keys.LAST_LICENSE_VALIDATION] ?: 0L,
-      firstLaunchAt = prefs[Keys.FIRST_LAUNCH_AT] ?: 0L,
-      licenseActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L,
       lastUpdateCheckAt = prefs[Keys.UPDATE_LAST_CHECK_AT] ?: 0L,
       availableUpdateVersion = prefs[Keys.UPDATE_AVAILABLE_VERSION],
     )
@@ -221,56 +179,6 @@ class AppPreferencesDataStore(context: Context) {
   suspend fun currentUserDefinedRateCodes(): Set<String> =
     dataStore.data.map { it[Keys.USER_DEFINED_RATE_CODES] ?: emptySet() }.first()
 
-  suspend fun ensureLicenseIdentity(installationId: String, firstLaunchAt: Long) {
-    dataStore.edit { prefs ->
-      if (prefs[Keys.INSTALLATION_ID].isNullOrBlank()) prefs[Keys.INSTALLATION_ID] = installationId
-      if ((prefs[Keys.FIRST_LAUNCH_AT] ?: 0L) <= 0L) prefs[Keys.FIRST_LAUNCH_AT] = firstLaunchAt
-    }
-  }
-
-  suspend fun saveLicenseKey(licenseKey: String) {
-    dataStore.edit { prefs -> prefs[Keys.LICENSE_KEY] = licenseKey.trim() }
-  }
-
-  suspend fun currentInstallationId(): String =
-    dataStore.data.map { it[Keys.INSTALLATION_ID] ?: "" }.first()
-
-  suspend fun saveLicenseResult(licenseKey: String, status: String, expiresAt: Long, validatedAt: Long) {
-    dataStore.edit { prefs ->
-      // Leer ANTES de sobrescribir: la fecha de activación se conserva
-      // solo si esta misma clave ya estaba activa.
-      val previousKey = prefs[Keys.LICENSE_KEY] ?: ""
-      val previousStatus = prefs[Keys.LICENSE_STATUS] ?: ""
-      val previousActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L
-      prefs[Keys.LICENSE_KEY] = licenseKey
-      prefs[Keys.LICENSE_STATUS] = status
-      prefs[Keys.LICENSE_EXPIRES_AT] = expiresAt
-      prefs[Keys.LAST_LICENSE_VALIDATION] = validatedAt
-      // La fecha de activación alimenta la barra de vigencia de la
-      // tarjeta de licencia: se guarda la primera vez que la clave se
-      // activa y se conserva en las revalidaciones; al cambiar de clave
-      // o perder la licencia se limpia (0 = sin fecha conocida, la
-      // tarjeta muestra el texto sin barra hasta la próxima activación).
-      prefs[Keys.LICENSE_ACTIVATED_AT] = when {
-        status == "active" && previousKey == licenseKey && previousStatus == "active" && previousActivatedAt > 0L -> previousActivatedAt
-        status == "active" -> validatedAt
-        else -> 0L
-      }
-    }
-  }
-
-  suspend fun currentLicenseValues(): UserPreferences = dataStore.data.map { prefs ->
-    UserPreferences(
-      installationId = prefs[Keys.INSTALLATION_ID] ?: "",
-      licenseKey = prefs[Keys.LICENSE_KEY] ?: "",
-      licenseStatus = prefs[Keys.LICENSE_STATUS] ?: "",
-      licenseExpiresAt = prefs[Keys.LICENSE_EXPIRES_AT] ?: 0L,
-      lastLicenseValidation = prefs[Keys.LAST_LICENSE_VALIDATION] ?: 0L,
-      firstLaunchAt = prefs[Keys.FIRST_LAUNCH_AT] ?: 0L,
-      licenseActivatedAt = prefs[Keys.LICENSE_ACTIVATED_AT] ?: 0L,
-    )
-  }.first()
-
   /**
    * Guarda el resultado de una comprobación de nueva versión: cuándo se
    * hizo y qué versión nueva se detectó (null = no hay ninguna más nueva
@@ -284,13 +192,28 @@ class AppPreferencesDataStore(context: Context) {
     }
   }
 
+
+  /**
+   * (1.3.23) Borra las claves guardadas por el antiguo sistema de
+   * licencias, ya retirado de la app. Idempotente.
+   */
+  suspend fun clearLegacyLicenseData() {
+    dataStore.edit { prefs ->
+      prefs.remove(stringPreferencesKey("license_installation_id"))
+      prefs.remove(stringPreferencesKey("license_key"))
+      prefs.remove(stringPreferencesKey("license_status"))
+      prefs.remove(longPreferencesKey("license_expires_at"))
+      prefs.remove(longPreferencesKey("last_license_validation"))
+      prefs.remove(longPreferencesKey("license_activated_at"))
+    }
+  }
+
   suspend fun resetAllWorkspaceData() {
     dataStore.edit { prefs ->
       prefs[Keys.ONBOARDING_COMPLETED] = false
       prefs[Keys.ACTIVE_BUSINESS_ID] = 0L
       prefs[Keys.ACTIVE_USER_ID] = 0L
       prefs[Keys.LAST_BACKUP_TIMESTAMP] = 0L
-      // No borrar INSTALLATION_ID, licencia ni FIRST_LAUNCH_AT.
     }
   }
 }

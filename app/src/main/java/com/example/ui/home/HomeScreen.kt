@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +66,7 @@ fun HomeScreen(
   /** Versión más nueva publicada en pedritotech.cu; null si no hay ninguna. */
   updateAvailable: String? = null,
   onOpenUpdatePage: () -> Unit = {},
+  onOpenInventory: () -> Unit = {},
 ) {
   val business = workspace.business
   val baseCurrency = business?.primaryCurrency ?: "CUP"
@@ -204,18 +207,80 @@ fun HomeScreen(
             ) {
               AssistChip(
                 onClick = onOpenSettings,
-                label = { Text("Moneda: $baseCurrency", style = MaterialTheme.typography.labelLarge) },
+                label = { Text("Moneda: $baseCurrency", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = {
                   Icon(Icons.Filled.CurrencyExchange, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
               )
               AssistChip(
                 onClick = onOpenSettings,
-                label = { Text("1 lb = $gramsPerPound g", style = MaterialTheme.typography.labelLarge) },
+                label = { Text("1 lb = $gramsPerPound g", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = {
                   Icon(Icons.Filled.Scale, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
               )
+            }
+          }
+        }
+      }
+
+      // (1.3.23) Aviso de stock mínimo con los conteos que ya calcula
+      // el workspace (lowStockCount / outOfStockCount): solo aparece
+      // cuando hay productos bajo su mínimo o agotados.
+      if (workspace.lowStockCount > 0 || workspace.outOfStockCount > 0) {
+        Card(
+          shape = MaterialTheme.shapes.medium,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+          modifier = Modifier.testTag("home_low_stock_card"),
+        ) {
+          Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(
+                imageVector = Icons.Filled.Inventory2,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+              )
+              Spacer(Modifier.width(8.dp))
+              Text(
+                "Aviso de stock mínimo",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+              )
+            }
+            Text(
+              text = buildString {
+                if (workspace.lowStockCount > 0) {
+                  append(
+                    if (workspace.lowStockCount == 1) {
+                      "1 producto está bajo su stock mínimo"
+                    } else {
+                      "${workspace.lowStockCount} productos están bajo su stock mínimo"
+                    },
+                  )
+                }
+                if (workspace.outOfStockCount > 0) {
+                  if (isNotEmpty()) append(" y ")
+                  append(
+                    if (workspace.outOfStockCount == 1) {
+                      "1 está agotado"
+                    } else {
+                      "${workspace.outOfStockCount} están agotados"
+                    },
+                  )
+                }
+                append(". Revisa el inventario para reponer.")
+              },
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Button(
+              onClick = onOpenInventory,
+              modifier = Modifier.heightIn(min = 48.dp).testTag("home_low_stock_button"),
+            ) {
+              Text("Ver inventario", maxLines = 1, softWrap = false)
             }
           }
         }

@@ -314,13 +314,18 @@ class FinanceRepository(private val db: AppDatabase) {
             timestamp = now,
           ),
         )
-        val newExpenses = MoneyMath.add(openSession.totalCashExpensesBase, convertedBase)
-        financeDao.updateCashSession(
-          openSession.copy(
-            totalCashExpensesBase = newExpenses,
-            expectedCashBase = computeExpectedCash(openSession.copy(totalCashExpensesBase = newExpenses)),
-          ),
-        )
+        // (DINERO) Gasto en otra moneda: sale del cajón en esa
+        // moneda (movimiento), no del esperado en moneda base.
+        val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+        if (currencyCode.trim().uppercase() == primaryCurrency) {
+          val newExpenses = MoneyMath.add(openSession.totalCashExpensesBase, convertedBase)
+          financeDao.updateCashSession(
+            openSession.copy(
+              totalCashExpensesBase = newExpenses,
+              expectedCashBase = computeExpectedCash(openSession.copy(totalCashExpensesBase = newExpenses)),
+            ),
+          )
+        }
       }
 
       securityDao.insertAuditLog(
@@ -355,12 +360,15 @@ class FinanceRepository(private val db: AppDatabase) {
       if (expense.paidFromCashDrawer && expense.cashSessionId != null) {
         val session = financeDao.getCashSessionById(expense.cashSessionId)
         if (session != null && session.status == "OPEN") {
-          val reducedExpenses = MoneyMath.subtract(session.totalCashExpensesBase, expense.convertedAmountBase)
-            .max(MoneyMath.ZERO)
-          val updatedSession = session.copy(totalCashExpensesBase = reducedExpenses)
-          financeDao.updateCashSession(
-            updatedSession.copy(expectedCashBase = computeExpectedCash(updatedSession)),
-          )
+          val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+          if (expense.currencyCode == primaryCurrency) {
+            val reducedExpenses = MoneyMath.subtract(session.totalCashExpensesBase, expense.convertedAmountBase)
+              .max(MoneyMath.ZERO)
+            val updatedSession = session.copy(totalCashExpensesBase = reducedExpenses)
+            financeDao.updateCashSession(
+              updatedSession.copy(expectedCashBase = computeExpectedCash(updatedSession)),
+            )
+          }
           financeDao.insertCashMovement(
             CashMovementEntity(
               businessId = businessId,
@@ -520,7 +528,8 @@ class FinanceRepository(private val db: AppDatabase) {
         ),
       )
 
-      if (affectsPhysicalCash) {
+      val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+      if (affectsPhysicalCash && currencyCode.trim().uppercase() == primaryCurrency) {
         val updated = if (type.isInflow) {
           openSession.copy(
             totalCashInflowsBase = MoneyMath.add(openSession.totalCashInflowsBase, convertedBase),
@@ -562,15 +571,14 @@ class FinanceRepository(private val db: AppDatabase) {
     val normalizedCounted = countedCashBase.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
 
     return db.withTransaction {
-      closeSessionInternal(businessId, sessionId, normalizedCounted, notes, userId, counts = null)
+      closeSessionInternal(businessId, sessionId, normalizedCounted, notes, userId, countsByCurrency = null)
     }
   }
 
   /**
-   * (1.3.17) Cierra la caja con el arqueo de billetes: el total contado
-   * se calcula desde el conteo por denominación y el registro del
-   * arqueo se guarda en la misma transacción que el cierre, para que
-   * nunca queden el uno sin el otro.
+   * (1.3.17) Cierra la caja con el arqueo de billetes CUP: el total
+   * contado se calcula desde el conteo por denominación y el registro
+   * del arqueo se guarda en la misma transacción que el cierre.
    */
   suspend fun closeCashSessionWithCount(
     businessId: Long,
@@ -578,30 +586,80 @@ class FinanceRepository(private val db: AppDatabase) {
     counts: Map<Int, Int>,
     notes: String = "",
     userId: Long? = null,
-  ): CashSessionEntity {
-    val counted = CashCount.total(counts)
-    require(counted >= BigDecimal.ZERO) { "El efectivo contado no puede ser negativo." }
+  ): CashSessionEntity = closeCashSessionWithCounts(
+    businessId = businessId,
+    sessionId = sessionId,
+    countsByCurrency = mapOf("CUP" to counts),
+    notes = notes,
+    userId = userId,
+  )
 
+  /**
+   * (DINERO) Cierre con arqueo por moneda: conteo de billetes CUP y
+   * USD (u otra moneda física). El esperado incluye el USD físico de
+   * los movimientos de la sesión, que antes quedaba fuera del arqueo,
+   * y el conteo por moneda se guarda en countsText sin migración.
+   * countedCashBase/expectedCashBase de la sesión quedan como total
+   * equivalente en moneda base; el detalle por moneda va en el
+   * arqueo guardado y en la auditoría.
+   */
+  suspend fun closeCashSessionWithCounts(
+    businessId: Long,
+    sessionId: Long,
+    countsByCurrency: Map<String, Map<Int, Int>>,
+    notes: String = "",
+    userId: Long? = null,
+  ): CashSessionEntity {
+    // Valida denominaciones/cantidades antes de tocar la BD.
+    CashCount.totalByCurrency(countsByCurrency)
     return db.withTransaction {
-      closeSessionInternal(businessId, sessionId, counted, notes, userId, counts = counts)
+      closeSessionInternal(
+        businessId, sessionId, countedCashBase = null, notes, userId,
+        countsByCurrency = countsByCurrency,
+      )
     }
   }
 
   private suspend fun closeSessionInternal(
     businessId: Long,
     sessionId: Long,
-    countedCashBase: BigDecimal,
+    countedCashBase: BigDecimal?,
     notes: String,
     userId: Long?,
-    counts: Map<Int, Int>?,
+    countsByCurrency: Map<String, Map<Int, Int>>?,
   ): CashSessionEntity {
-    val normalizedCounted = countedCashBase.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
     val now = System.currentTimeMillis()
 
     val session = financeDao.getCashSessionById(sessionId) ?: error("Sesión de caja no encontrada.")
     require(session.status == "OPEN") { "Esta sesión de caja ya se encuentra cerrada." }
 
-    val recomputedExpected = computeExpectedCash(session)
+    val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+    val movements = financeDao.getCashMovementsForSessionSync(sessionId)
+    val expectedByCurrency = CashCount.expectedByCurrency(movements, primaryCurrency)
+    val foreignExpected = expectedByCurrency.values.filter { it.currencyCode != primaryCurrency }
+    val foreignExpectedBase = foreignExpected.fold(MoneyMath.ZERO) { acc, expected ->
+      MoneyMath.add(acc, expected.expectedBase)
+    }
+    // Esperado total equivalente en base: moneda base (fórmula de la
+    // sesión) + efectivo físico en otras monedas (movimientos).
+    val recomputedExpected = MoneyMath.add(computeExpectedCash(session), foreignExpectedBase)
+
+    val countedByCurrency = countsByCurrency?.let { CashCount.totalByCurrency(it) }.orEmpty()
+    val normalizedCounted = if (countsByCurrency != null) {
+      var totalBase = MoneyMath.ZERO
+      for ((currency, countedOriginal) in countedByCurrency) {
+        val rate = when {
+          currency == primaryCurrency -> BigDecimal.ONE
+          expectedByCurrency[currency] != null -> expectedByCurrency.getValue(currency).lastRateToBase
+          else -> businessConfigDao.getExchangeRateByCode(businessId, currency)?.rateToBase
+            ?: BigDecimal.ONE
+        }
+        totalBase = MoneyMath.add(totalBase, MoneyMath.convertToBase(countedOriginal, rate))
+      }
+      totalBase
+    } else {
+      (countedCashBase ?: MoneyMath.ZERO).setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
+    }
     val difference = MoneyMath.subtract(normalizedCounted, recomputedExpected)
 
     val closed = session.copy(
@@ -615,13 +673,13 @@ class FinanceRepository(private val db: AppDatabase) {
     )
     financeDao.updateCashSession(closed)
 
-    if (counts != null) {
+    if (countsByCurrency != null) {
       financeDao.insertCashCount(
         CashCountEntity(
           businessId = businessId,
           cashSessionId = sessionId,
           userId = userId,
-          countsText = CashCount.serialize(counts),
+          countsText = CashCount.serializeByCurrency(countsByCurrency),
           countedTotalBase = normalizedCounted,
           expectedTotalBase = recomputedExpected,
           differenceBase = difference,
@@ -631,6 +689,15 @@ class FinanceRepository(private val db: AppDatabase) {
       )
     }
 
+    val perCurrencyDetail = (expectedByCurrency.keys + countedByCurrency.keys)
+      .filter { it != primaryCurrency }
+      .sorted()
+      .joinToString(" | ") { currency ->
+        val expectedOriginal = expectedByCurrency[currency]?.expectedOriginal ?: MoneyMath.ZERO
+        val countedOriginal = countedByCurrency[currency] ?: MoneyMath.ZERO
+        "$currency esperado $expectedOriginal contado $countedOriginal " +
+          "diferencia ${MoneyMath.subtract(countedOriginal, expectedOriginal)}"
+      }
     securityDao.insertAuditLog(
       AuditLogEntity(
         businessId = businessId,
@@ -639,7 +706,8 @@ class FinanceRepository(private val db: AppDatabase) {
         entityType = "CASH_SESSION",
         entityId = sessionId,
         details = "Cierre de caja #$sessionId: Esperado $recomputedExpected | Contado $normalizedCounted | Diferencia $difference" +
-          if (counts != null) " | Arqueo por billetes guardado" else "",
+          if (countsByCurrency != null) " | Arqueo por billetes guardado" else "" +
+          if (perCurrencyDetail.isNotEmpty()) " | $perCurrencyDetail" else "",
         timestamp = now,
       ),
     )
@@ -731,7 +799,7 @@ class FinanceRepository(private val db: AppDatabase) {
     require(exchangeRateToBase > BigDecimal.ZERO) { "La tasa de cambio debe ser positiva." }
 
     val paymentBase = MoneyMath.convertToBase(amountOriginal, exchangeRateToBase)
-    val isPhysicalCash = paymentMethod == "CASH"
+    val isPhysicalCash = MoneyMath.isPhysicalCashMethod(paymentMethod)
     val normCurrency = currencyCode.trim().uppercase()
     val now = System.currentTimeMillis()
 
@@ -779,6 +847,28 @@ class FinanceRepository(private val db: AppDatabase) {
         ),
       )
 
+      // (DINERO) El cobro actualiza el saldo de la venta original:
+      // historial y comprobante reflejan lo pagado y lo pendiente.
+      if (debt.referenceType == "SALE") {
+        saleDao.getSaleById(debt.referenceId)?.let { sale ->
+          if (sale.status != "ANNULLED") {
+            val newPaidSale = MoneyMath.add(sale.paidBase, paymentBase).min(sale.totalBase)
+            val newPendingSale = if (newRemaining.compareTo(BigDecimal.ZERO) == 0) {
+              MoneyMath.ZERO
+            } else {
+              MoneyMath.subtract(sale.pendingDebtBase, paymentBase).max(MoneyMath.ZERO)
+            }
+            saleDao.updateSale(
+              sale.copy(
+                paidBase = newPaidSale,
+                pendingDebtBase = newPendingSale,
+                isCreditSale = newPendingSale > BigDecimal.ZERO,
+              ),
+            )
+          }
+        }
+      }
+
       val openSession = financeDao.getOpenCashSession(businessId)
       // (1.3.21, M1) Un cobro en efectivo sin caja abierta dejaba el
       // dinero fuera de todo arqueo, en silencio. Se exige la caja
@@ -804,12 +894,17 @@ class FinanceRepository(private val db: AppDatabase) {
             timestamp = now,
           ),
         )
-        val updatedSession = session.copy(
-          totalCashInflowsBase = MoneyMath.add(session.totalCashInflowsBase, paymentBase),
-        )
-        financeDao.updateCashSession(
-          updatedSession.copy(expectedCashBase = computeExpectedCash(updatedSession)),
-        )
+        // (DINERO) El esperado en moneda base solo se mueve si el
+        // cobro fue en esa moneda; el USD físico va por moneda.
+        val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+        if (normCurrency == primaryCurrency) {
+          val updatedSession = session.copy(
+            totalCashInflowsBase = MoneyMath.add(session.totalCashInflowsBase, paymentBase),
+          )
+          financeDao.updateCashSession(
+            updatedSession.copy(expectedCashBase = computeExpectedCash(updatedSession)),
+          )
+        }
       }
 
       securityDao.insertAuditLog(
@@ -911,6 +1006,7 @@ class FinanceRepository(private val db: AppDatabase) {
         ),
       )
       recalculateCustomerDebtBalance(businessId, debt.partyId)
+      syncSalePendingForDebt(debt, addedBase)
 
       val cleanNote = note.trim().ifBlank { "Ampliación de deuda" }
       securityDao.insertAuditLog(
@@ -954,6 +1050,7 @@ class FinanceRepository(private val db: AppDatabase) {
           ),
         )
         recalculateCustomerDebtBalance(businessId, debt.partyId)
+        syncSalePendingForDebt(debt, removedBase.negate())
 
         val cleanReason = reason.trim().ifBlank { "Deuda quitada manualmente" }
         securityDao.insertAuditLog(
@@ -994,6 +1091,7 @@ class FinanceRepository(private val db: AppDatabase) {
           ),
         )
         recalculateCustomerDebtBalance(businessId, debt.partyId)
+        syncSalePendingForDebt(debt, reduceBase.negate())
 
         val cleanReason = reason.trim().ifBlank { "Ajuste / reducción de deuda" }
         securityDao.insertAuditLog(
@@ -1009,6 +1107,23 @@ class FinanceRepository(private val db: AppDatabase) {
         )
       }
     }
+  }
+
+  /**
+   * (DINERO) Mantiene el saldo pendiente de la venta original en
+   * línea con su deuda cuando esta se amplía, reduce o quita a mano.
+   */
+  private suspend fun syncSalePendingForDebt(debt: DebtEntity, deltaPendingBase: BigDecimal) {
+    if (debt.referenceType != "SALE") return
+    val sale = saleDao.getSaleById(debt.referenceId) ?: return
+    if (sale.status == "ANNULLED") return
+    val newPending = MoneyMath.add(sale.pendingDebtBase, deltaPendingBase).max(MoneyMath.ZERO)
+    saleDao.updateSale(
+      sale.copy(
+        pendingDebtBase = newPending,
+        isCreditSale = newPending > BigDecimal.ZERO,
+      ),
+    )
   }
 
   private suspend fun recalculateCustomerDebtBalance(businessId: Long, customerId: Long) {

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.example.data.local.db.entity.CashMovementEntity
 import com.example.data.local.db.entity.DebtEntity
 import com.example.data.local.db.entity.PaymentEntity
 import com.example.data.local.db.entity.PurchaseDetailEntity
@@ -53,6 +54,19 @@ interface PurchaseDao {
 
   @Query("UPDATE purchases SET status = :status WHERE id = :purchaseId")
   suspend fun updatePurchaseStatus(purchaseId: Long, status: String)
+
+  @Update
+  suspend fun updatePurchase(purchase: PurchaseEntity)
+
+  @Query("SELECT * FROM payments WHERE referenceType = :referenceType AND referenceId = :referenceId ORDER BY paymentDate ASC, id ASC")
+  suspend fun getPaymentsForReference(referenceType: String, referenceId: Long): List<PaymentEntity>
+
+  /** (DINERO) Reversiones ya registradas de una compra anulada. */
+  @Query("SELECT * FROM cash_movements WHERE referenceType = :referenceType AND referenceId = :referenceId ORDER BY id ASC")
+  suspend fun getCashMovementsForReference(
+    referenceType: String,
+    referenceId: Long,
+  ): List<CashMovementEntity>
 
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertPurchaseDetails(details: List<PurchaseDetailEntity>)

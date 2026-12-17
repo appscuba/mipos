@@ -448,6 +448,7 @@ fun MainAppShell(
                 onOpenSettings = { navigateFromDrawer(AppDestination.BusinessSettings) },
                 updateAvailable = availableUpdate,
                 onOpenUpdatePage = { openUpdatePage() },
+                onOpenInventory = { navigateFromDrawer(AppDestination.Inventory) },
               )
             }
             composable<AppDestination.History> {
@@ -467,6 +468,7 @@ fun MainAppShell(
                   saleRepository = container.saleRepository,
                   inventoryRepository = container.inventoryRepository,
                   businessRepository = container.businessRepository,
+                  currentUserIdProvider = currentUserIdProvider,
                 ),
               )
               PosScreen(viewModel = posVm)
@@ -476,7 +478,6 @@ fun MainAppShell(
                 factory = InventoryViewModel.Factory(
                   businessIdFlow = activeBusinessIdFlow,
                   inventoryRepository = container.inventoryRepository,
-                  licenseRepository = container.licenseRepository,
                   businessRepository = container.businessRepository,
                 ),
               )
@@ -563,7 +564,6 @@ fun MainAppShell(
                   financeRepository = container.financeRepository,
                   businessRepository = container.businessRepository,
                   currentUserIdProvider = currentUserIdProvider,
-                  licenseRepository = container.licenseRepository,
                 ),
               )
               CustomersScreen(viewModel = customersVm)
@@ -587,7 +587,6 @@ fun MainAppShell(
                   currentUserIdProvider = currentUserIdProvider,
                   preferences = container.preferences,
                   rateSyncRepository = container.rateSyncRepository,
-                  licenseActiveFlow = flowOf(true),
                   ratesSyncScheduler = container.ratesSyncScheduler,
                 ),
               )

@@ -58,6 +58,46 @@ class SecurityRepository(
   private val securityDao = db.securityDao()
   private val lockOverride = MutableStateFlow<Boolean?>(null)
 
+  // (1.3.23) Freno de intentos de PIN por usuario: tras 5 fallos,
+  // espera creciente (30 s, 60 s, 120 s... máx. 5 min). En memoria:
+  // reiniciar la app lo limpia, pero el hash PBKDF2 ya encarece el
+  // ataque fuera de línea.
+  private data class PinAttempts(var failures: Int = 0, var lockedUntilMs: Long = 0L)
+  private val pinAttempts = mutableMapOf<Long, PinAttempts>()
+
+  private fun pinWaitSeconds(userId: Long): Long {
+    val attempts = pinAttempts[userId] ?: return 0L
+    val remaining = attempts.lockedUntilMs - System.currentTimeMillis()
+    return if (remaining > 0L) (remaining + 999L) / 1000L else 0L
+  }
+
+  private fun recordPinFailure(userId: Long) {
+    val attempts = pinAttempts.getOrPut(userId) { PinAttempts() }
+    attempts.failures += 1
+    if (attempts.failures >= 5) {
+      val exponent = (attempts.failures - 5).coerceAtMost(4)
+      val waitMs = (30_000L shl exponent).coerceAtMost(300_000L)
+      attempts.lockedUntilMs = System.currentTimeMillis() + waitMs
+    }
+  }
+
+  private suspend fun verifyPinWithThrottle(user: UserEntity, pinInput: String): Boolean {
+    if (pinWaitSeconds(user.id) > 0L) return false
+    val ok = verifyPinWithThrottle(user, pinInput)
+    if (ok) {
+      pinAttempts.remove(user.id)
+      // Migración transparente del hash viejo al formato PBKDF2.
+      if (PinHasher.needsUpgrade(user.pinHash)) {
+        runCatching {
+          securityDao.updateUser(user.copy(pinHash = PinHasher.hashPin(pinInput.trim())))
+        }
+      }
+    } else {
+      recordPinFailure(user.id)
+    }
+    return ok
+  }
+
   @OptIn(ExperimentalCoroutinesApi::class)
   fun observeActiveSession(businessIdFlow: Flow<Long>): Flow<ActiveUserSession> = combine(
     businessIdFlow,
@@ -356,7 +396,11 @@ class SecurityRepository(
     val target = securityDao.getUserById(targetUserId) ?: error("Usuario no encontrado.")
     require(target.isActive) { "Este usuario está desactivado." }
     if (!target.pinHash.isNullOrBlank()) {
-      require(PinHasher.verifyPin(pinInput.orEmpty(), target.pinHash)) {
+      val wait = pinWaitSeconds(target.id)
+      require(wait <= 0L) {
+        "Demasiados intentos fallidos. Espera $wait segundos e inténtalo de nuevo."
+      }
+      require(verifyPinWithThrottle(target, pinInput.orEmpty())) {
         "PIN incorrecto para ${target.fullName}."
       }
     }
@@ -380,7 +424,7 @@ class SecurityRepository(
 
   suspend fun unlockSession(userId: Long, pinInput: String): Boolean {
     val user = securityDao.getUserById(userId) ?: return false
-    val ok = PinHasher.verifyPin(pinInput, user.pinHash)
+    val ok = verifyPinWithThrottle(user, pinInput)
     if (ok) {
       lockOverride.value = false
       securityDao.insertAuditLog(

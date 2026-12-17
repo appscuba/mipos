@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -209,7 +210,7 @@ fun PurchasesScreen(
                 colors = SelectedGreenChipColors(),
                 selected = state.statusFilter == filter,
                 onClick = { viewModel.selectStatusFilter(filter) },
-                label = { Text(filter.label) },
+                label = { Text(filter.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }
@@ -491,7 +492,7 @@ private fun PurchaseDetailDialog(
             onClick = { onAnnul(annulReason) },
             enabled = !isSaving,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("purchase_annul_confirm_button"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("purchase_annul_confirm_button"),
           ) {
             Text("Confirmar Anulación No Destructiva")
           }

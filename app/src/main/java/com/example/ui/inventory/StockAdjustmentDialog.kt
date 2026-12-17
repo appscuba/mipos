@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.money.MoneyMath
 import com.example.core.units.UnitConverter
@@ -100,7 +101,7 @@ fun StockAdjustmentDialog(
               colors = SelectedGreenChipColors(),
               selected = mode == entry,
               onClick = { mode = entry },
-              label = { Text(entry.label) },
+              label = { Text(entry.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -112,7 +113,7 @@ fun StockAdjustmentDialog(
               colors = SelectedGreenChipColors(),
               selected = selectedUnit == option,
               onClick = { selectedUnit = option },
-              label = { Text(option.label) },
+              label = { Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -127,7 +128,7 @@ fun StockAdjustmentDialog(
                   quantityText = MoneyMath.formatQuantity(fraction)
                   localError = null
                 },
-                label = { Text(label) },
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
               )
             }
           }

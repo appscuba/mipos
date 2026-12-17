@@ -76,6 +76,10 @@ interface FinanceDao {
   @Query("SELECT * FROM cash_movements WHERE cashSessionId = :sessionId ORDER BY timestamp DESC, id DESC")
   fun observeCashMovementsForSession(sessionId: Long): Flow<List<CashMovementEntity>>
 
+  /** (DINERO) Movimientos de la sesión para el arqueo por moneda al cerrar. */
+  @Query("SELECT * FROM cash_movements WHERE cashSessionId = :sessionId ORDER BY timestamp ASC, id ASC")
+  suspend fun getCashMovementsForSessionSync(sessionId: Long): List<CashMovementEntity>
+
   @Query("SELECT * FROM cash_movements WHERE businessId = :businessId ORDER BY timestamp DESC, id DESC")
   fun observeAllCashMovements(businessId: Long): Flow<List<CashMovementEntity>>
 

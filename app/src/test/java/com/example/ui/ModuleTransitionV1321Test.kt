@@ -198,7 +198,6 @@ class ModuleTransitionV1321Test {
     val vm = InventoryViewModel(
       businessIdFlow = businessIdFlow,
       inventoryRepository = inventoryRepo,
-      licenseRepository = null,
       businessRepository = businessRepo,
     )
     val firstEntry = awaitState(vm.uiState) { it.items.isNotEmpty() }

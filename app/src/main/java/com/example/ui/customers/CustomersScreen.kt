@@ -1,5 +1,9 @@
 package com.example.ui.customers
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -565,10 +570,12 @@ private fun CustomerDetailDialog(
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(12.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Column(modifier = Modifier.weight(1f, fill = false)) {
+              // (1.3.23) La columna con peso deja al botón su ancho
+              // intrínseco (una línea) y el saldo usa el resto.
+              Column(modifier = Modifier.weight(1f)) {
                 Text("Saldo por cobrar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 MoneyText(
                   text = MoneyMath.format(customer.debtBalanceBase, primaryCurrency),
@@ -581,7 +588,7 @@ private fun CustomerDetailDialog(
               Button(
                 onClick = onCreateDebt,
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.height(48.dp).testTag("customer_add_debt_btn"),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("customer_add_debt_btn"),
               ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -594,7 +601,7 @@ private fun CustomerDetailDialog(
             OutlinedButton(
               onClick = onEdit,
               shape = RoundedCornerShape(10.dp),
-              modifier = Modifier.weight(1f).height(48.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) {
               Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
@@ -604,11 +611,51 @@ private fun CustomerDetailDialog(
               onClick = onArchive,
               enabled = customer.debtBalanceBase <= BigDecimal.ZERO,
               shape = RoundedCornerShape(10.dp),
-              modifier = Modifier.weight(1f).height(48.dp).testTag("customer_archive_button"),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("customer_archive_button"),
             ) {
               Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
               Text("Archivar")
+            }
+          }
+
+          // (1.3.23) Recordatorio de deuda: abre WhatsApp (wa.me) con el
+          // texto listo para enviar; sin API y sin mostrar el número en
+          // el botón. Si no hay teléfono útil o WhatsApp no abre, se
+          // comparte el mismo texto con el selector de Android.
+          if (customer.debtBalanceBase > BigDecimal.ZERO) {
+            val context = LocalContext.current
+            val reminderMessage = buildDebtReminderMessage(
+              customerName = customer.name,
+              amountFormatted = MoneyMath.format(customer.debtBalanceBase, primaryCurrency),
+            )
+            val whatsAppUrl = whatsAppDebtReminderUrl(customer.phone, reminderMessage)
+            OutlinedButton(
+              onClick = {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                  type = "text/plain"
+                  putExtra(Intent.EXTRA_TEXT, reminderMessage)
+                }
+                if (whatsAppUrl != null) {
+                  try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(whatsAppUrl)))
+                  } catch (e: ActivityNotFoundException) {
+                    context.startActivity(Intent.createChooser(shareIntent, "Compartir recordatorio"))
+                  }
+                } else {
+                  context.startActivity(Intent.createChooser(shareIntent, "Compartir recordatorio"))
+                }
+              },
+              shape = RoundedCornerShape(10.dp),
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("customer_debt_whatsapp_reminder_btn"),
+            ) {
+              Icon(Icons.Filled.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
+              Spacer(Modifier.width(6.dp))
+              Text(
+                if (whatsAppUrl != null) "Recordar deuda por WhatsApp" else "Compartir recordatorio de deuda",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
 
@@ -707,7 +754,7 @@ private fun CustomerDetailDialog(
                         Button(
                           onClick = { onCollectDebt(debt) },
                           shape = RoundedCornerShape(8.dp),
-                          modifier = Modifier.height(44.dp).testTag("customer_debt_collect_btn_${debt.id}"),
+                          modifier = Modifier.heightIn(min = 48.dp).testTag("customer_debt_collect_btn_${debt.id}"),
                         ) {
                           Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
                           Spacer(Modifier.width(4.dp))
@@ -717,7 +764,7 @@ private fun CustomerDetailDialog(
                       OutlinedButton(
                         onClick = { onIncreaseDebt(debt) },
                         shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.height(44.dp).testTag("customer_debt_increase_btn_${debt.id}"),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("customer_debt_increase_btn_${debt.id}"),
                       ) {
                         Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -728,7 +775,7 @@ private fun CustomerDetailDialog(
                           onClick = { onReduceOrRemoveDebt(debt) },
                           shape = RoundedCornerShape(8.dp),
                           colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                          modifier = Modifier.height(44.dp).testTag("customer_debt_remove_btn_${debt.id}"),
+                          modifier = Modifier.heightIn(min = 48.dp).testTag("customer_debt_remove_btn_${debt.id}"),
                         ) {
                           Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                           Spacer(Modifier.width(4.dp))
@@ -868,7 +915,7 @@ private fun CustomerDebtAdjustDialog(
                 val newRate = if (rate.isBaseCurrency) BigDecimal.ONE else rate.rateToBase
                 rateText = MoneyMath.formatQuantity(newRate)
               },
-              label = { Text(rate.currencyCode) },
+              label = { Text(rate.currencyCode, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -925,7 +972,7 @@ private fun CustomerDebtAdjustDialog(
             enabled = !isSaving,
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("debt_remove_full_button"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("debt_remove_full_button"),
           ) {
             Icon(Icons.Filled.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -1040,7 +1087,7 @@ private fun CollectCustomerDebtDialog(
                 val equivFull = debt.remainingBase.divide(newRate, 2, RoundingMode.HALF_UP)
                 amountText = MoneyMath.formatQuantity(equivFull)
               },
-              label = { Text(rate.currencyCode) },
+              label = { Text(rate.currencyCode, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }
@@ -1077,7 +1124,7 @@ private fun CollectCustomerDebtDialog(
               colors = SelectedGreenChipColors(),
               selected = paymentMethod == code,
               onClick = { paymentMethod = code },
-              label = { Text(label) },
+              label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
         }

@@ -17,6 +17,7 @@ object ReceiptFormatter {
     details: List<SaleDetailEntity>,
     payments: List<PaymentEntity>,
     customerName: String?,
+    attendedByLabel: String? = null,
   ): String {
     val baseCurrency = business?.primaryCurrency ?: sale.currencyCode
     val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(sale.saleDate))
@@ -30,6 +31,8 @@ object ReceiptFormatter {
     sb.appendLine("Comprobante: ${sale.receiptNumber}")
     sb.appendLine("Fecha: $dateStr")
     sb.appendLine("Cliente: ${customerName ?: "Cliente al contado"}")
+    // (DINERO) Quién atendió la venta, desde el usuario guardado.
+    attendedByLabel?.takeIf { it.isNotBlank() }?.let { sb.appendLine("Atendido por: $it") }
     if (sale.status == "ANNULLED") {
       sb.appendLine("ESTADO: *** ANULADA ***")
     } else if (sale.status == "PARTIALLY_RETURNED") {

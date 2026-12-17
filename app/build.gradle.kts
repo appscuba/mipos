@@ -14,8 +14,8 @@ android {
     applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
-    versionCode = 29
-    versionName = "1.3.22"
+    versionCode = 30
+    versionName = "1.3.23"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -40,12 +40,21 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      // (1.3.23) Release optimizado con R8: minifica código y recursos
+      // sin quitar funciones ni arquitecturas (APK universal). Las
+      // reglas de app/proguard-rules.pro protegen serialización del
+      // respaldo, Room, WorkManager, navegación y el escáner.
+      isCrunchPngs = true
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
-      // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      // (1.3.23) La distribución actual está firmada con la llave de
+      // debug.keystore (10:DD); el release firma con LA MISMA llave
+      // para que instale encima de la 1.3.22 sin perder datos. La
+      // signingConfig "release" de arriba queda definida pero sin uso
+      // hasta que exista una llave de subida real (cambiarla obligaría
+      // a desinstalar, así que no se toca sin decisión expresa).
+      signingConfig = signingConfigs.getByName("debugConfig")
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
@@ -111,7 +120,6 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
-  implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
@@ -160,6 +168,8 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
+  // (1.3.23) Solo para @Preview en el IDE: fuera del APK release.
+  debugImplementation(libs.androidx.compose.ui.tooling.preview)
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }

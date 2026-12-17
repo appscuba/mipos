@@ -121,6 +121,7 @@ class PosViewModel(
   private val saleRepository: SaleRepository,
   private val inventoryRepository: InventoryRepository,
   private val businessRepository: BusinessRepository,
+  private val currentUserIdProvider: () -> Long? = { null },
 ) : ViewModel() {
 
   private val draft = MutableStateFlow(PosDraftState())
@@ -530,6 +531,9 @@ class PosViewModel(
           ConfirmSaleRequest(
             businessId = state.businessId,
             customerId = state.selectedCustomerId,
+            // (DINERO) La venta guarda quién la atendió para el
+            // comprobante («Atendido por: nombre (rol)»).
+            userId = currentUserIdProvider(),
             clientRequestId = currentDraft.clientRequestId,
             discountBase = state.discountBase,
             payments = payments,
@@ -586,9 +590,12 @@ class PosViewModel(
     private val saleRepository: SaleRepository,
     private val inventoryRepository: InventoryRepository,
     private val businessRepository: BusinessRepository,
+    private val currentUserIdProvider: () -> Long? = { null },
   ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T =
-      PosViewModel(businessIdFlow, saleRepository, inventoryRepository, businessRepository) as T
+      PosViewModel(
+        businessIdFlow, saleRepository, inventoryRepository, businessRepository, currentUserIdProvider,
+      ) as T
   }
 }

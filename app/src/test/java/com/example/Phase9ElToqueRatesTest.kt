@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Tests de las tasas elTOQUE: parseo del HTML, cliente, conversión a la
- * moneda base y sincronización (con y sin licencia, con y sin red).
+ * moneda base y sincronización (con y sin red).
  *
  * La muestra HTML imita la tabla informal de
  * https://eltoque.com/tasas-de-cambio-cuba tal como se veía el 2026-11-28
@@ -175,12 +175,11 @@ class Phase9ElToqueRatesTest {
   }
 
   @Test
-  fun `sync con licencia actualiza el USD y conserva el resto`() = runBlocking {
+  fun `sync actualiza el USD y conserva el resto`() = runBlocking {
     val repo = RateSyncRepository(
       businessRepository = businessRepo,
       preferences = prefs,
       client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
-      isLicensed = { true },
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
     assertTrue(result is RateSyncResult.Success)
@@ -199,7 +198,6 @@ class Phase9ElToqueRatesTest {
       businessRepository = businessRepo,
       preferences = prefs,
       client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
-      isLicensed = { true },
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
     assertTrue(result is RateSyncResult.Success)
@@ -222,7 +220,6 @@ class Phase9ElToqueRatesTest {
       businessRepository = businessRepo,
       preferences = prefs,
       client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
-      isLicensed = { true },
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
     assertTrue(result is RateSyncResult.Success)
@@ -253,7 +250,6 @@ class Phase9ElToqueRatesTest {
       businessRepository = businessRepo,
       preferences = prefs,
       client = ElToqueRatesClient(fetcher = { sampleHtml }, maxAttempts = 1),
-      isLicensed = { true },
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
     assertTrue(result is RateSyncResult.Success)
@@ -265,20 +261,6 @@ class Phase9ElToqueRatesTest {
     assertEquals(0, BigDecimal("1.25").compareTo(saved?.usdReferencePrice))
   }
 
-  @Test
-  fun `sync sin licencia no hace ninguna llamada de red`() = runBlocking {
-    var calls = 0
-    val repo = RateSyncRepository(
-      businessRepository = businessRepo,
-      preferences = prefs,
-      client = ElToqueRatesClient(fetcher = { calls++; sampleHtml }, maxAttempts = 1),
-      isLicensed = { false },
-    )
-    val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
-    assertEquals(RateSyncResult.LicenseRequired, result)
-    assertEquals(0, calls)
-    assertEquals(BigDecimal("320.0000"), rateOf("USD"))
-  }
 
   @Test
   fun `sync sin red conserva las tasas manuales`() = runBlocking {
@@ -289,7 +271,6 @@ class Phase9ElToqueRatesTest {
         fetcher = { throw IOException("sin internet") },
         maxAttempts = 1,
       ),
-      isLicensed = { true },
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.AUTOMATIC)
     assertEquals(RateSyncResult.NoNetwork, result)
@@ -307,7 +288,6 @@ class Phase9ElToqueRatesTest {
         fetcher = { throw ElToqueHttpException(403, "elTOQUE respondió HTTP 403") },
         maxAttempts = 3,
       ),
-      isLicensed = { true },
     )
     val result = repo.sync(businessId, userId = null, source = RateSyncSource.MANUAL)
     assertTrue(result is RateSyncResult.ServerRejected)

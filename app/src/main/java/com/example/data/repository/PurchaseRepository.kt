@@ -4,6 +4,9 @@ import androidx.room.withTransaction
 import com.example.core.cost.CostEngine
 import com.example.core.cost.PurchaseCostLineInput
 import com.example.core.money.MoneyMath
+import com.example.core.money.RefundAllocator
+import com.example.core.money.RefundSlice
+import com.example.core.money.RefundSource
 import com.example.core.units.UnitConverter
 import com.example.data.local.db.AppDatabase
 import com.example.data.local.db.entity.AuditLogEntity
@@ -346,7 +349,7 @@ class PurchaseRepository(private val db: AppDatabase) {
             originalAmount = request.paidAmountOriginal.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
             exchangeRateToBase = request.exchangeRateToBase.setScale(MoneyMath.RATE_SCALE, RoundingMode.HALF_UP),
             convertedAmountBase = paidAmountBase,
-            isPhysicalCash = request.paymentMethod == "CASH",
+            isPhysicalCash = MoneyMath.isPhysicalCashMethod(request.paymentMethod),
             paymentDate = now,
             note = "Pago inicial de compra #$purchaseId",
           ),
@@ -357,7 +360,7 @@ class PurchaseRepository(private val db: AppDatabase) {
       // cajón pero nunca se registraba en la caja: ni movimiento ni
       // ajuste del esperado. Se exige caja abierta (como confirmSale)
       // y se descuenta en la misma transacción que la compra.
-      if (paidAmountBase > BigDecimal.ZERO && request.paymentMethod == "CASH") {
+      if (paidAmountBase > BigDecimal.ZERO && MoneyMath.isPhysicalCashMethod(request.paymentMethod)) {
         val openSession = financeDao.getOpenCashSession(request.businessId)
           ?: error("Abre la caja diaria antes de pagar una compra en efectivo.")
         financeDao.insertCashMovement(
@@ -377,12 +380,17 @@ class PurchaseRepository(private val db: AppDatabase) {
             timestamp = now,
           ),
         )
-        val updatedSession = openSession.copy(
-          totalCashPurchasesBase = MoneyMath.add(openSession.totalCashPurchasesBase, paidAmountBase),
-        )
-        financeDao.updateCashSession(
-          updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
-        )
+        // (DINERO) El esperado en moneda base solo se mueve si se
+        // pagó en esa moneda; el USD físico se arquea por moneda.
+        val primaryCurrency = businessConfigDao.getBusinessById(request.businessId)?.primaryCurrency ?: "CUP"
+        if (request.currencyCode.trim().uppercase() == primaryCurrency) {
+          val updatedSession = openSession.copy(
+            totalCashPurchasesBase = MoneyMath.add(openSession.totalCashPurchasesBase, paidAmountBase),
+          )
+          financeDao.updateCashSession(
+            updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+          )
+        }
       }
 
       if (pendingDebtBase > BigDecimal.ZERO && request.supplierId != null) {
@@ -499,6 +507,66 @@ class PurchaseRepository(private val db: AppDatabase) {
       }
 
       val debt = purchaseDao.getDebtByReference("PURCHASE", purchaseId)
+
+      // (DINERO) Anular la compra devuelve el dinero pagado por el
+      // método original, como anular una venta: antes el efectivo
+      // pagado no volvía nunca al cajón. Efectivo en moneda base
+      // entra como ingreso de caja de la sesión abierta (el cajón al
+      // que vuelve físicamente); USD físico entra en USD; la
+      // transferencia se reversa sin tocar el cajón. Incluye los
+      // abonos a la deuda del proveedor.
+      val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+      val slices = refundSlicesForPurchase(purchase, debt)
+      val physicalPrimary = slices
+        .filter { it.isPhysicalCash && it.currencyCode == primaryCurrency }
+        .fold(MoneyMath.ZERO) { acc, slice -> MoneyMath.add(acc, slice.baseAmount) }
+      val physicalForeign = slices
+        .filter { it.isPhysicalCash && it.currencyCode != primaryCurrency }
+        .fold(MoneyMath.ZERO) { acc, slice -> MoneyMath.add(acc, slice.baseAmount) }
+      val nonPhysical = slices
+        .filter { !it.isPhysicalCash }
+        .fold(MoneyMath.ZERO) { acc, slice -> MoneyMath.add(acc, slice.baseAmount) }
+      val openSession = if (slices.isNotEmpty()) financeDao.getOpenCashSession(businessId) else null
+      if (slices.any { it.isPhysicalCash } && openSession == null) {
+        error(
+          "Abre la caja diaria antes de anular esta compra: el proveedor debe devolver " +
+            "${MoneyMath.add(physicalPrimary, physicalForeign)} en efectivo.",
+        )
+      }
+      if (openSession != null) {
+        for (slice in slices) {
+          financeDao.insertCashMovement(
+            CashMovementEntity(
+              businessId = businessId,
+              cashSessionId = openSession.id,
+              userId = userId,
+              movementType = if (slice.isPhysicalCash) "PURCHASE_ANNUL_CASH" else "PURCHASE_ANNUL_TRANSFER",
+              affectsPhysicalCash = slice.isPhysicalCash,
+              currencyCode = slice.currencyCode,
+              originalAmount = slice.originalAmount,
+              exchangeRateToBase = if (slice.originalAmount > BigDecimal.ZERO) {
+                slice.baseAmount.divide(slice.originalAmount, MoneyMath.RATE_SCALE, RoundingMode.HALF_UP)
+              } else {
+                BigDecimal("1.0000")
+              },
+              signedAmountBase = slice.baseAmount,
+              description = "Anulación compra #$purchaseId: devolución del proveedor [método: ${slice.paymentMethod}]",
+              referenceType = "PURCHASE_ANNUL",
+              referenceId = purchaseId,
+              timestamp = now,
+            ),
+          )
+        }
+        if (physicalPrimary > BigDecimal.ZERO) {
+          val updatedSession = openSession.copy(
+            totalCashInflowsBase = MoneyMath.add(openSession.totalCashInflowsBase, physicalPrimary),
+          )
+          financeDao.updateCashSession(
+            updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+          )
+        }
+      }
+
       if (debt != null && debt.status != "ANNULLED") {
         val supplier = purchaseDao.getSupplierById(debt.partyId)
         if (supplier != null) {
@@ -509,7 +577,13 @@ class PurchaseRepository(private val db: AppDatabase) {
         purchaseDao.updateDebt(debt.copy(remainingBase = MoneyMath.ZERO, status = "ANNULLED"))
       }
 
-      purchaseDao.updatePurchaseStatus(purchaseId, "ANNULLED")
+      purchaseDao.updatePurchase(
+        purchase.copy(
+          paidAmountBase = MoneyMath.ZERO,
+          pendingDebtBase = MoneyMath.ZERO,
+          status = "ANNULLED",
+        ),
+      )
 
       securityDao.insertAuditLog(
         AuditLogEntity(
@@ -518,11 +592,65 @@ class PurchaseRepository(private val db: AppDatabase) {
           action = "PURCHASE_ANNULLED",
           entityType = "PURCHASE",
           entityId = purchaseId,
-          details = "Compra #$purchaseId anulada: $reason",
+          details = "Compra #$purchaseId anulada: $reason | Devolución efectivo: $physicalPrimary | " +
+            "Efectivo otra moneda (base): $physicalForeign | Reversión transferencia: $nonPhysical",
           timestamp = now,
         ),
       )
     }
+  }
+
+  /**
+   * (DINERO) Partes a devolver al anular una compra: pago inicial +
+   * abonos a su deuda, por método original. Sin pagos registrados
+   * (datos viejos) se usa el método/moneda guardados en la compra.
+   */
+  private suspend fun refundSlicesForPurchase(
+    purchase: PurchaseEntity,
+    debt: DebtEntity?,
+  ): List<RefundSlice> {
+    val initialPayments = purchaseDao.getPaymentsForReference("PURCHASE", purchase.id)
+    val debtPayments = debt?.let { purchaseDao.getPaymentsForReference("DEBT_SUPPLIER", it.id) }.orEmpty()
+    val sources = (initialPayments + debtPayments).map { payment ->
+      RefundSource(
+        paymentMethod = payment.paymentMethod,
+        currencyCode = payment.currencyCode,
+        isPhysicalCash = payment.isPhysicalCash || payment.paymentMethod == "USD",
+        originalAmount = payment.originalAmount,
+        baseAmount = payment.convertedAmountBase,
+      )
+    }
+    if (sources.isEmpty()) {
+      if (purchase.paidAmountBase <= BigDecimal.ZERO) return emptyList()
+      val original = if (purchase.exchangeRateToBase > BigDecimal.ZERO) {
+        purchase.paidAmountBase.divide(purchase.exchangeRateToBase, MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP)
+      } else {
+        purchase.paidAmountBase
+      }
+      return listOf(
+        RefundSlice(
+          paymentMethod = purchase.paymentMethod,
+          currencyCode = purchase.currencyCode,
+          isPhysicalCash = MoneyMath.isPhysicalCashMethod(purchase.paymentMethod),
+          originalAmount = original,
+          baseAmount = purchase.paidAmountBase,
+        ),
+      )
+    }
+    val alreadyRefunded = purchaseDao.getCashMovementsForReference("PURCHASE_ANNUL", purchase.id)
+      .filter { it.signedAmountBase > BigDecimal.ZERO }
+      .map { movement ->
+        val method = Regex("\\[método: ([A-Z_]+)]").find(movement.description)?.groupValues?.get(1)
+          ?: if (movement.affectsPhysicalCash) "CASH" else "TRANSFER"
+        RefundSlice(
+          paymentMethod = method,
+          currencyCode = movement.currencyCode,
+          isPhysicalCash = movement.affectsPhysicalCash,
+          originalAmount = movement.originalAmount,
+          baseAmount = movement.signedAmountBase,
+        )
+      }
+    return RefundAllocator.allocate(sources, alreadyRefunded, BigDecimal("999999999.99"))
   }
 
   suspend fun paySupplierDebt(
@@ -579,7 +707,7 @@ class PurchaseRepository(private val db: AppDatabase) {
           originalAmount = amountOriginal.setScale(MoneyMath.MONEY_SCALE, RoundingMode.HALF_UP),
           exchangeRateToBase = exchangeRateToBase.setScale(MoneyMath.RATE_SCALE, RoundingMode.HALF_UP),
           convertedAmountBase = paymentBase,
-          isPhysicalCash = paymentMethod == "CASH",
+          isPhysicalCash = MoneyMath.isPhysicalCashMethod(paymentMethod),
           paymentDate = now,
           note = note.ifBlank { "Abono a deuda #${debt.id}" },
         ),
@@ -589,7 +717,28 @@ class PurchaseRepository(private val db: AppDatabase) {
       // en efectivo a un proveedor salía del cajón sin dejar rastro
       // en la caja. Se exige caja abierta y se descuenta en la misma
       // transacción que el abono.
-      if (paymentMethod == "CASH") {
+      // (DINERO) El abono actualiza el saldo de la compra original:
+      // el historial de compras refleja lo pagado y lo pendiente.
+      if (debt.referenceType == "PURCHASE") {
+        purchaseDao.getPurchaseById(debt.referenceId)?.let { purchase ->
+          if (purchase.status != "ANNULLED") {
+            val newPaidPurchase = MoneyMath.add(purchase.paidAmountBase, paymentBase)
+              .min(purchase.totalConvertedBase)
+            purchaseDao.updatePurchase(
+              purchase.copy(
+                paidAmountBase = newPaidPurchase,
+                pendingDebtBase = if (newRemaining.compareTo(BigDecimal.ZERO) == 0) {
+                  MoneyMath.ZERO
+                } else {
+                  MoneyMath.subtract(purchase.pendingDebtBase, paymentBase).max(MoneyMath.ZERO)
+                },
+              ),
+            )
+          }
+        }
+      }
+
+      if (MoneyMath.isPhysicalCashMethod(paymentMethod)) {
         val openSession = financeDao.getOpenCashSession(businessId)
           ?: error("Abre la caja diaria antes de pagar a un proveedor en efectivo.")
         financeDao.insertCashMovement(
@@ -609,12 +758,15 @@ class PurchaseRepository(private val db: AppDatabase) {
             timestamp = now,
           ),
         )
-        val updatedSession = openSession.copy(
-          totalCashPurchasesBase = MoneyMath.add(openSession.totalCashPurchasesBase, paymentBase),
-        )
-        financeDao.updateCashSession(
-          updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
-        )
+        val primaryCurrency = businessConfigDao.getBusinessById(businessId)?.primaryCurrency ?: "CUP"
+        if (currencyCode.trim().uppercase() == primaryCurrency) {
+          val updatedSession = openSession.copy(
+            totalCashPurchasesBase = MoneyMath.add(openSession.totalCashPurchasesBase, paymentBase),
+          )
+          financeDao.updateCashSession(
+            updatedSession.copy(expectedCashBase = FinanceRepository.computeExpectedCash(updatedSession)),
+          )
+        }
       }
 
       securityDao.insertAuditLog(

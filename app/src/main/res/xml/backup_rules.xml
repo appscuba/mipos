@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- No restaurar el identificador de instalación ni el reloj de prueba
-         en otro dispositivo. Los datos de negocio de Room siguen respaldables. -->
-    <exclude domain="file" path="datastore/gestor_comercial_prefs.preferences_pb" />
+    <!-- (1.3.23) Los datos del negocio NO salen en la copia del sistema:
+         ni la base de datos, ni fotos, ni copias automáticas/manuales,
+         ni preferencias. El respaldo válido es el .gcbk con contraseña
+         que exporta el usuario desde Copias de Seguridad. -->
+    <exclude domain="database" path="gestor_comercial.db" />
+    <exclude domain="database" path="gestor_comercial.db-journal" />
+    <exclude domain="database" path="gestor_comercial.db-wal" />
+    <exclude domain="database" path="gestor_comercial.db-shm" />
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="file" path="product_photos/" />
+    <exclude domain="file" path="auto_backups/" />
+    <exclude domain="file" path="manual_backups/" />
+    <exclude domain="file" path="restored_logos/" />
 </full-backup-content>

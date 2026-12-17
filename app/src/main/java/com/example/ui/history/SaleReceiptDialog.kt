@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,6 +68,7 @@ fun SaleReceiptDialog(
       details = saleWithDetails.details,
       payments = saleWithDetails.payments,
       customerName = saleWithDetails.customerName,
+      attendedByLabel = saleWithDetails.attendedByLabel,
     )
   }
 
@@ -115,7 +117,7 @@ fun SaleReceiptDialog(
               copied = true
             },
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.weight(1f).height(48.dp).testTag("receipt_copy_button"),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("receipt_copy_button"),
           ) {
             Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -131,7 +133,7 @@ fun SaleReceiptDialog(
               context.startActivity(Intent.createChooser(shareIntent, "Compartir comprobante"))
             },
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.weight(1f).height(48.dp).testTag("receipt_share_button"),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("receipt_share_button"),
           ) {
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
@@ -151,6 +153,7 @@ fun SaleReceiptDialog(
                 details = saleWithDetails.details,
                 payments = saleWithDetails.payments,
                 customerName = saleWithDetails.customerName,
+                attendedByLabel = saleWithDetails.attendedByLabel,
                 gramsPerPound = gramsPerPound,
               )
               val file = PdfRenderer.render(
@@ -161,7 +164,7 @@ fun SaleReceiptDialog(
               context.startActivity(PdfShare.shareIntent(context, file, "Compartir comprobante PDF"))
             },
             shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("receipt_pdf_button"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("receipt_pdf_button"),
           ) {
             Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))

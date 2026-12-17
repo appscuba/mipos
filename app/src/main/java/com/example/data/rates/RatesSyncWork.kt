@@ -16,9 +16,7 @@ import kotlinx.coroutines.flow.first
 /**
  * Actualización automática de tasas cada 1 hora.
  *
- * El Worker no hace nada si no hay negocio activo o si la licencia no está
- * activa (la puerta de licencia se comprueba dentro de
- * [RateSyncRepository] antes de cualquier llamada de red). Con
+ * El Worker no hace nada si no hay negocio activo. Con
  * [Constraints] de red conectada, WorkManager no despierta el trabajo sin
  * internet y no gasta batería ni datos de más; el backoff exponencial
  * evita reintentos agresivos si elTOQUE no responde.
@@ -41,7 +39,6 @@ class RatesSyncWorker(
       )
     ) {
       is RateSyncResult.Success,
-      RateSyncResult.LicenseRequired,
       RateSyncResult.UnsupportedBaseCurrency,
       is RateSyncResult.Failed,
       is RateSyncResult.ServerRejected,
