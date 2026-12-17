@@ -22,9 +22,11 @@ import com.example.ui.theme.MonoMetricMedium
 /**
  * Texto de dinero con cifras tabulares (JetBrains Mono) que se encoge
  * automáticamente hasta [minFontSize] (suelo legible de 12sp) para caber
- * en una sola línea; solo como último recurso recorta con elipsis, por
- * lo que el llamador debe darle todo el ancho o apilar la fila para que
- * ninguna cifra quede oculta. Las cifras nunca se montan
+ * en una sola línea. Regla de la casa (negocios de altos ingresos): un
+ * monto de millones nunca se monta sobre otro texto ni se corta con
+ * elipsis que oculte cifras; si ni al suelo legible cabe en una línea,
+ * baja a una segunda línea (la moneda queda debajo) con todas las
+ * cifras visibles. Las cifras nunca se montan
  * sobre el texto vecino: si el contenedor es demasiado estrecho, el
  * llamador debe apilar los bloques en dos filas en vez de ponerlos
  * lado a lado.
@@ -58,14 +60,24 @@ fun MoneyText(
       }
       sizeSp.sp
     }
+    // ¿Cabe en una línea ya encogido al suelo legible? Si no (montos de
+    // 7-9 cifras + moneda en tarjeta estrecha o con fuente grande), se
+    // permite bajar a la segunda línea en vez de ocultar cifras.
+    val fitsOneLine = remember(text, maxWidthPx, style, fontSize) {
+      measurer.measure(
+        text = AnnotatedString(text),
+        style = style.copy(fontSize = fontSize),
+      ).size.width <= maxWidthPx
+    }
     Text(
       text = text,
       style = style.copy(fontSize = fontSize),
       color = color,
       fontWeight = fontWeight,
       textAlign = textAlign,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
+      maxLines = if (fitsOneLine) 1 else 2,
+      softWrap = !fitsOneLine,
+      overflow = TextOverflow.Clip,
       modifier = Modifier
         .fillMaxWidth()
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
