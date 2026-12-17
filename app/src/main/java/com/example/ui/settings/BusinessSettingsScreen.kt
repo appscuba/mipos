@@ -475,7 +475,7 @@ fun BusinessSettingsScreen(
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = { openExternalUri(context, UPDATE_PAGE_URL) }) { Text("Ver descarga") }
+            Button(onClick = { openExternalUri(context, UPDATE_PAGE_URL) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ver descarga", maxLines = 1, softWrap = false) }
           }
         }
       }
