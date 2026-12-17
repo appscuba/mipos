@@ -750,7 +750,7 @@ private fun PosCustomerPickerDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text("Elegir Cliente", style = MaterialTheme.typography.titleLarge)
+          Text("Elegir Cliente", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
           IconButton(
             onClick = onDismiss,
             modifier = Modifier.minimumInteractiveComponentSize(),
@@ -824,7 +824,7 @@ private fun PosCustomerPickerDialog(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          TextButton(onClick = onDismiss) { Text("Cerrar") }
+          TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cerrar", maxLines = 1, softWrap = false) }
           Button(
             onClick = onCreateNewClick,
             shape = RoundedCornerShape(10.dp),
@@ -832,7 +832,7 @@ private fun PosCustomerPickerDialog(
           ) {
             Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Nuevo Cliente")
+            Text("Nuevo Cliente", maxLines = 1, softWrap = false)
           }
         }
       }
