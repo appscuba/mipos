@@ -605,7 +605,7 @@ private fun CustomerDetailDialog(
             ) {
               Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Editar")
+              Text("Editar", maxLines = 1, softWrap = false)
             }
             OutlinedButton(
               onClick = onArchive,
@@ -615,7 +615,7 @@ private fun CustomerDetailDialog(
             ) {
               Icon(Icons.Filled.Archive, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Archivar")
+              Text("Archivar", maxLines = 1, softWrap = false)
             }
           }
 
