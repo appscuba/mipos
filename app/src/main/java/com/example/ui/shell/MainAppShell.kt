@@ -89,8 +89,6 @@ import com.example.data.update.AppUpdateChecker
 import com.example.data.update.UPDATE_PAGE_URL
 import com.example.data.update.UpdateCheckResult
 import com.example.data.update.isNewerVersion
-import com.example.data.license.LicenseSnapshot
-import com.example.data.license.PlanStatus
 import com.example.data.repository.AppPermissions
 import com.example.ui.MainAppState
 import com.example.ui.backups.BackupsScreen
@@ -106,10 +104,6 @@ import com.example.ui.finance.FinanceViewModel
 import com.example.ui.history.HistoryScreen
 import com.example.ui.history.HistoryViewModel
 import com.example.ui.home.HomeScreen
-import com.example.ui.license.LicenseRequiredScreen
-import com.example.ui.license.LicenseActivationScreen
-import com.example.ui.license.LicenseViewModel
-import com.example.ui.license.PlansScreen
 import com.example.ui.inventory.InventoryScreen
 import com.example.ui.inventory.InventoryViewModel
 import com.example.ui.inventory.ProductDetailScreen
@@ -247,8 +241,6 @@ fun MainAppShell(
     currentDestination?.hasRoute<AppDestination.UsersAudit>() == true -> "Usuarios y Auditoría"
     currentDestination?.hasRoute<AppDestination.Backups>() == true -> "Respaldos"
     currentDestination?.hasRoute<AppDestination.BusinessSettings>() == true -> "Configuración"
-    currentDestination?.hasRoute<AppDestination.LicenseActivation>() == true -> "Activar licencia"
-    currentDestination?.hasRoute<AppDestination.Plans>() == true -> "Planes de Stock+"
     else -> "Stock+"
   }
 
@@ -289,7 +281,6 @@ fun MainAppShell(
                 AppDestination.UsersAudit -> currentDestination?.hasRoute<AppDestination.UsersAudit>() == true
                 AppDestination.Backups -> currentDestination?.hasRoute<AppDestination.Backups>() == true
                 AppDestination.BusinessSettings -> currentDestination?.hasRoute<AppDestination.BusinessSettings>() == true
-                AppDestination.Plans -> currentDestination?.hasRoute<AppDestination.Plans>() == true
                 else -> false
               },
               onClick = { navigateFromDrawer(entry.destination) },
@@ -589,10 +580,6 @@ fun MainAppShell(
               CashRegisterScreen(viewModel = cashVm)
             }
             composable<AppDestination.Currencies> {
-              val isFree = false
-              if (false) {
-                LicenseRequiredScreen("Monedas y tasas", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
-              } else {
               val currenciesVm: CurrenciesViewModel = viewModel(
                 factory = CurrenciesViewModel.Factory(
                   businessIdFlow = activeBusinessIdFlow,
@@ -605,14 +592,8 @@ fun MainAppShell(
                 ),
               )
               CurrenciesScreen(viewModel = currenciesVm)
-              }
             }
             composable<AppDestination.Reports> {
-              val prefs = appState.preferences
-              val isFree = LicenseSnapshot(prefs.installationId, prefs.licenseKey, prefs.licenseStatus, prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt).plan() == PlanStatus.FREE
-              if (false) {
-                LicenseRequiredScreen("Reportes", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
-              } else {
               if (!activeSession.hasPermission(AppPermissions.REPORTS_COST_PROFIT)) {
                 ModuleRoadmapScreen(
                   title = "Reportes Restringidos",
@@ -632,7 +613,6 @@ fun MainAppShell(
                 )
                 ReportsScreen(viewModel = reportsVm)
               }
-              }
             }
             composable<AppDestination.UsersAudit> {
               val usersVm: UsersAuditViewModel = viewModel(
@@ -644,11 +624,6 @@ fun MainAppShell(
               UsersAuditScreen(viewModel = usersVm)
             }
             composable<AppDestination.Backups> {
-              val prefs = appState.preferences
-              val isFree = LicenseSnapshot(prefs.installationId, prefs.licenseKey, prefs.licenseStatus, prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt).plan() == PlanStatus.FREE
-              if (false) {
-                LicenseRequiredScreen("Respaldos", onActivate = { navController.navigate(AppDestination.LicenseActivation) })
-              } else {
               val backupsVm: BackupsViewModel = viewModel(
                 factory = BackupsViewModel.Factory(
                   businessIdFlow = activeBusinessIdFlow,
@@ -659,7 +634,6 @@ fun MainAppShell(
                 ),
               )
               BackupsScreen(viewModel = backupsVm)
-              }
             }
             composable<AppDestination.BusinessSettings> {
               val settingsVm: BusinessSettingsViewModel = viewModel(
@@ -668,18 +642,9 @@ fun MainAppShell(
                   preferences = container.preferences,
                 ),
               )
-              val prefs = appState.preferences
-              val licenseSnapshot = LicenseSnapshot(
-                prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
-                prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
-                prefs.licenseActivatedAt,
-              )
-              val planSummary = com.example.data.license.planSummary(licenseSnapshot)
               BusinessSettingsScreen(
                 viewModel = settingsVm,
                 onNavigateToBackups = { navController.navigate(AppDestination.Backups) },
-                onActivateLicense = { navController.navigate(AppDestination.LicenseActivation) },
-                planSummary = planSummary,
                 availableUpdateVersion = availableUpdate,
                 checkingForUpdates = checkingForUpdates,
                 onCheckForUpdates = {
@@ -694,34 +659,6 @@ fun MainAppShell(
                   }
                 },
                 manualUpdateResult = manualUpdateResult,
-              )
-            }
-            composable<AppDestination.Plans> {
-              val prefs = appState.preferences
-              val licenseSnapshot = LicenseSnapshot(
-                prefs.installationId, prefs.licenseKey, prefs.licenseStatus,
-                prefs.licenseExpiresAt, prefs.lastLicenseValidation, prefs.firstLaunchAt,
-                prefs.licenseActivatedAt,
-              )
-              PlansScreen(
-                snapshot = licenseSnapshot,
-                onActivate = { navController.navigate(AppDestination.LicenseActivation) },
-                modifier = Modifier.fillMaxSize(),
-              )
-            }
-            composable<AppDestination.LicenseActivation> {
-              val licenseVm: LicenseViewModel = viewModel(
-                factory = LicenseViewModel.Factory(container.licenseRepository),
-              )
-              val licenseState by licenseVm.snapshot.collectAsStateWithLifecycle()
-              androidx.compose.runtime.LaunchedEffect(Unit) { licenseVm.initialize() }
-              LicenseActivationScreen(
-                repository = container.licenseRepository,
-                deviceId = licenseState.deviceId,
-                savedKey = appState.preferences.licenseKey,
-                licenseProgress = com.example.data.license.licenseProgress(licenseState),
-                onActivated = { navController.popBackStack() },
-                modifier = Modifier.fillMaxSize(),
               )
             }
           }
