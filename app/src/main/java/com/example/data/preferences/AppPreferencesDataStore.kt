@@ -11,7 +11,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.example.ui.theme.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.math.BigDecimal
@@ -51,6 +54,14 @@ class AppPreferencesDataStore(context: Context) {
   private val dataStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
     produceFile = { appContext.preferencesDataStoreFile("gestor_comercial_prefs") },
   )
+
+  init {
+    // (1.3.23) Limpieza de claves del antiguo sistema de licencias,
+    // en la propia instancia (crear otra rompería DataStore).
+    CoroutineScope(Dispatchers.IO).launch {
+      runCatching { clearLegacyLicenseData() }
+    }
+  }
 
   private object Keys {
     val THEME_MODE = stringPreferencesKey("theme_mode")

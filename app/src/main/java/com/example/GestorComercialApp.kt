@@ -15,9 +15,6 @@ import com.example.data.repository.PurchaseRepository
 import com.example.data.repository.ReportsRepository
 import com.example.data.repository.SaleRepository
 import com.example.data.repository.SecurityRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 class AppContainer(context: Context) {
   val database: AppDatabase by lazy { AppDatabase.getInstance(context) }
@@ -70,9 +67,5 @@ class GestorComercialApp : Application() {
     // (1.3.17) Copia automática diaria: es idempotente (KEEP) y no
     // necesita red; si WorkManager no está listo, no tumba el arranque.
     container.autoBackupScheduler.schedule()
-    // (1.3.23) Limpieza de claves del antiguo sistema de licencias.
-    CoroutineScope(Dispatchers.IO).launch {
-      runCatching { container.preferences.clearLegacyLicenseData() }
-    }
   }
 }

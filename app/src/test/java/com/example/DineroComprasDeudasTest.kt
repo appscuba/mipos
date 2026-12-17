@@ -46,7 +46,7 @@ class DineroComprasDeudasTest {
   private var businessId: Long = 0L
 
   @Before
-  fun setUp() = runBlocking {
+  fun setUp() { runBlocking {
     val context = ApplicationProvider.getApplicationContext<Context>()
     db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
       .allowMainThreadQueries()
@@ -71,6 +71,8 @@ class DineroComprasDeudasTest {
       ),
     )
     financeRepo.openCashSession(businessId, BigDecimal("5000.00"))
+  }
+
   }
 
   @After
