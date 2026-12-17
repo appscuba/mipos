@@ -596,7 +596,7 @@ fun PosCartCheckoutContent(
                   shape = RoundedCornerShape(10.dp),
                   modifier = Modifier.heightIn(min = 52.dp).testTag("pos_mixed_add_button"),
                 ) {
-                  Text("Agregar")
+                  Text("Agregar", maxLines = 1, softWrap = false)
                 }
               }
               mixedPayments.forEachIndexed { idx, p ->
