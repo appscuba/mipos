@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -45,7 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -91,36 +94,16 @@ fun HomeScreen(
       // que la instalada, la tarjeta queda fija aquí; desaparece solo
       // cuando la app ya está actualizada. Sin opción de descartarla.
       if (updateAvailable != null) {
-        Card(
-          shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
-          modifier = Modifier.testTag("home_update_available_card"),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                imageVector = Icons.Filled.SystemUpdate,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onTertiaryContainer,
-              )
-              Spacer(Modifier.width(8.dp))
-              Text(
-                "Nueva versión $updateAvailable disponible",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-              )
-            }
-            Text(
-              "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
-            Button(onClick = onOpenUpdatePage) { Text("Ver descarga") }
-          }
-        }
+        HomeAlertCard(
+          icon = Icons.Filled.SystemUpdate,
+          title = "Nueva versión $updateAvailable disponible",
+          body = "Descárgala desde pedritotech.cu para tener las últimas mejoras.",
+          buttonText = "Ver descarga",
+          onButtonClick = onOpenUpdatePage,
+          containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+          contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+          cardTestTag = "home_update_available_card",
+        )
       }
 
       // Business Hero Status Card (1.3.13): más estrecha y compacta —
@@ -228,62 +211,38 @@ fun HomeScreen(
       // el workspace (lowStockCount / outOfStockCount): solo aparece
       // cuando hay productos bajo su mínimo o agotados.
       if (workspace.lowStockCount > 0 || workspace.outOfStockCount > 0) {
-        Card(
-          shape = MaterialTheme.shapes.medium,
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-          modifier = Modifier.testTag("home_low_stock_card"),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Icon(
-                imageVector = Icons.Filled.Inventory2,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
-              )
-              Spacer(Modifier.width(8.dp))
-              Text(
-                "Aviso de stock mínimo",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+        HomeAlertCard(
+          icon = Icons.Filled.Inventory2,
+          title = "Aviso de stock mínimo",
+          body = buildString {
+            if (workspace.lowStockCount > 0) {
+              append(
+                if (workspace.lowStockCount == 1) {
+                  "1 producto está bajo su stock mínimo"
+                } else {
+                  "${workspace.lowStockCount} productos están bajo su stock mínimo"
+                },
               )
             }
-            Text(
-              text = buildString {
-                if (workspace.lowStockCount > 0) {
-                  append(
-                    if (workspace.lowStockCount == 1) {
-                      "1 producto está bajo su stock mínimo"
-                    } else {
-                      "${workspace.lowStockCount} productos están bajo su stock mínimo"
-                    },
-                  )
-                }
-                if (workspace.outOfStockCount > 0) {
-                  if (isNotEmpty()) append(" y ")
-                  append(
-                    if (workspace.outOfStockCount == 1) {
-                      "1 está agotado"
-                    } else {
-                      "${workspace.outOfStockCount} están agotados"
-                    },
-                  )
-                }
-                append(". Revisa el inventario para reponer.")
-              },
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onErrorContainer,
-            )
-            Button(
-              onClick = onOpenInventory,
-              modifier = Modifier.heightIn(min = 48.dp).testTag("home_low_stock_button"),
-            ) {
-              Text("Ver inventario", maxLines = 1, softWrap = false)
+            if (workspace.outOfStockCount > 0) {
+              if (isNotEmpty()) append(" y ")
+              append(
+                if (workspace.outOfStockCount == 1) {
+                  "1 está agotado"
+                } else {
+                  "${workspace.outOfStockCount} están agotados"
+                },
+              )
             }
-          }
-        }
+            append(". Revisa el inventario para reponer.")
+          },
+          buttonText = "Ver inventario",
+          onButtonClick = onOpenInventory,
+          containerColor = MaterialTheme.colorScheme.errorContainer,
+          contentColor = MaterialTheme.colorScheme.onErrorContainer,
+          cardTestTag = "home_low_stock_card",
+          buttonTestTag = "home_low_stock_button",
+        )
       }
 
       // Live DB Summary KPIs (Real database values, zero simulated numbers)
@@ -425,6 +384,94 @@ private fun KpiStatCard(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+    }
+  }
+}
+
+/**
+ * Tarjeta de aviso de Inicio (stock mínimo / nueva versión) con el ancho
+ * optimizado: icono y título en fila, y debajo texto y botón en la misma
+ * fila para que no quede media tarjeta vacía a la derecha del botón.
+ * Con pantalla estrecha o fuente grande se apila (texto a ancho completo
+ * y botón debajo) para que nada se monte ni se corte. Mismo diseño:
+ * colores, radio, tipografía y botón de siempre.
+ */
+@Composable
+private fun HomeAlertCard(
+  icon: ImageVector,
+  title: String,
+  body: String,
+  buttonText: String,
+  onButtonClick: () -> Unit,
+  containerColor: Color,
+  contentColor: Color,
+  cardTestTag: String,
+  buttonTestTag: String? = null,
+) {
+  Card(
+    shape = MaterialTheme.shapes.medium,
+    colors = CardDefaults.cardColors(containerColor = containerColor),
+    modifier = Modifier.fillMaxWidth().testTag(cardTestTag),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(imageVector = icon, contentDescription = null, tint = contentColor)
+        Spacer(Modifier.width(8.dp))
+        Text(
+          title,
+          style = MaterialTheme.typography.titleMedium,
+          color = contentColor,
+          modifier = Modifier.weight(1f),
+        )
+      }
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // En fila solo si el texto conserva un ancho legible junto al
+        // botón y la fuente del sistema no es grande; si no, apilado.
+        val sideBySide = maxWidth >= 280.dp && LocalDensity.current.fontScale <= 1.15f
+        if (sideBySide) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = body,
+              style = MaterialTheme.typography.bodyMedium,
+              color = contentColor,
+              modifier = Modifier.weight(1f),
+            )
+            Button(
+              onClick = onButtonClick,
+              modifier = Modifier
+                .heightIn(min = 48.dp)
+                .then(if (buttonTestTag != null) Modifier.testTag(buttonTestTag) else Modifier),
+            ) {
+              Text(buttonText, maxLines = 1, softWrap = false)
+            }
+          }
+        } else {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+              text = body,
+              style = MaterialTheme.typography.bodyMedium,
+              color = contentColor,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+              onClick = onButtonClick,
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .then(if (buttonTestTag != null) Modifier.testTag(buttonTestTag) else Modifier),
+            ) {
+              Text(buttonText, maxLines = 1, softWrap = false)
+            }
+          }
+        }
+      }
     }
   }
 }
