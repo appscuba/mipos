@@ -133,7 +133,7 @@ fun InventoryScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Column(modifier = Modifier.weight(1f, fill = false)) {
+                Column(modifier = Modifier.weight(1f)) {
                   Text(
                     text = "Valor del Inventario",
                     style = MaterialTheme.typography.labelMedium,
@@ -149,11 +149,11 @@ fun InventoryScreen(
                 OutlinedButton(
                   onClick = { showCategoriesDialog = true },
                   shape = RoundedCornerShape(10.dp),
-                  modifier = Modifier.testTag("inventory_categories_button"),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("inventory_categories_button"),
                 ) {
                   Icon(Icons.Filled.Category, contentDescription = null, modifier = Modifier.size(18.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("Categorías")
+                  Text("Categorías", maxLines = 1, softWrap = false)
                 }
               }
 
