@@ -236,7 +236,7 @@ fun ProductDetailScreen(
                   ) {
                     Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Ajustar")
+                    Text("Ajustar", maxLines = 1, softWrap = false)
                   }
                   OutlinedButton(
                     onClick = { showEditDialog = true },
@@ -245,7 +245,7 @@ fun ProductDetailScreen(
                   ) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Editar")
+                    Text("Editar", maxLines = 1, softWrap = false)
                   }
                 }
               }
@@ -267,11 +267,22 @@ fun ProductDetailScreen(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text("Presentaciones y Equivalencias", style = MaterialTheme.typography.titleMedium)
-                  TextButton(onClick = { showAddPresDialog = true }) {
+                  // El título toma el ancho flexible y se parte en dos
+                  // líneas si hace falta; el botón conserva su ancho
+                  // natural y su texto nunca se parte («Añad/ir»).
+                  Text(
+                    "Presentaciones y Equivalencias",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                  )
+                  Spacer(Modifier.width(8.dp))
+                  TextButton(
+                    onClick = { showAddPresDialog = true },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                  ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Añadir")
+                    Text("Añadir", maxLines = 1, softWrap = false)
                   }
                 }
                 if (detail.presentations.isEmpty()) {
