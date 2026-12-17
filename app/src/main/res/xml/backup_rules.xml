@@ -13,4 +13,5 @@
     <exclude domain="file" path="auto_backups/" />
     <exclude domain="file" path="manual_backups/" />
     <exclude domain="file" path="restored_logos/" />
+    <exclude domain="file" path="device_backup_key.bin" />
 </full-backup-content>

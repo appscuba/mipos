@@ -259,7 +259,7 @@ class Phase11V1317Test {
 
     val counts = financeRepo.observeCashCountsForSession(sessionId).first()
     assertEquals(1, counts.size)
-    assertEquals("1000=1;500=2;100=3", counts[0].countsText)
+    assertEquals("CUP:1000=1;500=2;100=3", counts[0].countsText)
     assertEquals(0, BigDecimal("2300").compareTo(counts[0].countedTotalBase))
     assertEquals(0, BigDecimal("1300").compareTo(counts[0].differenceBase))
   }

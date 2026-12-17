@@ -206,7 +206,7 @@ class BackupRepository(
       ?: "Stock+"
     val plainJson = json.encodeToString(payload)
     val encrypted = if (deviceBound) {
-      BackupCrypto.encryptBackupDeviceBound(plainJson, businessName)
+      BackupCrypto.encryptBackupDeviceBound(plainJson, businessName, context)
     } else {
       BackupCrypto.encryptBackup(plainJson, businessName, passphrase)
     }
@@ -254,7 +254,7 @@ class BackupRepository(
     currentBusinessId: Long,
     actorUserId: Long? = null,
   ): RestoreSummary {
-    val plainJson = BackupCrypto.decryptBackup(fileBytes, passphrase)
+    val plainJson = BackupCrypto.decryptBackup(fileBytes, passphrase, context)
     val payload = try {
       json.decodeFromString<FullBackupPayload>(plainJson)
     } catch (e: Exception) {

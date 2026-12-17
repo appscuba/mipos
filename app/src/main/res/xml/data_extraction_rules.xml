@@ -12,6 +12,7 @@
         <exclude domain="file" path="auto_backups/" />
         <exclude domain="file" path="manual_backups/" />
         <exclude domain="file" path="restored_logos/" />
+    <exclude domain="file" path="device_backup_key.bin" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="gestor_comercial.db" />
@@ -23,5 +24,6 @@
         <exclude domain="file" path="auto_backups/" />
         <exclude domain="file" path="manual_backups/" />
         <exclude domain="file" path="restored_logos/" />
+    <exclude domain="file" path="device_backup_key.bin" />
     </device-transfer>
 </data-extraction-rules>

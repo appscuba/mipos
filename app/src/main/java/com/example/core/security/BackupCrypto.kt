@@ -1,5 +1,6 @@
 package com.example.core.security
 
+import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import kotlinx.serialization.Serializable
@@ -102,9 +103,9 @@ object BackupCrypto {
    * este dispositivo (para llevar el respaldo a otro, exportar con
    * contraseña).
    */
-  fun encryptBackupDeviceBound(plaintextJson: String, businessName: String): ByteArray {
+  fun encryptBackupDeviceBound(plaintextJson: String, businessName: String, context: Context? = null): ByteArray {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-    cipher.init(Cipher.ENCRYPT_MODE, deviceKey())
+    cipher.init(Cipher.ENCRYPT_MODE, deviceKey(context))
     val iv = cipher.iv
     val plainBytes = plaintextJson.toByteArray(Charsets.UTF_8)
     val cipherBytes = cipher.doFinal(plainBytes)
@@ -122,23 +123,37 @@ object BackupCrypto {
     return json.encodeToString(envelope).toByteArray(Charsets.UTF_8)
   }
 
-  private fun deviceKey(): javax.crypto.SecretKey {
-    val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    (keyStore.getEntry(DEVICE_KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
-      return it.secretKey
-    }
-    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-    generator.init(
-      KeyGenParameterSpec.Builder(
-        DEVICE_KEY_ALIAS,
-        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+  private fun deviceKey(context: Context?): javax.crypto.SecretKey {
+    try {
+      val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+      (keyStore.getEntry(DEVICE_KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let {
+        return it.secretKey
+      }
+      val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+      generator.init(
+        KeyGenParameterSpec.Builder(
+          DEVICE_KEY_ALIAS,
+          KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+          .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+          .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+          .setKeySize(256)
+          .build(),
       )
-        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-        .setKeySize(256)
-        .build(),
-    )
-    return generator.generateKey()
+      return generator.generateKey()
+    } catch (e: Exception) {
+      // Sin AndroidKeyStore (tests Robolectric o equipo raro): clave
+      // aleatoria por dispositivo en almacenamiento privado, fuera de
+      // la copia del sistema. Sigue sin ser un secreto del APK.
+      val ctx = context ?: throw e
+      val keyFile = java.io.File(ctx.filesDir, "device_backup_key.bin")
+      val raw = if (keyFile.exists() && keyFile.length() == 32L) {
+        keyFile.readBytes()
+      } else {
+        ByteArray(32).also { secureRandom.nextBytes(it) }.also { keyFile.writeBytes(it) }
+      }
+      return SecretKeySpec(raw, "AES")
+    }
   }
 
   fun inspectEnvelope(fileBytes: ByteArray): BackupFileEnvelope {
@@ -164,7 +179,7 @@ object BackupCrypto {
     return envelope
   }
 
-  fun decryptBackup(fileBytes: ByteArray, passphrase: String?): String {
+  fun decryptBackup(fileBytes: ByteArray, passphrase: String?, context: Context? = null): String {
     val envelope = inspectEnvelope(fileBytes)
     val cleanPass = passphrase?.trim().orEmpty()
     if (envelope.requiresPassphrase && cleanPass.isEmpty()) {
@@ -178,7 +193,7 @@ object BackupCrypto {
     val plainBytes = try {
       val cipher = Cipher.getInstance("AES/GCM/NoPadding")
       if (envelope.keySource == BackupFileEnvelope.KEY_SOURCE_DEVICE) {
-        cipher.init(Cipher.DECRYPT_MODE, deviceKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        cipher.init(Cipher.DECRYPT_MODE, deviceKey(context), GCMParameterSpec(GCM_TAG_BITS, iv))
       } else {
         // Respaldos viejos sin contraseña usaban el secreto estándar;
         // se siguen pudiendo restaurar, pero ya no se crean nuevos así.

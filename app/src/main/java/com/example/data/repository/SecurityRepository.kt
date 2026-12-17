@@ -83,7 +83,7 @@ class SecurityRepository(
 
   private suspend fun verifyPinWithThrottle(user: UserEntity, pinInput: String): Boolean {
     if (pinWaitSeconds(user.id) > 0L) return false
-    val ok = verifyPinWithThrottle(user, pinInput)
+    val ok = PinHasher.verifyPin(pinInput, user.pinHash)
     if (ok) {
       pinAttempts.remove(user.id)
       // Migración transparente del hash viejo al formato PBKDF2.
