@@ -124,6 +124,9 @@ class SaleRepository(private val db: AppDatabase) {
       } else {
         val current = saleDao.getCustomerById(customerId)
           ?: error("Cliente no encontrado.")
+        require(current.businessId == businessId) {
+          "No puedes modificar un cliente de otro negocio."
+        }
         saleDao.updateCustomer(
           current.copy(
             name = cleanName,
@@ -168,6 +171,12 @@ class SaleRepository(private val db: AppDatabase) {
       val business = businessConfigDao.getBusinessById(request.businessId)
         ?: error("Negocio no encontrado.")
       val settings = businessConfigDao.getSettings(request.businessId)
+      val selectedCustomer = request.customerId?.let { customerId ->
+        saleDao.getCustomerById(customerId) ?: error("Cliente no encontrado.")
+      }
+      require(selectedCustomer == null || selectedCustomer.businessId == request.businessId) {
+        "El cliente seleccionado no pertenece a este negocio."
+      }
       val gramsPerPound = settings?.gramsPerPound ?: UnitConverter.DEFAULT_GRAMS_PER_POUND
       val allowNegative = settings?.allowNegativeStock ?: false
       val now = System.currentTimeMillis()
@@ -180,6 +189,9 @@ class SaleRepository(private val db: AppDatabase) {
         val product = loadedProducts.getOrPut(line.productId) {
           inventoryDao.getProductById(line.productId)
             ?: error("Producto no encontrado: ${line.productName}")
+        }
+        require(product.businessId == request.businessId) {
+          "El producto '${product.name}' no pertenece a este negocio."
         }
         val baseDeducted = UnitConverter.toBaseUnits(line.enteredQuantity, line.conversionFactorToBase)
         val prev = requestedBaseByProduct[line.productId] ?: BigDecimal.ZERO
@@ -428,6 +440,9 @@ class SaleRepository(private val db: AppDatabase) {
       if (pendingDebtBase > BigDecimal.ZERO && request.customerId != null) {
         val customer = saleDao.getCustomerById(request.customerId)
           ?: error("Cliente no encontrado.")
+        require(customer.businessId == request.businessId) {
+          "El cliente seleccionado no pertenece a este negocio."
+        }
         saleDao.insertDebt(
           DebtEntity(
             businessId = request.businessId,
