@@ -160,18 +160,23 @@ fun BackupsScreen(
               OutlinedTextField(
                 value = exportPassphrase,
                 onValueChange = { exportPassphrase = it },
-                label = { Text("Contraseña de cifrado (opcional)") },
-                placeholder = { Text("Déjala vacía para cifrado portátil automático") },
+                label = { Text("Contraseña de cifrado (obligatoria)") },
+                placeholder = { Text("Usa al menos 12 caracteres") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth().testTag("backup_export_passphrase_input"),
+              )
+              Text(
+                "Por seguridad, los respaldos manuales deben llevar una contraseña de al menos 12 caracteres. Guárdala: sin ella no podrás restaurar el archivo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Button(
                 onClick = {
                   val fileStamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                   createDocumentLauncher.launch("stock_plus_$fileStamp.gcbk")
                 },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && exportPassphrase.trim().length >= 12,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_saf_button"),
               ) {
@@ -181,7 +186,7 @@ fun BackupsScreen(
               }
               OutlinedButton(
                 onClick = { viewModel.exportInternalLocalCopy(context, exportPassphrase.ifBlank { null }) },
-                enabled = !state.isBusy,
+                enabled = !state.isBusy && exportPassphrase.trim().length >= 12,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp).testTag("backup_export_local_button"),
               ) {
