@@ -105,8 +105,13 @@ class CashRegisterViewModel(
 
   fun openSession(openingCashBase: BigDecimal, notes: String, onSuccess: () -> Unit = {}) {
     val bizId = uiState.value.businessId
-    if (bizId <= 0L) return
+    if (bizId <= 0L || isSaving.value) return
+    if (openingCashBase < BigDecimal.ZERO) {
+      feedbackMessage.value = "El efectivo inicial no puede ser negativo."
+      return
+    }
     viewModelScope.launch {
+      if (isSaving.value) return@launch
       isSaving.value = true
       try {
         financeRepository.openCashSession(
