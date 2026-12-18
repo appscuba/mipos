@@ -82,6 +82,8 @@ fun CashRegisterScreen(
 
   var openingCashText by remember { mutableStateOf("0") }
   var openingNotes by remember { mutableStateOf("") }
+  val parsedOpeningCash = MoneyMath.parseMoneyOrNull(openingCashText)
+  var openingError by remember { mutableStateOf<String?>(null) }
   var showCloseDialog by remember { mutableStateOf(false) }
   var showAdjustmentDialog by remember { mutableStateOf(false) }
 
@@ -133,12 +135,23 @@ fun CashRegisterScreen(
                 )
                 OutlinedTextField(
                   value = openingCashText,
-                  onValueChange = { openingCashText = it },
+                  onValueChange = {
+                    openingCashText = it
+                    openingError = null
+                  },
                   label = { Text("Efectivo inicial (${state.primaryCurrency})") },
+                  isError = openingError != null || (openingCashText.isNotBlank() && parsedOpeningCash == null),
                   singleLine = true,
                   keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                   modifier = Modifier.fillMaxWidth().testTag("cash_opening_amount_input"),
                 )
+                if (openingError != null || (openingCashText.isNotBlank() && parsedOpeningCash == null)) {
+                  Text(
+                    openingError ?: "Introduce un importe válido.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                  )
+                }
                 OutlinedTextField(
                   value = openingNotes,
                   onValueChange = { openingNotes = it },
@@ -148,14 +161,19 @@ fun CashRegisterScreen(
                 )
                 Button(
                   onClick = {
-                    val parsed = MoneyMath.parseMoneyOrNull(openingCashText) ?: MoneyMath.ZERO
-                    viewModel.openSession(parsed, openingNotes) {
-                      openingCashText = "0"
-                      openingNotes = ""
+                    val parsed = parsedOpeningCash
+                    if (parsed == null || parsed < BigDecimal.ZERO) {
+                      openingError = "Introduce un efectivo inicial válido (cero o mayor)."
+                    } else {
+                      viewModel.openSession(parsed, openingNotes) {
+                        openingCashText = "0"
+                        openingNotes = ""
+                        openingError = null
+                      }
                     }
                   },
                   // No permitir una apertura antes de que el ViewModel reciba el negocio activo.
-                  enabled = !state.isSaving && state.businessId > 0L,
+                  enabled = !state.isSaving && state.businessId > 0L && parsedOpeningCash != null && parsedOpeningCash >= BigDecimal.ZERO,
                   shape = RoundedCornerShape(12.dp),
                   modifier = Modifier
                     .fillMaxWidth()

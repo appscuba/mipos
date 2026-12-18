@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - maintenance/stockplus-free-all-modules
+      - fix/stockplus-audit-security-cash-20261218
   workflow_dispatch:
 
 permissions:
