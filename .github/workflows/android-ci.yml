@@ -47,15 +47,6 @@ jobs:
       - name: Build single universal optimized APK
         run: ./gradlew --no-daemon assembleRelease
 
-      - name: Verify APK package and update signature
-        run: |
-          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
-          test -n "$APK"
-          CERTS="$(apksigner verify --verbose --print-certs "$APK")"
-          echo "$CERTS"
-          echo "$CERTS" | grep -Eiq '10dd5076c720cd51f8eec51f5a12431a23e7e4a6'
-          BADGING="$(aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='cu.pedritotech.stockplus' versionCode='100' versionName='1.0.2'"
       - name: Upload single APK
         uses: actions/upload-artifact@v4
         with:

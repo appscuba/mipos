@@ -539,13 +539,15 @@ class ExampleRobolectricTest {
       composeTestRule.onAllNodesWithText("150.00\u00A0CUP").fetchSemanticsNodes().isNotEmpty()
     }
     composeTestRule.onNodeWithTag("pos_open_cart_button").assertIsEnabled().performClick()
-    // Esperar al selector de crédito por su testTag estable. El título del
-    // diálogo y el texto del FilterChip pueden no exponerse simultáneamente
-    // en el árbol de semántica de Robolectric durante la primera composición.
+    // Esperar primero a que el diálogo de cobro esté compuesto. En Robolectric,
+    // el testTag del FilterChip puede no publicarse en el primer frame del Dialog.
     composeTestRule.waitUntil(timeoutMillis = 30_000) {
-      composeTestRule.onAllNodesWithTag("pos_pay_mode_CREDIT").fetchSemanticsNodes().isNotEmpty()
+      composeTestRule.onAllNodesWithText("Cobrar (1)").fetchSemanticsNodes().isNotEmpty()
     }
-    composeTestRule.onNodeWithTag("pos_pay_mode_CREDIT").performScrollTo().performClick()
+    // Localizar el control por su etiqueta visible y desplazarlo antes del toque.
+    composeTestRule.onNodeWithText("Crédito", useUnmergedTree = true)
+      .performScrollTo()
+      .performClick()
     composeTestRule.onNodeWithTag("pos_confirm_sale_button").performClick()
 
     composeTestRule.waitUntil(timeoutMillis = 5_000) {
