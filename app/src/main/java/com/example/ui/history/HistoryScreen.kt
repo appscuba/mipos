@@ -1,6 +1,7 @@
 package com.example.ui.history
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,6 +97,7 @@ fun HistoryScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
   ) { innerPadding ->
     Box(
@@ -108,7 +111,7 @@ fun HistoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("history_list"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 64.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Summary Card
@@ -121,12 +124,11 @@ fun HistoryScreen(
               modifier = Modifier.padding(16.dp),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Row(
+              Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Column {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
                     text = "Ventas Netas",
                     style = MaterialTheme.typography.labelMedium,
@@ -136,10 +138,11 @@ fun HistoryScreen(
                     text = MoneyMath.format(state.totalSalesNetBase, state.primaryCurrency),
                     style = MaterialTheme.typography.headlineSmall.merge(MonoMetricMedium),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("history_total_sales"),
+                    modifier = Modifier.fillMaxWidth().testTag("history_total_sales"),
+                    softWrap = true,
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
                     text = "Ganancia Bruta",
                     style = MaterialTheme.typography.labelMedium,
@@ -150,6 +153,7 @@ fun HistoryScreen(
                     style = MonoMetricMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.tertiary,
+                    softWrap = true,
                   )
                 }
               }
@@ -176,11 +180,11 @@ fun HistoryScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar por ticket, cliente o producto...") },
+            placeholder = { Text("Buscar por ticket, cliente o producto...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().testTag("history_search_input"),
+            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("history_search_input"),
           )
         }
 

@@ -41,7 +41,7 @@ import java.io.File
 import java.math.BigDecimal
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class Phase8BackupAndRestoreTest {
 
   private lateinit var context: Context
@@ -86,6 +86,7 @@ class Phase8BackupAndRestoreTest {
         allowNegativeStock = false,
       ),
     )
+    Unit // JUnit @Before methods must return void.
   }
 
   @After
@@ -110,6 +111,10 @@ class Phase8BackupAndRestoreTest {
         initialStockFactorToBase = BigDecimal("500"),
       ),
     )
+
+    // La venta en efectivo requiere caja abierta; se abre aquí para no
+    // dejar una sesión previa que choque con la apertura del segundo escenario.
+    financeRepo.openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
 
     saleRepo.confirmSale(
       ConfirmSaleRequest(

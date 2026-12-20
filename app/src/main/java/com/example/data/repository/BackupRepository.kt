@@ -209,9 +209,12 @@ class BackupRepository(
     if (payload.businessLogosBase64.isNotEmpty()) {
       val logosDir = File(context.filesDir, "restored_logos").apply { mkdirs() }
       val decoder = java.util.Base64.getDecoder()
+      val knownBusinessIds = payload.businesses.map { it.id }.toSet()
       for ((bizId, base64Data) in payload.businessLogosBase64) {
+        if (bizId !in knownBusinessIds || base64Data.length > 2_000_000) continue
         runCatching {
           val bytes = decoder.decode(base64Data)
+          require(bytes.size in 1..1_500_000 && isSupportedImage(bytes))
           val outFile = File(logosDir, "business_${bizId}_logo.bin")
           outFile.writeBytes(bytes)
           restoredLogoUris[bizId] = android.net.Uri.fromFile(outFile).toString()
@@ -221,7 +224,7 @@ class BackupRepository(
 
     val businessesToInsert = payload.businesses.map { dto ->
       val localRestoredUri = restoredLogoUris[dto.id]
-      if (localRestoredUri != null) dto.copy(logoUri = localRestoredUri).toEntity() else dto.toEntity()
+      dto.copy(logoUri = localRestoredUri).toEntity()
     }
 
     db.withTransaction {
@@ -380,13 +383,20 @@ class BackupRepository(
       val uriStr = biz.logoUri ?: continue
       runCatching {
         val uri = android.net.Uri.parse(uriStr)
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        val bytes = context.contentResolver.openInputStream(uri)?.use { BackupCrypto.readLimited(it, 1_500_000) }
         if (bytes != null && bytes.isNotEmpty() && bytes.size <= 1_500_000) {
           result[biz.id] = encoder.encodeToString(bytes)
         }
       }
     }
     return result
+  }
+
+  private fun isSupportedImage(bytes: ByteArray): Boolean {
+    fun starts(vararg values: Int) = bytes.size >= values.size && values.indices.all { (bytes[it].toInt() and 0xff) == values[it] }
+    val webp = bytes.size >= 12 && String(bytes, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+      String(bytes, 8, 4, Charsets.US_ASCII) == "WEBP"
+    return starts(0xff, 0xd8, 0xff) || starts(0x89, 0x50, 0x4e, 0x47) || starts(0x47, 0x49, 0x46) || webp
   }
 }
 

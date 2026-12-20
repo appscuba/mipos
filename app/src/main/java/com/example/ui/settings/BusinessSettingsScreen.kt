@@ -101,13 +101,17 @@ fun BusinessSettingsScreen(
       Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
-          modifier = Modifier.padding(16.dp),
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Text("Tema de la aplicación", style = MaterialTheme.typography.titleMedium)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          ) {
             FilterChip(
               selected = state.themeMode == ThemeMode.DARK,
               onClick = { viewModel.setThemeMode(ThemeMode.DARK) },
@@ -533,7 +537,9 @@ private fun SupportContactRow(
 
 private fun openExternalUri(context: android.content.Context, url: String) {
   runCatching {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+    val uri = Uri.parse(url)
+    require(uri.scheme == "https" || uri.scheme == "mailto")
+    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(intent)

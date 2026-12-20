@@ -44,11 +44,12 @@ data class ActiveUserSession(
 ) {
   val isOwner: Boolean get() = role?.code == "OWNER"
   val hasPinConfigured: Boolean get() = !user?.pinHash.isNullOrBlank()
-  fun hasPermission(code: String): Boolean {
-    if (user == null) return true // Before onboarding finishes or uninitialized
-    if (isOwner) return true
-    return code in permissionCodes
-  }
+  /**
+   * Stock+ es gratuito y todos los perfiles tienen acceso a todos los módulos.
+   * Se conserva el usuario y el PIN como controles de identidad y seguridad,
+   * pero los permisos del rol no bloquean funciones de la aplicación.
+   */
+  fun hasPermission(code: String): Boolean = true
 }
 
 class SecurityRepository(
@@ -57,6 +58,31 @@ class SecurityRepository(
 ) {
   private val securityDao = db.securityDao()
   private val lockOverride = MutableStateFlow<Boolean?>(null)
+  private data class PinAttempts(var failures: Int = 0, var lockedUntilMs: Long = 0L)
+  private val pinAttempts = mutableMapOf<Long, PinAttempts>()
+
+  private fun verifyPinWithThrottle(user: UserEntity, pinInput: String): Boolean {
+    if (user.pinHash.isNullOrBlank()) return true
+    val now = System.currentTimeMillis()
+    synchronized(pinAttempts) {
+      val state = pinAttempts.getOrPut(user.id) { PinAttempts() }
+      if (now < state.lockedUntilMs) return false
+    }
+    val ok = PinHasher.verifyPin(pinInput, user.pinHash)
+    synchronized(pinAttempts) {
+      val state = pinAttempts.getOrPut(user.id) { PinAttempts() }
+      if (ok) {
+        pinAttempts.remove(user.id)
+      } else {
+        state.failures++
+        if (state.failures >= 5) {
+          state.lockedUntilMs = now + 30_000L
+          state.failures = 0
+        }
+      }
+    }
+    return ok
+  }
 
   @OptIn(ExperimentalCoroutinesApi::class)
   fun observeActiveSession(businessIdFlow: Flow<Long>): Flow<ActiveUserSession> = combine(
@@ -123,15 +149,12 @@ class SecurityRepository(
     return null
   }
 
+  /**
+   * Los perfiles no limitan las operaciones de Stock+. La autenticación,
+   * validación de PIN y registro de auditoría siguen funcionando por separado.
+   */
   suspend fun requirePermission(userId: Long?, permissionCode: String) {
-    if (userId == null || userId <= 0L) return
-    val user = securityDao.getUserById(userId) ?: return
-    val role = securityDao.getRoleById(user.roleId) ?: return
-    if (role.code == "OWNER") return
-    val perms = securityDao.getPermissionsForRole(role.id).map { it.code }.toSet()
-    require(permissionCode in perms) {
-      "Tu perfil (${role.name}) no tiene permiso para realizar esta operación ($permissionCode)."
-    }
+    // Intencionalmente sin bloqueo por rol: todos los usuarios tienen acceso total.
   }
 
   suspend fun createUser(
@@ -247,7 +270,7 @@ class SecurityRepository(
     val target = securityDao.getUserById(targetUserId) ?: error("Usuario no encontrado.")
     require(target.isActive) { "Este usuario está desactivado." }
     if (!target.pinHash.isNullOrBlank()) {
-      require(PinHasher.verifyPin(pinInput.orEmpty(), target.pinHash)) {
+      require(verifyPinWithThrottle(target, pinInput.orEmpty())) {
         "PIN incorrecto para ${target.fullName}."
       }
     }
@@ -271,7 +294,7 @@ class SecurityRepository(
 
   suspend fun unlockSession(userId: Long, pinInput: String): Boolean {
     val user = securityDao.getUserById(userId) ?: return false
-    val ok = PinHasher.verifyPin(pinInput, user.pinHash)
+    val ok = verifyPinWithThrottle(user, pinInput)
     if (ok) {
       lockOverride.value = false
       securityDao.insertAuditLog(

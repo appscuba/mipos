@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,6 +114,8 @@ fun FinanceScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
+    // MainAppShell already applies system-bar insets; avoid adding them a second time here.
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
       FloatingActionButton(
@@ -149,31 +153,30 @@ fun FinanceScreen(
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               Text("Resumen Financiero", style = MaterialTheme.typography.titleMedium)
-              Row(
+              Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 FinanceMetricBox(
                   label = "Ganancia bruta",
                   value = MoneyMath.format(state.grossProfitBase, state.primaryCurrency),
                   color = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.fillMaxWidth(),
                 )
                 FinanceMetricBox(
                   label = "Gastos operativos",
                   value = MoneyMath.format(state.operatingExpensesBase, state.primaryCurrency),
                   color = MaterialTheme.colorScheme.error,
-                  modifier = Modifier.weight(1f),
+                  modifier = Modifier.fillMaxWidth(),
                   valueTag = "finance_operating_expenses",
                 )
               }
               HorizontalDivider()
-              Row(
+              Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                Column {
+                Column(modifier = Modifier.fillMaxWidth()) {
                   Text(
                     "Ganancia neta",
                     style = MaterialTheme.typography.labelMedium,
@@ -188,19 +191,39 @@ fun FinanceScreen(
                     } else {
                       MaterialTheme.colorScheme.error
                     },
-                    modifier = Modifier.testTag("finance_net_profit"),
+                    modifier = Modifier.fillMaxWidth().testTag("finance_net_profit"),
+                    softWrap = true,
                   )
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                  Text(
-                    "Por cobrar / Por pagar",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                  Text(
-                    text = "${MoneyMath.format(state.customerReceivableBase, state.primaryCurrency)} / ${MoneyMath.format(state.supplierPayableBase, state.primaryCurrency)}",
-                    style = MonoMetricMedium,
-                  )
+                HorizontalDivider()
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      "Por cobrar",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                      text = MoneyMath.format(state.customerReceivableBase, state.primaryCurrency),
+                      style = MonoMetricMedium,
+                      softWrap = true,
+                    )
+                  }
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      "Por pagar",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                      text = MoneyMath.format(state.supplierPayableBase, state.primaryCurrency),
+                      style = MonoMetricMedium,
+                      softWrap = true,
+                    )
+                  }
                 }
               }
               Text(
@@ -249,7 +272,7 @@ fun FinanceScreen(
                 }
                 OutlinedButton(
                   onClick = onOpenCashRegister,
-                  modifier = Modifier.height(48.dp).testTag("finance_open_cash_button"),
+                  modifier = Modifier.heightIn(min = 52.dp).testTag("finance_open_cash_button"),
                 ) {
                   Text("Ir a Caja")
                 }
@@ -261,7 +284,7 @@ fun FinanceScreen(
               ) {
                 OutlinedButton(
                   onClick = { showAdjustmentDialog = true },
-                  modifier = Modifier.height(48.dp).testTag("finance_cash_adjustment_button"),
+                  modifier = Modifier.heightIn(min = 56.dp).testTag("finance_cash_adjustment_button"),
                 ) {
                   Icon(Icons.Filled.Payments, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -269,7 +292,7 @@ fun FinanceScreen(
                 }
                 OutlinedButton(
                   onClick = { showCategoriesDialog = true },
-                  modifier = Modifier.height(48.dp).testTag("finance_categories_button"),
+                  modifier = Modifier.heightIn(min = 52.dp).testTag("finance_categories_button"),
                 ) {
                   Icon(Icons.Filled.Category, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -277,7 +300,7 @@ fun FinanceScreen(
                 }
                 OutlinedButton(
                   onClick = onOpenCustomers,
-                  modifier = Modifier.height(48.dp).testTag("finance_open_customers_button"),
+                  modifier = Modifier.heightIn(min = 56.dp).testTag("finance_open_customers_button"),
                 ) {
                   Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
@@ -434,6 +457,7 @@ private fun FinanceMetricBox(
       style = MonoMetricMedium,
       fontWeight = FontWeight.Bold,
       color = color,
+      softWrap = true,
       modifier = if (valueTag != null) Modifier.testTag(valueTag) else Modifier,
     )
   }
