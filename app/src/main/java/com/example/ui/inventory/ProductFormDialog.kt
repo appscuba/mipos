@@ -416,27 +416,36 @@ fun ProductFormDialog(
                   }
                 }
               }
-              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                // Mantener ambos botones en una fila con el mismo ancho evita
+                // que "Galería" se comprima y parta el texto letra por letra
+                // en teléfonos estrechos.
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                   OutlinedButton(
                     onClick = { withCamera("photo") { launchCameraPhoto() } },
                     enabled = !isCopyingPhoto,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("product_photo_camera_button"),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("product_photo_camera_button"),
                   ) {
                     Icon(Icons.Filled.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Cámara")
+                    Text("Cámara", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                   OutlinedButton(
                     onClick = { galleryLauncher.launch("image/*") },
                     enabled = !isCopyingPhoto,
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("product_photo_gallery_button"),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("product_photo_gallery_button"),
                   ) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Galería")
+                    Text("Galería", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                   }
                 }
                 // (1.3.21, M6) Indicador visible mientras la foto se copia.
