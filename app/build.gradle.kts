@@ -14,8 +14,8 @@ android {
     applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
-    versionCode = 32
-    versionName = "1.3.23"
+    versionCode = 33
+    versionName = "1.3.24"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -40,7 +40,7 @@ android {
 
   buildTypes {
     release {
-      // (1.3.23) Release optimizado con R8: minifica código y recursos
+      // (1.3.24) Release optimizado con R8: minifica código y recursos
       // sin quitar funciones ni arquitecturas (APK universal). Las
       // reglas de app/proguard-rules.pro protegen serialización del
       // respaldo, Room, WorkManager, navegación y el escáner.
@@ -48,7 +48,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // (1.3.23) La distribución actual está firmada con la llave de
+      // (1.3.24) La distribución actual está firmada con la llave de
       // debug.keystore (10:DD); el release firma con LA MISMA llave
       // para que instale encima de la 1.3.22 sin perder datos. La
       // signingConfig "release" de arriba queda definida pero sin uso
@@ -168,7 +168,7 @@ dependencies {
   androidTestImplementation(libs.androidx.runner)
   debugImplementation(libs.androidx.compose.ui.test.manifest)
   debugImplementation(libs.androidx.compose.ui.tooling)
-  // (1.3.23) Solo para @Preview en el IDE: fuera del APK release.
+  // (1.3.24) Solo para @Preview en el IDE: fuera del APK release.
   debugImplementation(libs.androidx.compose.ui.tooling.preview)
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
