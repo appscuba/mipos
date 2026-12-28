@@ -186,7 +186,10 @@ class CustomersViewModel(
     onSuccess: () -> Unit,
   ) {
     val bizId = uiState.value.businessId
-    if (bizId <= 0L) return
+    if (bizId <= 0L) {
+      feedbackMessage.value = "No hay un negocio activo. Selecciona o configura el negocio e inténtalo de nuevo."
+      return
+    }
     viewModelScope.launch {
       isSaving.value = true
       try {
