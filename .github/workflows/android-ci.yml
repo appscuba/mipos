@@ -44,7 +44,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon testDebugUnitTest --stacktrace
 
-      - name: Build single universal optimized APK
+      - name: Build single optimized ARM64 APK
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Upload single APK
