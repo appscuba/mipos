@@ -618,11 +618,24 @@ class FinanceRepository(private val db: AppDatabase) {
 
     db.withTransaction {
       val debt = financeDao.getDebtById(debtId) ?: error("Deuda no encontrada.")
+      require(debt.businessId == businessId) {
+        "La deuda no pertenece al negocio activo."
+      }
+      require(debt.partyType == "CUSTOMER_RECEIVABLE") {
+        "Esta operación solo permite cobrar deudas de clientes."
+      }
       require(debt.status != "PAID" && debt.status != "ANNULLED") {
         "Esta deuda ya está cobrada o anulada."
       }
+      require(paymentBase > MoneyMath.ZERO) { "El importe convertido debe ser mayor que cero." }
       require(paymentBase <= debt.remainingBase) {
         "El abono ($paymentBase) supera el saldo pendiente (${debt.remainingBase})."
+      }
+
+      val customer = financeDao.getCustomerById(debt.partyId)
+        ?: error("No se encontró el cliente asociado a esta deuda.")
+      require(customer.businessId == businessId) {
+        "El cliente no pertenece al negocio activo."
       }
 
       val newPaid = MoneyMath.add(debt.paidBase, paymentBase)
@@ -636,12 +649,9 @@ class FinanceRepository(private val db: AppDatabase) {
           status = newStatus,
         ),
       )
-
-      val customer = financeDao.getCustomerById(debt.partyId)
-      if (customer != null) {
-        val updatedBalance = MoneyMath.subtract(customer.debtBalanceBase, paymentBase).max(MoneyMath.ZERO)
-        financeDao.updateCustomerDebtBalance(customer.id, updatedBalance)
-      }
+      // Rebuild the customer balance from all outstanding debts instead of decrementing
+      // a possibly stale aggregate value.
+      recalculateCustomerDebtBalance(businessId, customer.id)
 
       financeDao.insertPayment(
         PaymentEntity(
