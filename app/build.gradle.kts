@@ -18,6 +18,12 @@ android {
     versionName = "1.0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // StockPlus targets current Android phones; keep native ML Kit binaries limited to ARM64.
+    // This avoids bundling x86/x86_64 and 32-bit ARM copies in the production APK.
+    ndk {
+      abiFilters += listOf("arm64-v8a")
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
