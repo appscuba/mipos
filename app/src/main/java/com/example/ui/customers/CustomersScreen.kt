@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -188,11 +189,11 @@ fun CustomersScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar cliente por nombre o teléfono...") },
+            placeholder = { Text("Buscar cliente por nombre o teléfono...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().testTag("customers_search_input"),
+            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("customers_search_input"),
           )
         }
 

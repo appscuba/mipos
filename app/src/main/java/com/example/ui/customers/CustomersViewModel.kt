@@ -185,9 +185,24 @@ class CustomersViewModel(
     note: String,
     onSuccess: () -> Unit,
   ) {
+    // Ignore repeated taps while a collection is already being committed.
+    // This prevents duplicate payment rows and duplicate cash movements.
+    if (isSaving.value) return
     val bizId = uiState.value.businessId
-    if (bizId <= 0L) return
+    if (bizId <= 0L) {
+      feedbackMessage.value = "No hay un negocio activo. Selecciona o configura el negocio e inténtalo de nuevo."
+      return
+    }
+    if (debtId <= 0L || amountOriginal <= BigDecimal.ZERO || exchangeRateToBase <= BigDecimal.ZERO) {
+      feedbackMessage.value = "Comprueba la deuda, el monto y la tasa antes de confirmar el cobro."
+      return
+    }
+    if (currencyCode.isBlank() || paymentMethod.isBlank()) {
+      feedbackMessage.value = "Selecciona una moneda y un método de pago válidos."
+      return
+    }
     viewModelScope.launch {
+      if (isSaving.value) return@launch
       isSaving.value = true
       try {
         financeRepository.collectCustomerDebt(

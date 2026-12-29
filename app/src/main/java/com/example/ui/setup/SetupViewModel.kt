@@ -2,6 +2,7 @@ package com.example.ui.setup
 
 import android.content.Context
 import android.net.Uri
+import com.example.core.security.BackupCrypto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -77,7 +78,7 @@ class SetupViewModel(
       _uiState.update { it.copy(isRestoringBackup = true, errorMessage = null) }
       try {
         val bytes = withContext(Dispatchers.IO) {
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+          context.contentResolver.openInputStream(uri)?.use { BackupCrypto.readLimited(it) }
             ?: error("No se pudo leer el archivo seleccionado.")
         }
         val envelope = repo.inspectBackup(bytes)

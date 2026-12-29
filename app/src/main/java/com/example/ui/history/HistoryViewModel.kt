@@ -124,7 +124,9 @@ class HistoryViewModel(
     }
   }.stateIn(
     scope = viewModelScope,
-    started = SharingStarted.WhileSubscribed(5_000),
+    // Keep the Room-backed history stream active for the lifetime of this ViewModel.
+    // This avoids dropping database emissions while Navigation/Compose moves between destinations.
+    started = SharingStarted.Eagerly,
     initialValue = HistoryUiState(),
   )
 

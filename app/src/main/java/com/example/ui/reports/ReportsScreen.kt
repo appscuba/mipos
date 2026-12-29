@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
@@ -135,10 +136,9 @@ fun ReportsScreen(
                 )
                 ReportLine("- Gastos operativos (${report.expensesCount})", MoneyMath.format(report.operatingExpensesBase, cur), tag = "report_expenses")
                 HorizontalDivider()
-                Row(
+                Column(
                   modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                   Text("Ganancia neta (${report.netMarginPercent}%)", style = MaterialTheme.typography.titleMedium)
                   Text(
@@ -146,7 +146,9 @@ fun ReportsScreen(
                     style = MonoMetricLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (report.netProfitBase >= BigDecimal.ZERO) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("report_net_profit"),
+                    modifier = Modifier.fillMaxWidth().testTag("report_net_profit"),
+                    textAlign = TextAlign.End,
+                    softWrap = true,
                   )
                 }
               }
@@ -168,7 +170,8 @@ fun ReportsScreen(
                 ReportLine("Compras del período (${report.purchasesCount})", MoneyMath.format(report.totalPurchasesBase, cur))
                 ReportLine("Cuentas por cobrar (Clientes)", MoneyMath.format(report.customerReceivableBase, cur))
                 ReportLine("Cuentas por pagar (Proveedores)", MoneyMath.format(report.supplierPayableBase, cur))
-                ReportLine("Capital invertido / Retiros", "${MoneyMath.format(report.investedCapitalBase, cur)} / ${MoneyMath.format(report.ownerWithdrawalsBase, cur)}")
+                ReportLine("Capital invertido", MoneyMath.format(report.investedCapitalBase, cur), tag = "report_invested_capital")
+                ReportLine("Retiros", MoneyMath.format(report.ownerWithdrawalsBase, cur), tag = "report_owner_withdrawals")
               }
             }
           }
@@ -231,10 +234,9 @@ private fun ReportLine(
   highlightColor: androidx.compose.ui.graphics.Color? = null,
   tag: String? = null,
 ) {
-  Row(
+  Column(
     modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.CenterVertically,
+    verticalArrangement = Arrangement.spacedBy(2.dp),
   ) {
     Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(
@@ -242,7 +244,9 @@ private fun ReportLine(
       style = MonoMetricMedium,
       fontWeight = FontWeight.SemiBold,
       color = highlightColor ?: MaterialTheme.colorScheme.onSurface,
-      modifier = if (tag != null) Modifier.testTag(tag) else Modifier,
+      modifier = Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier),
+      textAlign = TextAlign.End,
+      softWrap = true,
     )
   }
 }

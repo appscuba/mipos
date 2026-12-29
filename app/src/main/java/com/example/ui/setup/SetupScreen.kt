@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -179,12 +180,12 @@ fun SetupScreen(
           shape = RoundedCornerShape(14.dp),
           modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 56.dp)
             .testTag("setup_restore_backup_button"),
         ) {
           Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(8.dp))
-          Text("¿Ya tienes copia de seguridad? Restaurar (.gcbk)")
+          Text("Restaurar copia de seguridad (.gcbk)", maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
 
         // Theme quick choice
@@ -465,7 +466,7 @@ fun SetupScreen(
           ),
           modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .heightIn(min = 56.dp)
             .testTag("setup_submit_button"),
         ) {
           if (state.isSaving) {

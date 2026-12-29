@@ -93,7 +93,7 @@ object MoneyMath {
       decimalSeparator = '.'
     }
     val formatter = DecimalFormat("#,##0.00", symbols)
-    return "${formatter.format(amount.setScale(MONEY_SCALE, RoundingMode.HALF_UP))} $currencyCode"
+    return "${formatter.format(amount.setScale(MONEY_SCALE, RoundingMode.HALF_UP))}\u00A0$currencyCode"
   }
 
   fun formatQuantity(quantity: BigDecimal): String {

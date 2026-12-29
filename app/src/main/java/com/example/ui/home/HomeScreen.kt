@@ -3,6 +3,7 @@ package com.example.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Scale
 import androidx.compose.material.icons.filled.Settings
@@ -133,11 +133,14 @@ fun HomeScreen(
                   text = business?.name ?: "Stock+",
                   style = MaterialTheme.typography.headlineSmall,
                   modifier = Modifier.testTag("home_business_name"),
+                  maxLines = 2,
+                  softWrap = true,
                 )
                 Text(
                   text = business?.businessType ?: "Configuración activa",
                   style = MaterialTheme.typography.bodyMedium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
                 )
               }
             }
@@ -160,13 +163,6 @@ fun HomeScreen(
                   Icon(Icons.Filled.Scale, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
               )
-              AssistChip(
-                onClick = {},
-                label = { Text("Offline SQLite") },
-                leadingIcon = {
-                  Icon(Icons.Filled.OfflinePin, contentDescription = null, modifier = Modifier.size(16.dp))
-                },
-              )
             }
           }
         }
@@ -178,44 +174,73 @@ fun HomeScreen(
         style = MaterialTheme.typography.titleLarge,
       )
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        KpiStatCard(
-          title = "Valor inventario",
-          value = MoneyMath.format(workspace.inventoryValueBase, baseCurrency),
-          subtitle = "${workspace.activeProductCount} productos • ${workspace.categoriesCount} cat.",
-          icon = Icons.Filled.Inventory2,
-          modifier = Modifier.weight(1f),
-        )
-        KpiStatCard(
-          title = "Alertas stock",
-          value = "${workspace.lowStockCount + workspace.outOfStockCount}",
-          subtitle = "${workspace.outOfStockCount} agotados • ${workspace.lowStockCount} bajos",
-          icon = Icons.Filled.PointOfSale,
-          modifier = Modifier.weight(1f),
-        )
-      }
-
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        KpiStatCard(
-          title = "Compras / Ventas",
-          value = "${workspace.confirmedPurchaseCount} / ${workspace.confirmedSaleCount}",
-          subtitle = "Por pagar: ${MoneyMath.format(workspace.supplierPayableBase, baseCurrency)}",
-          icon = Icons.Filled.AccountBalanceWallet,
-          modifier = Modifier.weight(1f),
-        )
-        KpiStatCard(
-          title = "Tasas configuradas",
-          value = workspace.exchangeRates.size.toString(),
-          subtitle = workspace.exchangeRates.joinToString(" • ") { it.currencyCode }.ifEmpty { baseCurrency },
-          icon = Icons.Filled.Category,
-          modifier = Modifier.weight(1f),
-        )
+      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val compactSummary = maxWidth < 560.dp
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          if (compactSummary) {
+            KpiStatCard(
+              title = "Valor inventario",
+              value = MoneyMath.format(workspace.inventoryValueBase, baseCurrency),
+              subtitle = "${workspace.activeProductCount} productos • ${workspace.categoriesCount} cat.",
+              icon = Icons.Filled.Inventory2,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            KpiStatCard(
+              title = "Alertas stock",
+              value = "${workspace.lowStockCount + workspace.outOfStockCount}",
+              subtitle = "${workspace.outOfStockCount} agotados • ${workspace.lowStockCount} bajos",
+              icon = Icons.Filled.PointOfSale,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            KpiStatCard(
+              title = "Compras / Ventas",
+              value = "${workspace.confirmedPurchaseCount} / ${workspace.confirmedSaleCount}",
+              subtitle = "Por pagar: ${MoneyMath.format(workspace.supplierPayableBase, baseCurrency)}",
+              icon = Icons.Filled.AccountBalanceWallet,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            KpiStatCard(
+              title = "Tasas configuradas",
+              value = workspace.exchangeRates.size.toString(),
+              subtitle = workspace.exchangeRates.joinToString(" • ") { it.currencyCode }.ifEmpty { baseCurrency },
+              icon = Icons.Filled.Category,
+              modifier = Modifier.fillMaxWidth(),
+            )
+          } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+              KpiStatCard(
+                title = "Valor inventario",
+                value = MoneyMath.format(workspace.inventoryValueBase, baseCurrency),
+                subtitle = "${workspace.activeProductCount} productos • ${workspace.categoriesCount} cat.",
+                icon = Icons.Filled.Inventory2,
+                modifier = Modifier.weight(1f),
+              )
+              KpiStatCard(
+                title = "Alertas stock",
+                value = "${workspace.lowStockCount + workspace.outOfStockCount}",
+                subtitle = "${workspace.outOfStockCount} agotados • ${workspace.lowStockCount} bajos",
+                icon = Icons.Filled.PointOfSale,
+                modifier = Modifier.weight(1f),
+              )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+              KpiStatCard(
+                title = "Compras / Ventas",
+                value = "${workspace.confirmedPurchaseCount} / ${workspace.confirmedSaleCount}",
+                subtitle = "Por pagar: ${MoneyMath.format(workspace.supplierPayableBase, baseCurrency)}",
+                icon = Icons.Filled.AccountBalanceWallet,
+                modifier = Modifier.weight(1f),
+              )
+              KpiStatCard(
+                title = "Tasas configuradas",
+                value = workspace.exchangeRates.size.toString(),
+                subtitle = workspace.exchangeRates.joinToString(" • ") { it.currencyCode }.ifEmpty { baseCurrency },
+                icon = Icons.Filled.Category,
+                modifier = Modifier.weight(1f),
+              )
+            }
+          }
+        }
       }
 
       if (workspace.exchangeRates.isNotEmpty()) {
@@ -254,29 +279,16 @@ fun HomeScreen(
         }
       }
 
-      // Phase 3 Status Card
+      // Accesos principales, sin el bloque promocional de estado del sistema.
       Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       ) {
         Column(
-          modifier = Modifier.padding(16.dp),
+          modifier = Modifier.fillMaxWidth().padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-              imageVector = Icons.Filled.CheckCircle,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.tertiary,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text("Suite Comercial Completa Activa", style = MaterialTheme.typography.titleMedium)
-          }
-          Text(
-            text = "Todos los módulos operativos 100% offline: inventario por peso y unidades, compras con prorrateo y costo promedio ponderado, POS multi-moneda, caja diaria, clientes, finanzas, reportes, usuarios con PIN y respaldos cifrados.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+          Text("Accesos rápidos", style = MaterialTheme.typography.titleMedium)
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -284,23 +296,18 @@ fun HomeScreen(
             Button(
               onClick = onOpenSettings,
               shape = RoundedCornerShape(12.dp),
-              modifier = Modifier
-                .weight(1f)
-                .height(48.dp)
-                .testTag("home_open_settings_button"),
+              modifier = Modifier.weight(1f).height(48.dp).testTag("home_open_settings_button"),
             ) {
               Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
               Spacer(Modifier.width(6.dp))
-              Text("Ajustes", fontWeight = FontWeight.SemiBold)
+              Text("Ajustes", fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             OutlinedButton(
               onClick = onOpenMenu,
               shape = RoundedCornerShape(12.dp),
-              modifier = Modifier
-                .weight(1f)
-                .height(48.dp),
+              modifier = Modifier.weight(1f).height(48.dp),
             ) {
-              Text("Ver Módulos")
+              Text("Ver módulos", maxLines = 1)
             }
           }
         }

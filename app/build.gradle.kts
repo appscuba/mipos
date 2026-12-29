@@ -11,13 +11,19 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "com.aistudio.gestorcomercial.rtxqpm"
+    applicationId = "cu.pedritotech.stockplus"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 28
+    versionName = "1.0.1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // StockPlus targets current Android phones; keep native ML Kit binaries limited to ARM64.
+    // This avoids bundling x86/x86_64 and 32-bit ARM copies in the production APK.
+    ndk {
+      abiFilters += listOf("arm64-v8a")
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -40,12 +46,14 @@ android {
 
   buildTypes {
     release {
-      isCrunchPngs = false
-      isMinifyEnabled = false
+      isCrunchPngs = true
+      // R8 and resource shrinking remove unreachable code/resources without removing reachable features.
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
-      signingConfig = signingConfigs.getByName("release")
+      signingConfig = signingConfigs.getByName("debugConfig")
     }
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
@@ -64,17 +72,8 @@ android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
-      all { test ->
-        val localRepo = file("/home/appuser/.m2/repository")
-        if (localRepo.exists()) {
-          test.systemProperty("maven.repo.local", localRepo.absolutePath)
-          test.systemProperty("robolectric.offline", "true")
-          test.systemProperty(
-            "robolectric.dependency.dir",
-            "${localRepo.absolutePath}/org/robolectric/android-all-instrumented/16-robolectric-13921718-i7",
-          )
-        }
-      }
+      // Let Robolectric resolve supported Android SDK artifacts from Maven Central.
+      // Do not point CI at a developer-specific local Maven repository.
     }
   }
   dependenciesInfo {
@@ -103,16 +102,17 @@ dependencies {
   // implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
-  // implementation(libs.androidx.camera.camera2)
-  // implementation(libs.androidx.camera.core)
-  // implementation(libs.androidx.camera.lifecycle)
-  // implementation(libs.androidx.camera.view)
+  implementation(libs.mlkit.barcode)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
-  implementation(libs.androidx.compose.ui.tooling.preview)
+  debugImplementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)

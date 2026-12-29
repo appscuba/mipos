@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import java.math.BigDecimal
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class Phase4PosAndSalesTest {
 
   private lateinit var context: Context
@@ -77,6 +77,7 @@ class Phase4PosAndSalesTest {
     // an explicit opening, exactly like the production workflow.
     com.example.data.repository.FinanceRepository(db)
       .openCashSession(businessId, BigDecimal.ZERO, "Apertura de prueba")
+    Unit // JUnit @Before methods must return void.
   }
 
   @After

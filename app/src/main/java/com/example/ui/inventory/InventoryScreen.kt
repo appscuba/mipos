@@ -2,6 +2,7 @@ package com.example.ui.inventory
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.money.MoneyMath
@@ -87,6 +90,7 @@ fun InventoryScreen(
 
   Scaffold(
     modifier = modifier.fillMaxSize(),
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
     snackbarHost = { SnackbarHost(snackbarHostState) },
     floatingActionButton = {
       FloatingActionButton(
@@ -110,7 +114,7 @@ fun InventoryScreen(
           .widthIn(max = 920.dp)
           .fillMaxSize()
           .testTag("inventory_list"),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 152.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         // Inventory Valuation & Alerts Strip
@@ -174,11 +178,11 @@ fun InventoryScreen(
           OutlinedTextField(
             value = state.searchQuery,
             onValueChange = viewModel::updateSearch,
-            placeholder = { Text("Buscar por nombre, SKU o código...") },
+            placeholder = { Text("Buscar por nombre, SKU o código...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().testTag("inventory_search_input"),
+            modifier = Modifier.fillMaxWidth().height(56.dp).testTag("inventory_search_input"),
           )
         }
 
@@ -372,15 +376,14 @@ private fun ProductInventoryCard(
       modifier = Modifier.padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(
+      Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Row(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(8.dp),
-          modifier = Modifier.weight(1f),
+          modifier = Modifier.fillMaxWidth(),
         ) {
           Box(
             modifier = Modifier
@@ -388,8 +391,12 @@ private fun ProductInventoryCard(
               .clip(CircleShape)
               .background(parseHexColor(item.category?.colorHex ?: "#FFA510")),
           )
-          Column {
-            Text(product.name, style = MaterialTheme.typography.titleMedium)
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              product.name,
+              style = MaterialTheme.typography.titleMedium,
+              softWrap = true,
+            )
             val meta = listOfNotNull(
               item.category?.name,
               modality.label,
@@ -399,52 +406,57 @@ private fun ProductInventoryCard(
               text = meta,
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
+              softWrap = true,
             )
           }
         }
-
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(start = 18.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
           Text(
-            text = "${MoneyMath.format(product.salePrice, primaryCurrency)}$saleUnitSuffix",
+            text = "Venta: ${MoneyMath.format(product.salePrice, primaryCurrency)}$saleUnitSuffix",
             style = MonoMetricMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
+            softWrap = true,
           )
           Text(
             text = "Costo: ${MoneyMath.format(product.avgCostPerSaleUnit, primaryCurrency)}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            softWrap = true,
           )
         }
       }
 
-      Row(
+      Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          modifier = Modifier.weight(1f),
-        ) {
-          Icon(
-            imageVector = if (isWeight) Icons.Filled.Scale else Icons.Filled.Inventory2,
-            contentDescription = null,
-            tint = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(16.dp),
-          )
-          Text(
-            text = stockDisplay,
-            style = MonoMetricMedium,
-            color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-          )
-        }
-
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(
+              imageVector = if (isWeight) Icons.Filled.Scale else Icons.Filled.Inventory2,
+              contentDescription = null,
+              tint = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = stockDisplay,
+              style = MonoMetricMedium,
+              color = if (item.isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+              softWrap = true,
+            )
+          }
           if (item.isOutOfStock || item.isLowStock) {
             Surface(
               color = if (item.isOutOfStock) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
@@ -463,17 +475,16 @@ private fun ProductInventoryCard(
               }
             }
           }
-
-          OutlinedButton(
-            onClick = onAdjustClick,
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier.height(36.dp).testTag("product_adjust_btn_${product.id}"),
-          ) {
-            Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Ajustar", style = MaterialTheme.typography.labelMedium)
-          }
+        }
+        OutlinedButton(
+          onClick = onAdjustClick,
+          shape = RoundedCornerShape(10.dp),
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).testTag("product_adjust_btn_${product.id}"),
+        ) {
+          Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(17.dp))
+          Spacer(Modifier.width(8.dp))
+          Text("Ajustar", style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
       }
     }

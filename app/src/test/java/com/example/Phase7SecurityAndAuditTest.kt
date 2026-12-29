@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import java.math.BigDecimal
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class Phase7SecurityAndAuditTest {
 
   private lateinit var context: Context
@@ -83,17 +83,11 @@ class Phase7SecurityAndAuditTest {
       actorUserId = owner.id,
     )
 
-    // Dependiente puede vender y cerrar caja, pero no acceder a reportes ni crear usuarios
+    // Todos los perfiles pueden utilizar todos los módulos y operaciones.
     securityRepo.requirePermission(clerkId, AppPermissions.POS_SELL)
     securityRepo.requirePermission(clerkId, AppPermissions.CASH_CLOSE)
-
-    var deniedReports = false
-    try {
-      securityRepo.requirePermission(clerkId, AppPermissions.REPORTS_COST_PROFIT)
-    } catch (_: IllegalArgumentException) {
-      deniedReports = true
-    }
-    assertTrue(deniedReports)
+    securityRepo.requirePermission(clerkId, AppPermissions.REPORTS_COST_PROFIT)
+    securityRepo.requirePermission(clerkId, AppPermissions.USERS_MANAGE)
 
     // Cambiar usuario a Marta exige PIN válido
     var rejectedWrongPin = false
@@ -107,8 +101,9 @@ class Phase7SecurityAndAuditTest {
     securityRepo.switchUser(businessId, clerkId, "1234")
     val session = securityRepo.observeActiveSession(flowOf(businessId)).first()
     assertTrue(session.hasPermission(AppPermissions.POS_SELL))
-    assertFalse(session.hasPermission(AppPermissions.REPORTS_COST_PROFIT))
-    assertFalse(session.hasPermission(AppPermissions.USERS_MANAGE))
+    assertTrue(session.hasPermission(AppPermissions.REPORTS_COST_PROFIT))
+    assertTrue(session.hasPermission(AppPermissions.USERS_MANAGE))
+    assertTrue(session.hasPermission(AppPermissions.BACKUPS_MANAGE))
 
     // Bloquear y desbloquear sesión con PIN
     securityRepo.lockSession()
